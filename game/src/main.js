@@ -12,8 +12,8 @@ const isTouch=matchMedia('(pointer: coarse)').matches;
 const clock=new THREE.Clock();
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x91b8d0);
-scene.fog=new THREE.Fog(0x91b8d0,48,190);
-const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
+scene.fog=new THREE.Fog(0x91b8d0,90,430);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,760);
 const renderer=new THREE.WebGLRenderer({canvas,antialias:!isTouch,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,isTouch?1.35:1.8));
 renderer.setSize(innerWidth,innerHeight);
@@ -26,12 +26,12 @@ scene.add(new THREE.HemisphereLight(0xc9eaff,0x34404b,2.1));
 const sun=new THREE.DirectionalLight(0xffe4c1,3.0);
 sun.position.set(-35,65,25);sun.castShadow=!isTouch;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
 
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(260,260,1,1),new THREE.MeshStandardMaterial({color:0x536e63,roughness:1}));
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(640,640,1,1),new THREE.MeshStandardMaterial({color:0x536e63,roughness:1}));
 ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
-const grid=new THREE.GridHelper(260,52,0x8bc0ad,0x6d9388);grid.position.y=.025;grid.material.transparent=true;grid.material.opacity=.13;scene.add(grid);
+const grid=new THREE.GridHelper(640,128,0x8bc0ad,0x6d9388);grid.position.y=.025;grid.material.transparent=true;grid.material.opacity=.13;scene.add(grid);
 const arena=new THREE.Group();scene.add(arena);
-for(let i=0;i<34;i++){
- const angle=i/34*Math.PI*2,r=75+(i%4)*5;
+for(let i=0;i<88;i++){
+ const angle=i/88*Math.PI*2,r=286+(i%4)*4;
  const h=8+(i*17%19),w=5+(i*7%8);
  const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:i%3===0?0x586b72:0x687a70,roughness:1}));
  rock.position.set(Math.cos(angle)*r,h/2-1,Math.sin(angle)*r);rock.scale.set(w,h,w);rock.rotation.set(i*.31,i*.71,i*.19);rock.castShadow=true;arena.add(rock);
@@ -59,8 +59,46 @@ const worldAssets=[
  ['tower-a',[-88,0,-52],17],['factory-robot-arm',[-78,0,-32],4],['zombie-prop',[-98,0,-28],2.2],
  ['monster-dragon',[-112,0,-78],4.5],['monster-slime',[-92,0,-16],2],['monster-bat',[-112,0,-12],2.2],
  ['cactus-tall',[78,0,72],3.5],['palm-tree',[95,0,78],5],['waterfall-rock',[112,0,52],9],
- ['road-bridge',[-100,0,82],14],['street-light-double',[82,0,28],3.5],['workbench',[-78,0,62],3]
+ ['road-bridge',[-100,0,82],14],['street-light-double',[82,0,28],3.5],['workbench',[-78,0,62],3],
+ // Forêt boréale au nord-ouest
+ ['tree-pine',[-180,0,-190],3.2],['tree-oak',[-220,0,-150],3],['tree-pine',[-250,0,-210],3.4],['tree-autumn',[-165,0,-235],3],
+ ['bush',[-195,0,-175],2.8],['rock-large',[-240,0,-130],4],['cliff',[-270,0,-190],6],['grass-patch',[-180,0,-260],4],
+ // Désert et canyon au sud-est
+ ['cactus-tall',[190,0,185],5],['cactus-tall',[245,0,220],4.5],['palm-tree',[215,0,265],6],['rock-large',[270,0,165],5],
+ ['rock-small',[180,0,240],3],['waterfall-rock',[260,0,270],11],['road-bridge',[170,0,290],18],
+ // Zone urbaine abandonnée au sud-ouest
+ ['city-building-a',[-190,0,165],4.5],['city-building-b',[-245,0,195],4.2],['industrial-building',[-275,0,250],4],
+ ['car-police',[-180,0,220],1.8],['truck',[-225,0,260],2],['street-light-double',[-260,0,145],4],
+ ['barricade',[-205,0,185],2.5],['military-fence',[-245,0,235],3],
+ // Complexe spatial à l'est
+ ['sci-hangar',[205,0,-180],34],['sci-room-large',[265,0,-200],20],['sci-corridor',[230,0,-130],13],
+ ['sci-gate-lasers',[285,0,-160],12],['sci-spaceship-a',[200,0,-255],11],['sci-spaceship-b',[270,0,-265],10],
+ ['sci-miner-craft',[175,0,-220],8],['sci-generator',[245,0,-120],4],['sci-turret',[290,0,-220],4],
+ ['sci-computer',[215,0,-145],3],['sci-barrels',[275,0,-115],4],['sci-crate',[190,0,-115],4],
+ // Avant-poste industriel et créatures
+ ['factory',[-30,0,255],4.8],['tower-a',[45,0,270],20],['factory-robot-arm',[80,0,235],5],
+ ['monster-dragon',[-75,0,260],5.5],['monster-slime',[5,0,290],2.5],['monster-bat',[-115,0,220],2.5],
+ ['zombie-prop',[-55,0,205],2.5],['workbench',[95,0,255],3.5]
 ];
+function buildBiomes(){
+ const zones=[
+  {name:'Forêt boréale',x:-205,z:-205,r:105,color:0x344f43,opacity:.48},
+  {name:'Canyon rouge',x:220,z:215,r:110,color:0x9a603c,opacity:.42},
+  {name:'Quartier abandonné',x:-215,z:205,r:105,color:0x555b60,opacity:.45},
+  {name:'Complexe orbital',x:230,z:-205,r:110,color:0x263c5b,opacity:.55},
+  {name:'Terres industrielles',x:20,z:260,r:95,color:0x4c554f,opacity:.45}
+ ];
+ for(const z of zones){
+  const disc=new THREE.Mesh(new THREE.CircleGeometry(z.r,64),new THREE.MeshStandardMaterial({color:z.color,roughness:1,transparent:true,opacity:z.opacity}));
+  disc.rotation.x=-Math.PI/2;disc.position.set(z.x,-.035,z.z);scene.add(disc);
+ }
+ const water=new THREE.Mesh(new THREE.PlaneGeometry(100,76),new THREE.MeshStandardMaterial({color:0x167e9e,roughness:.25,metalness:.12,transparent:true,opacity:.78}));
+ water.rotation.x=-Math.PI/2;water.position.set(175,-.015,70);scene.add(water);
+ const roadMat=new THREE.MeshStandardMaterial({color:0x343b40,roughness:.95});
+ for(const [x,z,length,rotation] of [[-100,0,440,Math.PI/2],[30,-90,360,0],[0,170,400,Math.PI/2]]){
+  const road=new THREE.Mesh(new THREE.PlaneGeometry(10,length),roadMat);road.rotation.x=-Math.PI/2;road.rotation.z=rotation;road.position.set(x,.012,z);scene.add(road);
+ }
+}
 async function loadWorld(){
  const selected=worldAssets.filter((_,i)=>!isTouch||i%3!==0);
  await Promise.all(selected.map(async([id,pos,scale])=>{
@@ -260,7 +298,8 @@ async function start(){
   muzzleFlash.position.set(0,0,-.30);muzzleFlash.visible=false;weapon.add(muzzleFlash);
   if(!p.clips.length)console.warn('[NÉBULA] Le modèle soldat ne fournit pas de clips d’animation intégrés.');
   setActorMotion(playerActions,false,'player');
-  setStatus('Construction du monde et des secteurs…');
+  setStatus('Construction des cinq biomes et de la grande carte…');
+  buildBiomes();
   await loadWorld();
   setStatus('Placement des armes et du ravitaillement…');
   await spawnPickups();
