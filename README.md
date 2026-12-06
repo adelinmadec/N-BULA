@@ -26,7 +26,7 @@ Puis servir le dossier `game/` avec un serveur HTTP local. Le fichier source `.M
 - Android : paysage, joystick gauche pour bouger, glisser à droite pour orienter la caméra, boutons TIR et SAUT.
 
 ## Modèles et licences
-Les fichiers GLB de validation sont récupérés depuis les dépôts publics Khronos glTF Sample Assets et Three.js. Les licences et attributions de chaque modèle doivent rester avec les fichiers et seront documentées dans `ASSET_CREDITS.md`. Ces modèles sont provisoires, en attendant les modèles finaux de qualité jeu.
+Les fichiers GLB de validation sont récupérés depuis les dépôts publics Quaternius Toon Shooter Game Kit et Three.js. Les licences et attributions de chaque modèle doivent rester avec les fichiers et seront documentées dans `ASSET_CREDITS.md`. Ces modèles sont provisoires, en attendant les modèles finaux de qualité jeu.
 
 ## Structure
 - `game/index.html` : interface et zone de rendu.
