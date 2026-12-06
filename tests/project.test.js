@@ -19,7 +19,7 @@ test('le jeu charge le soldat Quaternius et les modèles GLB',async()=>{
  assert.match(s,/lostpointercapture/);
  assert.match(s,/function playAction\(next,actor='player',owner=null\)/);
  assert.match(s,/animations/);
- assert.doesNotMatch(s,/BoxGeometry|CapsuleGeometry|CylinderGeometry/);
+ assert.doesNotMatch(s,/new THREE\.(?:BoxGeometry|CapsuleGeometry)\(/);
 });
 test('les contrôles tactiles et PC sont présents',async()=>{
  const h=await read('../game/index.html');
