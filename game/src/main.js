@@ -40,7 +40,7 @@ const glow=new THREE.PointLight(0x47caff,24,38);glow.position.set(0,5,-12);scene
 const loader=new GLTFLoader();
 const mixers=[];
 let player=null,playerMixer=null,playerActions={},activePlayerAction=null,activeEnemyAction=null,weapon=null,muzzleFlash=null;
-let enemy=null,enemyMixer=null,enemyActions={},enemyHealth=100,enemyAttackCooldown=0;
+let enemy=null,enemyMixer=null,enemyActions={},enemyHealth=100,enemyAttackCooldown=0;const activeProjectiles=[];
 let yaw=0,pitch=.12,health=100,verticalVelocity=0,onGround=true,lastShotAt=0,shotCooldown=.28;
 const keys=new Set(),move={x:0,y:0},cameraDrag={active:false,x:0,y:0};
 const raycaster=new THREE.Raycaster();
@@ -65,10 +65,10 @@ function setActorMotion(actions,moving,actor='player'){
  if(mixer)mixer.stopAllAction();
 }
 function findHandBone(root){
- let found=null;
- root.traverse(o=>{if(!found&&o.isBone&&/(right.*(hand|wrist)|(hand|wrist).*right)/i.test(o.name))found=o;});
- if(!found)root.traverse(o=>{if(!found&&o.isBone&&/hand|wrist/i.test(o.name))found=o;});
- return found;
+ const bones=[];root.traverse(o=>{if(o.isBone)bones.push(o);});
+ const patterns=[/(right|r)[_ .:-]*(hand|wrist)/i,/(hand|wrist)[_ .:-]*(right|r)/i,/mixamorig.*right.*hand/i,/hand_r/i];
+ for(const pattern of patterns){const found=bones.find(b=>pattern.test(b.name));if(found)return found;}
+ return null;
 }
 function playAction(next,actor='player'){
  if(!next)return;
@@ -116,8 +116,8 @@ async function start(){
   const weaponLength=Math.max(weaponSize.x,weaponSize.y,weaponSize.z);
   weapon.scale.setScalar(.58/Math.max(weaponLength,.001));
   const hand=findHandBone(player);
-  if(hand){hand.add(weapon);weapon.position.set(.035,.015,-.055);weapon.rotation.set(-Math.PI/2,0,Math.PI/2);}
-  else {weapon.position.set(.22,1.05,.10);player.add(weapon);console.warn('Main droite introuvable : position de secours de l’arme.');}
+  if(hand){hand.add(weapon);weapon.position.set(0,0,0);weapon.rotation.set(-Math.PI/2,0,Math.PI/2);console.info('[NÉBULA] Arme attachée à',hand.name);}
+  else {weapon.position.set(.30,1.05,.02);player.add(weapon);console.warn('[NÉBULA] Aucun os de main droite trouvé; arme en position de secours.');}
   weapon.updateMatrixWorld(true);
   muzzleFlash=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),new THREE.MeshBasicMaterial({color:0xffd36a,emissive:0xff9a20,emissiveIntensity:2}));
   muzzleFlash.position.set(0,0,-.30);muzzleFlash.visible=false;weapon.add(muzzleFlash);
@@ -136,20 +136,30 @@ async function start(){
 }
 function fire(){
  const now=performance.now();if(!player||now-lastShotAt<shotCooldown)return;lastShotAt=now;
- if(muzzleFlash){muzzleFlash.visible=true;setTimeout(()=>{if(muzzleFlash)muzzleFlash.visible=false;},65);}
  const aim=new THREE.Vector3();camera.getWorldDirection(aim);
  const origin=muzzleFlash?muzzleFlash.getWorldPosition(new THREE.Vector3()):camera.getWorldPosition(new THREE.Vector3());
+ if(muzzleFlash){muzzleFlash.visible=true;setTimeout(()=>{if(muzzleFlash)muzzleFlash.visible=false;},110);}
+ const flashLight=new THREE.PointLight(0x65dfff,5,4);flashLight.position.copy(origin);scene.add(flashLight);setTimeout(()=>scene.remove(flashLight),85);
  raycaster.set(origin,aim);raycaster.far=90;
  const targets=enemy&&enemyHealth>0?raycaster.intersectObject(enemy,true):[];
  const end=targets.length?targets[0].point:origin.clone().addScaledVector(aim,70);
- const tracerGeometry=new THREE.BufferGeometry().setFromPoints([origin,end]);
- const tracer=new THREE.Line(tracerGeometry,new THREE.LineBasicMaterial({color:0x8deaff,transparent:true,opacity:.9}));
- scene.add(tracer);setTimeout(()=>{scene.remove(tracer);tracer.geometry.dispose();tracer.material.dispose();},90);
- if(targets.length){enemyHealth=Math.max(0,enemyHealth-20);
-  const impact=new THREE.Mesh(new THREE.SphereGeometry(.12,8,8),new THREE.MeshBasicMaterial({color:0xffb34d}));
-  impact.position.copy(end);scene.add(impact);setTimeout(()=>{scene.remove(impact);impact.geometry.dispose();impact.material.dispose();},260);
-  message.textContent=enemyHealth>0?'IMPACT — '+enemyHealth+'%':'CIBLE NEUTRALISÉE';
-  if(enemyHealth<=0)enemy.visible=false;
+ const travel=end.clone().sub(origin),distance=travel.length();
+ const group=new THREE.Group();
+ const core=new THREE.Mesh(new THREE.SphereGeometry(.065,10,8),new THREE.MeshBasicMaterial({color:0xc9f7ff}));
+ const halo=new THREE.Mesh(new THREE.SphereGeometry(.14,8,8),new THREE.MeshBasicMaterial({color:0x25bfff,transparent:true,opacity:.45}));
+ group.add(core,halo);group.position.copy(origin);scene.add(group);
+ activeProjectiles.push({group,origin:origin.clone(),travel,duration:Math.max(.12,Math.min(.42,distance/220)),elapsed:0});
+ const beam=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,distance,6),new THREE.MeshBasicMaterial({color:0x70dfff,transparent:true,opacity:.9}));
+ beam.position.copy(origin).add(end).multiplyScalar(.5);beam.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),travel.clone().normalize());scene.add(beam);
+ setTimeout(()=>{scene.remove(beam);beam.geometry.dispose();beam.material.dispose();},220);
+ if(targets.length){
+  enemyHealth=Math.max(0,enemyHealth-20);
+  const impact=new THREE.Group();impact.position.copy(end);scene.add(impact);
+  const flash=new THREE.Mesh(new THREE.SphereGeometry(.13,8,8),new THREE.MeshBasicMaterial({color:0xffc45b}));
+  impact.add(flash);
+  for(let i=0;i<8;i++){const spark=new THREE.Mesh(new THREE.SphereGeometry(.025,5,5),new THREE.MeshBasicMaterial({color:0xffe4a1}));spark.position.set((Math.random()-.5)*.42,(Math.random()-.5)*.42,(Math.random()-.5)*.42);impact.add(spark);}
+  setTimeout(()=>{scene.remove(impact);impact.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});},450);
+  message.textContent=enemyHealth>0?'IMPACT — '+enemyHealth+'%':'CIBLE NEUTRALISÉE';if(enemyHealth<=0)enemy.visible=false;
  }else message.textContent='Tir manqué';
 }
 function updatePlayer(dt){
@@ -180,6 +190,7 @@ function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
  for(const mixer of mixers)mixer.update(dt);
+ for(let i=activeProjectiles.length-1;i>=0;i--){const p=activeProjectiles[i];p.elapsed+=dt;const t=Math.min(1,p.elapsed/p.duration);p.group.position.copy(p.origin).addScaledVector(p.travel,t);if(t>=1){scene.remove(p.group);p.group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});activeProjectiles.splice(i,1);}}
  updatePlayer(dt);updateEnemy(dt);
  renderer.render(scene,camera);
 }
