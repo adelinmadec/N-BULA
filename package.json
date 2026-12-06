@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node scripts/package.mjs",
     "test": "node --test",
-    "check": "node --check game/src/main.js && node --check scripts/package.mjs",
+    "check": "node --check game/src/main.js && node --check scripts/package.mjs && node --check scripts/fetch-assets.mjs",
     "assets": "node scripts/fetch-assets.mjs"
   },
   "dependencies": {
