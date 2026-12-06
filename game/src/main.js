@@ -27,7 +27,7 @@ const sun=new THREE.DirectionalLight(0xffe4c1,3.0);
 sun.position.set(-35,65,25);sun.castShadow=!isTouch;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
 
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(640,640,1,1),new THREE.MeshStandardMaterial({color:0x536e63,roughness:1}));
-ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+ground.rotation.x=-Math.PI/2;ground.position.y=-.14;ground.receiveShadow=true;scene.add(ground);
 const grid=new THREE.GridHelper(640,128,0x8bc0ad,0x6d9388);grid.position.y=.025;grid.material.transparent=true;grid.material.opacity=.13;scene.add(grid);
 const arena=new THREE.Group();scene.add(arena);
 for(let i=0;i<88;i++){
@@ -78,7 +78,13 @@ const worldAssets=[
  // Avant-poste industriel et créatures
  ['factory',[-30,0,255],4.8],['tower-a',[45,0,270],20],['factory-robot-arm',[80,0,235],5],
  ['monster-dragon',[-75,0,260],5.5],['monster-slime',[5,0,290],2.5],['monster-bat',[-115,0,220],2.5],
- ['zombie-prop',[-55,0,205],2.5],['workbench',[95,0,255],3.5]
+ ['zombie-prop',[-55,0,205],2.5],['workbench',[95,0,255],3.5],
+ // Densification des biomes avec les vrais modèles GLB déjà catalogués
+ ['tree-pine',[-150,0,-175],3.1],['tree-pine',[-175,0,-220],3.4],['tree-oak',[-245,0,-235],3.2],['tree-autumn',[-225,0,-265],3],['bush',[-165,0,-145],3],['bush',[-235,0,-175],3.2],['grass-patch',[-195,0,-225],4.2],['rock-large',[-155,0,-250],4.5],['rock-large',[-275,0,-145],4.8],['cliff',[-285,0,-235],7],
+ ['cactus-tall',[165,0,205],4.2],['cactus-tall',[265,0,245],4.8],['palm-tree',[245,0,175],5.5],['palm-tree',[185,0,275],5.2],['rock-large',[285,0,235],5.4],['rock-small',[245,0,285],3.4],['waterfall-rock',[280,0,195],10],
+ ['city-building-a',[-165,0,190],4.1],['city-building-b',[-255,0,155],4.6],['city-building-c',[-225,0,245],4.2],['industrial-building',[-285,0,205],4.8],['car-sedan',[-195,0,250],1.8],['car-suv',[-255,0,275],1.9],['truck',[-175,0,145],2],['street-light',[-245,0,125],4],['street-light-double',[-190,0,275],4],['barricade',[-270,0,180],2.8],['military-fence',[-205,0,285],3.2],
+ ['sci-room-large',[185,0,-165],19],['sci-room-large',[285,0,-245],18],['sci-corridor',[245,0,-175],14],['sci-corridor-corner',[190,0,-235],11],['sci-gate-lasers',[275,0,-190],13],['sci-generator',[225,0,-245],4.5],['sci-wireless-machine',[285,0,-120],3.5],['sci-turret',[175,0,-145],4],['sci-barrels',[260,0,-275],4.2],['sci-crate',[190,0,-285],4],['sci-computer',[285,0,-285],3.2],['sci-meteor',[165,0,-275],8],
+ ['factory',[-95,0,245],4.2],['factory',[-5,0,285],4.5],['tower-a',[80,0,285],22],['factory-robot-arm',[105,0,235],5.5],['workbench',[-105,0,285],3.5],['survival-barrel',[35,0,235],2],['crate',[65,0,245],2]
 ];
 function buildBiomes(){
  const zones=[
@@ -89,22 +95,26 @@ function buildBiomes(){
   {name:'Terres industrielles',x:20,z:260,r:95,color:0x4c554f,opacity:.45}
  ];
  for(const z of zones){
-  const disc=new THREE.Mesh(new THREE.CircleGeometry(z.r,64),new THREE.MeshStandardMaterial({color:z.color,roughness:1,transparent:true,opacity:z.opacity}));
-  disc.rotation.x=-Math.PI/2;disc.position.set(z.x,-.035,z.z);scene.add(disc);
+  const disc=new THREE.Mesh(new THREE.CircleGeometry(z.r,96),new THREE.MeshStandardMaterial({color:z.color,roughness:1,transparent:true,opacity:z.opacity}));
+  disc.rotation.x=-Math.PI/2;disc.position.set(z.x,-.075,z.z);scene.add(disc);
+  const rim=new THREE.Mesh(new THREE.RingGeometry(z.r*.88,z.r,96),new THREE.MeshBasicMaterial({color:z.color,transparent:true,opacity:.42,side:THREE.DoubleSide}));rim.rotation.x=-Math.PI/2;rim.position.set(z.x,-.068,z.z);scene.add(rim);
  }
- const water=new THREE.Mesh(new THREE.PlaneGeometry(100,76),new THREE.MeshStandardMaterial({color:0x167e9e,roughness:.25,metalness:.12,transparent:true,opacity:.78}));
- water.rotation.x=-Math.PI/2;water.position.set(175,-.015,70);scene.add(water);
+ const water=new THREE.Mesh(new THREE.PlaneGeometry(112,88,24,20),new THREE.MeshStandardMaterial({color:0x167e9e,roughness:.2,metalness:.16,transparent:true,opacity:.88}));
+ water.rotation.x=-Math.PI/2;water.position.set(175,-.045,70);scene.add(water);
+ const lakeRing=new THREE.Mesh(new THREE.RingGeometry(48,57,80),new THREE.MeshBasicMaterial({color:0x65d9f2,transparent:true,opacity:.55,side:THREE.DoubleSide}));lakeRing.rotation.x=-Math.PI/2;lakeRing.position.set(175,-.035,70);scene.add(lakeRing);
  const roadMat=new THREE.MeshStandardMaterial({color:0x343b40,roughness:.95});
  for(const [x,z,length,rotation] of [[-100,0,440,Math.PI/2],[30,-90,360,0],[0,170,400,Math.PI/2]]){
   const road=new THREE.Mesh(new THREE.PlaneGeometry(10,length),roadMat);road.rotation.x=-Math.PI/2;road.rotation.z=rotation;road.position.set(x,.012,z);scene.add(road);
  }
 }
 async function loadWorld(){
- const selected=worldAssets.filter((_,i)=>!isTouch||i%3!==0);
+ const selected=worldAssets.filter((_,i)=>!isTouch||i%7!==0);
+ const templates=new Map();
  await Promise.all(selected.map(async([id,pos,scale])=>{
   try{
-   const gltf=await loadGLB('./assets/world/'+id+'.glb');
-   const model=gltf.scene;
+   let template=templates.get(id);
+   if(!template){template=(await loadGLB('./assets/world/'+id+'.glb')).scene;templates.set(id,template);}
+   const model=template.clone(true);
    const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
    const max=Math.max(size.x,size.y,size.z)||1;
    model.scale.setScalar(scale/max);
@@ -199,18 +209,21 @@ function spawnEnemyBolt(actor){
  const start=actor.root.position.clone().add(new THREE.Vector3(0,1.05,0));
  const target=player.position.clone().add(new THREE.Vector3(0,.9,0));
  const delta=target.sub(start),distance=delta.length();
- const mesh=new THREE.Mesh(new THREE.SphereGeometry(.13,8,8),new THREE.MeshBasicMaterial({color:0xff5b7d,emissive:0xff214d,emissiveIntensity:1.8}));
- mesh.position.copy(start);scene.add(mesh);enemyBolts.push({mesh,velocity:delta.normalize().multiplyScalar(actor.id==='enemy-alien'?12:9),life:Math.min(4,distance/8+1)});
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),new THREE.MeshBasicMaterial({color:0xff315f}));
+ const halo=new THREE.Mesh(new THREE.SphereGeometry(.38,10,8),new THREE.MeshBasicMaterial({color:0xff164f,transparent:true,opacity:.42}));mesh.add(halo);
+ mesh.position.copy(start);scene.add(mesh);
+ const trail=new THREE.Mesh(new THREE.CylinderGeometry(.035,.12,.9,8),new THREE.MeshBasicMaterial({color:0xff4f78,transparent:true,opacity:.8}));trail.position.copy(start);scene.add(trail);
+ enemyBolts.push({mesh,trail,velocity:delta.normalize().multiplyScalar(actor.id==='enemy-alien'?13:10),life:Math.min(4,distance/8+1)});
 }
 function updateEnemyBolts(dt){
  for(let i=enemyBolts.length-1;i>=0;i--){
-  const b=enemyBolts[i];b.life-=dt;b.mesh.position.addScaledVector(b.velocity,dt);
+  const b=enemyBolts[i];b.life-=dt;b.mesh.position.addScaledVector(b.velocity,dt);if(b.trail){b.trail.position.copy(b.mesh.position);b.trail.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.velocity.clone().normalize());}
   if(b.mesh.position.distanceTo(player.position.clone().add(new THREE.Vector3(0,.9,0)))<.85){
    if(dodgeTimer<=0)health=Math.max(0,health-12);
    document.querySelector('#health-fill').style.width=health+'%';document.querySelector('#health-text').textContent=health+'%';
    message.textContent=dodgeTimer>0?'ESQUIVE RÉUSSIE !':'PROJECTILE ENNEMI — -12 PV';b.life=0;
   }
-  if(b.life<=0){scene.remove(b.mesh);b.mesh.geometry.dispose();b.mesh.material.dispose();enemyBolts.splice(i,1);}
+  if(b.life<=0){scene.remove(b.mesh);scene.remove(b.trail);b.mesh.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});b.trail?.geometry.dispose();b.trail?.material.dispose();enemyBolts.splice(i,1);}
  }
 }
 
@@ -224,8 +237,8 @@ function chooseAction(actions,names){
  return null;
 }
 function setActorMotion(actions,moving,actor='player',owner=null){
- const idle=chooseAction(actions,actor==='player'?['idle_shoot','idle','stand','breath']:['idle','stand','breath']);
- const locomotion=chooseAction(actions,moving?(actor==='player'?['run_gun','run','walk']:['run','walk']):['idle','stand','breath']);
+ const idle=chooseAction(actions,['idle','stand','breath']);
+ const locomotion=chooseAction(actions,moving?(actor==='player'?['run','walk','run_gun']:['run','walk']):['idle','stand','breath']);
  const fallback=moving&&Object.keys(actions).length===1?Object.values(actions)[0]:null;
  const wanted=moving?(locomotion||fallback):idle;
  if(actor==='enemy'){
@@ -326,7 +339,9 @@ function fire(){
  const spec=weaponSpecs[currentWeapon];
  const now=performance.now();if(!player||reloading||now-lastShotAt<spec.rate)return;if(ammo<=0){message.textContent='CHARGEUR VIDE — appuyez sur R';return;}lastShotAt=now;ammo--;updateAmmoHud();
  const aim=new THREE.Vector3();camera.getWorldDirection(aim);
- const origin=muzzleFlash?muzzleFlash.getWorldPosition(new THREE.Vector3()):camera.getWorldPosition(new THREE.Vector3());
+ const shotForward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+ const shotRight=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+ const origin=player.position.clone().add(new THREE.Vector3(0,1.35,0)).addScaledVector(shotForward,.48).addScaledVector(shotRight,.28);
  if(muzzleFlash){muzzleFlash.visible=true;setTimeout(()=>{if(muzzleFlash)muzzleFlash.visible=false;},110);}
  const flashLight=new THREE.PointLight(0x65dfff,5,4);flashLight.position.copy(origin);scene.add(flashLight);setTimeout(()=>scene.remove(flashLight),85);
  raycaster.set(origin,aim);raycaster.far=90;
@@ -336,10 +351,10 @@ function fire(){
  const end=targets.length?targets[0].point:origin.clone().addScaledVector(aim,70);
  const travel=end.clone().sub(origin),distance=travel.length();
  const group=new THREE.Group();
- const core=new THREE.Mesh(new THREE.SphereGeometry(.065,10,8),new THREE.MeshBasicMaterial({color:0xc9f7ff}));
- const halo=new THREE.Mesh(new THREE.SphereGeometry(.14,8,8),new THREE.MeshBasicMaterial({color:0x25bfff,transparent:true,opacity:.45}));
+ const core=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),new THREE.MeshBasicMaterial({color:0xffffff}));
+ const halo=new THREE.Mesh(new THREE.SphereGeometry(.25,10,8),new THREE.MeshBasicMaterial({color:0x25bfff,transparent:true,opacity:.72}));
  group.add(core,halo);group.position.copy(origin);scene.add(group);
- activeProjectiles.push({group,origin:origin.clone(),travel,duration:Math.max(.12,Math.min(.42,distance/220)),elapsed:0});
+ activeProjectiles.push({group,origin:origin.clone(),travel,duration:Math.max(.22,Math.min(.8,distance/145)),elapsed:0});
  const beamGeometry=new THREE.BufferGeometry().setFromPoints([origin,end]);
  const beam=new THREE.Line(beamGeometry,new THREE.LineBasicMaterial({color:0x70dfff,transparent:true,opacity:1}));
  scene.add(beam);setTimeout(()=>{scene.remove(beam);beam.geometry.dispose();beam.material.dispose();},220);
@@ -376,27 +391,26 @@ function updatePlayer(dt){
  camera.position.lerp(desired,1-Math.exp(-dt*5));
  camera.lookAt(temp);
 }
+function spawnEnemyImpact(position,color=0xff4f78){
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(1.05,.075,8,28),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9}));ring.rotation.x=Math.PI/2;ring.position.copy(position);ring.position.y=.09;scene.add(ring);
+ const flash=new THREE.Mesh(new THREE.SphereGeometry(.42,10,8),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.7}));flash.position.copy(position).add(new THREE.Vector3(0,.8,0));scene.add(flash);
+ setTimeout(()=>{scene.remove(ring,flash);ring.geometry.dispose();ring.material.dispose();flash.geometry.dispose();flash.material.dispose();},420);
+}
+function damagePlayer(amount,label){
+ if(dodgeTimer>0){message.textContent='ESQUIVE RÉUSSIE — '+label;return;}
+ health=Math.max(0,health-amount);document.querySelector('#health-fill').style.width=health+'%';document.querySelector('#health-text').textContent=health+'%';
+ message.textContent=label+' — -'+amount+' PV';if(health<=0)message.textContent='VOUS ÊTES À TERRE — la mission a échoué.';
+}
 function updateEnemy(dt){
  for(const actor of enemyActors){
   if(actor.health<=0||!actor.root.visible)continue;
-  const delta=player.position.clone().sub(actor.root.position);delta.y=0;
-  const dist=delta.length();
-  if(dist>2.6){
-   delta.normalize();actor.root.position.addScaledVector(delta,dt*actor.speed);
-   actor.root.rotation.y=Math.atan2(delta.x,delta.z);
-   setActorMotion(actor.actions,true,'enemy',actor);
-  }else{
-   const attack=chooseAction(actor.actions,['attack','hit']);
-   if(attack)playAction(attack,'enemy',actor);else setActorMotion(actor.actions,false,'enemy',actor);
-   actor.attackCooldown-=dt;
-   if(actor.attackCooldown<=0){
-    const damage=actor.id==='enemy-demon'?9:actor.id==='enemy-orc'?12:5;
-    if(dodgeTimer<=0)health=Math.max(0,health-damage);actor.attackCooldown=actor.id==='enemy-orc'?1.8:1.25;
-    document.querySelector('#health-fill').style.width=health+'%';
-    document.querySelector('#health-text').textContent=health+'%';
-    message.textContent=dodgeTimer>0?'ESQUIVE RÉUSSIE !':'ATTAQUE '+actor.id.toUpperCase()+' — '+health+'% de santé';
-   }
-  }
+  const delta=player.position.clone().sub(actor.root.position);delta.y=0;const dist=delta.length();actor.attackCooldown-=dt;
+  const ranged=actor.id==='enemy-alien'&&dist>4.5&&dist<18;
+  if(ranged&&actor.attackCooldown<=0){actor.root.rotation.y=Math.atan2(delta.x,delta.z);const cast=chooseAction(actor.actions,['attack','shoot','cast','fire']);if(cast)playAction(cast,'enemy',actor);spawnEnemyBolt(actor);actor.attackCooldown=2.15;spawnEnemyImpact(actor.root.position,0xff4778);message.textContent='L’ALIEN LANCE UN PROJECTILE ÉNERGÉTIQUE !';continue;}
+  if(actor.id==='enemy-demon'&&dist>2.8&&dist<9&&actor.attackCooldown<=0){actor.root.rotation.y=Math.atan2(delta.x,delta.z);const charge=chooseAction(actor.actions,['attack','charge','hit']);if(charge)playAction(charge,'enemy',actor);actor.root.position.addScaledVector(delta.normalize(),Math.min(2.8,dist-1.7));spawnEnemyImpact(actor.root.position,0xff6b2f);if(player.position.distanceTo(actor.root.position)<2.7)damagePlayer(16,'CHARGE DU DÉMON');actor.attackCooldown=3.2;continue;}
+  if(dist>2.45){delta.normalize();actor.root.position.addScaledVector(delta,dt*actor.speed);actor.root.rotation.y=Math.atan2(delta.x,delta.z);setActorMotion(actor.actions,true,'enemy',actor);}
+  else if(actor.attackCooldown<=0){const attack=chooseAction(actor.actions,['attack','punch','slash','hit','bite']);if(attack)playAction(attack,'enemy',actor);else{actor.root.rotation.x=-.22;actor.root.position.y=.16;setTimeout(()=>{if(actor.root){actor.root.rotation.x=0;actor.root.position.y=0;}},260);}const damage=actor.id==='enemy-orc'?15:actor.id==='enemy-demon'?11:8;damagePlayer(damage,actor.id==='enemy-orc'?'COUP DE HACHE DE L’ORC':'ATTAQUE AU CORPS À CORPS');spawnEnemyImpact(player.position,0xffa34b);actor.attackCooldown=actor.id==='enemy-orc'?1.65:1.35;}
+  else setActorMotion(actor.actions,false,'enemy',actor);
  }
 }
 function animate(){
