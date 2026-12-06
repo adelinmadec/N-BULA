@@ -51,7 +51,24 @@ function setStatus(text){status.textContent=text;}
 function fail(error){boot.hidden=true;fatal.hidden=false;fatalText.textContent=String(error?.message||error);console.error(error);}
 function chooseAction(actions,names){
  for(const n of names){const key=Object.keys(actions).find(k=>k.toLowerCase().includes(n));if(key)return actions[key];}
- return Object.values(actions)[0]||null;
+ return null;
+}
+function setActorMotion(actions,moving,actor='player'){
+ const idle=chooseAction(actions,['idle','stand','breath']);
+ const locomotion=chooseAction(actions,moving?['run','walk']:['idle','stand','breath']);
+ const fallback=moving&&Object.keys(actions).length===1?Object.values(actions)[0]:null;
+ const wanted=moving?(locomotion||fallback):idle;
+ if(wanted){playAction(wanted,actor);return;}
+ const mixer=actor==='enemy'?enemyMixer:playerMixer;
+ const active=actor==='enemy'?activeEnemyAction:activePlayerAction;
+ if(active){active.fadeOut(.12);if(actor==='enemy')activeEnemyAction=null;else activePlayerAction=null;}
+ if(mixer)mixer.stopAllAction();
+}
+function findHandBone(root){
+ let found=null;
+ root.traverse(o=>{if(!found&&o.isBone&&/(right.*(hand|wrist)|(hand|wrist).*right)/i.test(o.name))found=o;});
+ if(!found)root.traverse(o=>{if(!found&&o.isBone&&/hand|wrist/i.test(o.name))found=o;});
+ return found;
 }
 function playAction(next,actor='player'){
  if(!next)return;
@@ -95,16 +112,22 @@ async function start(){
   player=p.root;playerMixer=p.mixer;playerActions=p.actions;
   setStatus('Équipement de l’arme…');
   const gun=await loadGLB('./assets/weapons/blaster.glb');weapon=gun.scene;
-  weapon.scale.setScalar(.42);weapon.position.set(.24,1.02,.20);weapon.rotation.set(0,Math.PI,0);player.add(weapon);
-  muzzleFlash=new THREE.Mesh(new THREE.SphereGeometry(.075,8,8),new THREE.MeshBasicMaterial({color:0xffd36a}));
-  muzzleFlash.position.set(0,0,-.62);muzzleFlash.visible=false;weapon.add(muzzleFlash);
+  const weaponBounds=new THREE.Box3().setFromObject(weapon),weaponSize=weaponBounds.getSize(new THREE.Vector3());
+  const weaponLength=Math.max(weaponSize.x,weaponSize.y,weaponSize.z);
+  weapon.scale.setScalar(.58/Math.max(weaponLength,.001));
+  const hand=findHandBone(player);
+  if(hand){hand.add(weapon);weapon.position.set(.035,.015,-.055);weapon.rotation.set(-Math.PI/2,0,Math.PI/2);}
+  else {weapon.position.set(.22,1.05,.10);player.add(weapon);console.warn('Main droite introuvable : position de secours de l’arme.');}
+  weapon.updateMatrixWorld(true);
+  muzzleFlash=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),new THREE.MeshBasicMaterial({color:0xffd36a,emissive:0xff9a20,emissiveIntensity:2}));
+  muzzleFlash.position.set(0,0,-.30);muzzleFlash.visible=false;weapon.add(muzzleFlash);
   if(!p.clips.length)throw new Error('Le GLB du personnage ne contient aucune animation.');
-  playAction(chooseAction(playerActions,['idle','breath','stand']));
+  setActorMotion(playerActions,false,'player');
   setStatus('Chargement de la créature…');
   const e=await loadActor('./assets/characters/enemy.glb',new THREE.Vector3(0,0,-12),2.25);
   enemy=e.root;enemyMixer=e.mixer;enemyActions=e.actions;enemyHealth=100;
   if(!e.clips.length)throw new Error('Le GLB ennemi ne contient aucune animation.');
-  playAction(chooseAction(enemyActions,['idle','run','walk']));
+  setActorMotion(enemyActions,false,'enemy');
   camera.position.set(0,4.5,8);camera.lookAt(0,1.2,0);
   boot.hidden=true;hud.hidden=false;
   message.textContent='Secteur de reconnaissance — cible détectée';
@@ -114,7 +137,8 @@ async function start(){
 function fire(){
  const now=performance.now();if(!player||now-lastShotAt<shotCooldown)return;lastShotAt=now;
  if(muzzleFlash){muzzleFlash.visible=true;setTimeout(()=>{if(muzzleFlash)muzzleFlash.visible=false;},65);}
- const origin=camera.getWorldPosition(new THREE.Vector3()),aim=new THREE.Vector3();camera.getWorldDirection(aim);
+ const aim=new THREE.Vector3();camera.getWorldDirection(aim);
+ const origin=muzzleFlash?muzzleFlash.getWorldPosition(new THREE.Vector3()):camera.getWorldPosition(new THREE.Vector3());
  raycaster.set(origin,aim);raycaster.far=90;
  const targets=enemy&&enemyHealth>0?raycaster.intersectObject(enemy,true):[];
  const end=targets.length?targets[0].point:origin.clone().addScaledVector(aim,70);
@@ -137,10 +161,8 @@ function updatePlayer(dt){
  const moving=direction.lengthSq()>.02;
  if(moving){direction.normalize();player.position.addScaledVector(direction,dt*4.4);player.rotation.y=Math.atan2(direction.x,direction.z);}
  if(!onGround){verticalVelocity-=18*dt;player.position.y+=verticalVelocity*dt;if(player.position.y<=0){player.position.y=0;verticalVelocity=0;onGround=true;}}
- const run=chooseAction(playerActions,['run','walk']);
- const idle=chooseAction(playerActions,['idle','breath','stand']);
  const jumpClip=chooseAction(playerActions,['jump']);
- if(!onGround&&jumpClip)playAction(jumpClip);else if(moving&&run)playAction(run);else if(!moving&&idle)playAction(idle);
+ if(!onGround&&jumpClip)playAction(jumpClip);else setActorMotion(playerActions,moving,'player');
  temp.copy(player.position).add(new THREE.Vector3(0,2.4,0));
  const cameraOffset=new THREE.Vector3(Math.sin(yaw)*7,3.2+pitch*4,Math.cos(yaw)*7);
  const desired=temp.clone().add(cameraOffset);
@@ -151,8 +173,8 @@ function updateEnemy(dt){
  if(!enemy||enemyHealth<=0)return;
  const delta=player.position.clone().sub(enemy.position);delta.y=0;
  const dist=delta.length();
- if(dist>3.2){delta.normalize();enemy.position.addScaledVector(delta,dt*1.05);enemy.rotation.y=Math.atan2(delta.x,delta.z);playAction(chooseAction(enemyActions,['run','walk']),'enemy');}
- else {playAction(chooseAction(enemyActions,['attack','idle']),'enemy');enemyAttackCooldown-=dt;if(enemyAttackCooldown<=0){health=Math.max(0,health-5);enemyAttackCooldown=1.25;document.querySelector('#health-fill').style.width=health+'%';document.querySelector('#health-text').textContent=health+'%';message.textContent='Vous êtes attaqué !';}}
+ if(dist>3.2){delta.normalize();enemy.position.addScaledVector(delta,dt*1.05);enemy.rotation.y=Math.atan2(delta.x,delta.z);setActorMotion(enemyActions,true,'enemy');}
+ else {const attack=chooseAction(enemyActions,['attack']);if(attack)playAction(attack,'enemy');else setActorMotion(enemyActions,false,'enemy');enemyAttackCooldown-=dt;if(enemyAttackCooldown<=0){health=Math.max(0,health-5);enemyAttackCooldown=1.25;document.querySelector('#health-fill').style.width=health+'%';document.querySelector('#health-text').textContent=health+'%';message.textContent='Vous êtes attaqué !';}}
 }
 function animate(){
  requestAnimationFrame(animate);
