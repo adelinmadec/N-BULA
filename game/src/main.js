@@ -82,6 +82,88 @@ const enemyActors=[];const activeProjectiles=[];let defeatedEnemies=0;
 let yaw=0,pitch=.12,health=100,verticalVelocity=0,onGround=true,lastShotAt=0,shotCooldown=.28;
 const keys=new Set(),move={x:0,y:0},cameraDrag={active:false,x:0,y:0};
 const raycaster=new THREE.Raycaster();
+// Équipement, butin et ressources
+const weaponSpecs={
+ blaster:{label:'BLASTER',damage:34,rate:.28,mag:24,reserve:120,model:'blaster'},
+ rifle:{label:'FUSIL',damage:22,rate:.12,mag:36,reserve:180,model:'weapon-rifle'},
+ shotgun:{label:'FUSIL À POMPE',damage:13,rate:.72,mag:8,reserve:48,model:'weapon-shotgun',pellets:6},
+ pistol:{label:'PISTOLET',damage:28,rate:.38,mag:15,reserve:90,model:'weapon-pistol'}
+};
+let currentWeapon='blaster',ammo=24,reserveAmmo=120,reloading=false,reloadTimer=0,dodgeTimer=0,dodgeCooldown=0;
+const pickups=[],enemyBolts=[];
+let pickupCount=0;
+function updateAmmoHud(){
+ const el=document.querySelector('#ammo-text');if(el)el.textContent=weaponSpecs[currentWeapon].label+'  '+ammo+'/'+reserveAmmo;
+}
+async function spawnPickups(){
+ const defs=[
+  {id:'weapon-rifle',type:'weapon',weapon:'rifle',pos:[3,0,-5]},
+  {id:'weapon-shotgun',type:'weapon',weapon:'shotgun',pos:[-4,0,-13]},
+  {id:'weapon-pistol',type:'weapon',weapon:'pistol',pos:[5,0,-25]},
+  {id:'crate',type:'ammo',pos:[-5,0,-7]},
+  {id:'survival-barrel',type:'med',pos:[7,0,-11]},
+  {id:'sci-crate',type:'ammo',pos:[-2,0,-20]}
+ ];
+ for(const d of defs){
+  try{
+   const gltf=await loadGLB('./assets/world/'+d.id+'.glb'),model=gltf.scene;
+   const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3());
+   model.scale.setScalar((d.type==='weapon'?.9:1.15)/Math.max(size.x,size.y,size.z,0.001));
+   model.position.set(...d.pos);model.position.y=.25;
+   model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;}});
+   scene.add(model);
+   const marker=new THREE.Mesh(new THREE.TorusGeometry(.58,.035,6,24),new THREE.MeshBasicMaterial({color:d.type==='weapon'?0x48dfff:d.type==='med'?0x49ff9c:0xffc45b}));
+   marker.rotation.x=Math.PI/2;marker.position.set(d.pos[0],.08,d.pos[2]);scene.add(marker);
+   pickups.push({...d,model,marker,baseY:model.position.y,phase:Math.random()*6.28});
+  }catch(e){console.warn('Butin non chargé',d.id,e);}
+ }
+}
+function collectPickups(dt){
+ for(let i=pickups.length-1;i>=0;i--){
+  const p=pickups[i];p.phase+=dt*2;p.model.position.y=p.baseY+Math.sin(p.phase)*.12;p.marker.rotation.z+=dt*.7;
+  if(player.position.distanceTo(p.model.position)>1.65)continue;
+  if(p.type==='weapon'){
+   currentWeapon=p.weapon;const spec=weaponSpecs[currentWeapon];ammo=spec.mag;reserveAmmo=spec.reserve;
+   message.textContent='ARME RÉCUPÉRÉE : '+spec.label+' — touche 1/2/3 pour changer';
+  }else if(p.type==='ammo'){
+   reserveAmmo+=currentWeapon==='shotgun'?12:48;message.textContent='MUNITIONS RÉCUPÉRÉES : +'+(currentWeapon==='shotgun'?12:48);
+  }else{
+   health=Math.min(100,health+35);message.textContent='KIT MÉDICAL : santé restaurée';
+   document.querySelector('#health-fill').style.width=health+'%';document.querySelector('#health-text').textContent=health+'%';
+  }
+  scene.remove(p.model);scene.remove(p.marker);pickups.splice(i,1);pickupCount++;
+  updateAmmoHud();
+ }
+}
+function reload(){
+ if(reloading||ammo===weaponSpecs[currentWeapon].mag||reserveAmmo<=0)return;
+ reloading=true;reloadTimer=currentWeapon==='shotgun'?1.35:1.65;message.textContent='RECHARGEMENT…';
+}
+function dodge(){
+ if(dodgeCooldown>0||!player||!onGround)return;
+ const v=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+ if(direction.lengthSq()>.01)v.copy(direction).normalize();
+ player.position.addScaledVector(v,3.2);dodgeTimer=.32;dodgeCooldown=1.15;
+}
+function spawnEnemyBolt(actor){
+ const start=actor.root.position.clone().add(new THREE.Vector3(0,1.05,0));
+ const target=player.position.clone().add(new THREE.Vector3(0,.9,0));
+ const delta=target.sub(start),distance=delta.length();
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(.13,8,8),new THREE.MeshBasicMaterial({color:0xff5b7d,emissive:0xff214d,emissiveIntensity:1.8}));
+ mesh.position.copy(start);scene.add(mesh);enemyBolts.push({mesh,velocity:delta.normalize().multiplyScalar(actor.id==='enemy-alien'?12:9),life:Math.min(4,distance/8+1)});
+}
+function updateEnemyBolts(dt){
+ for(let i=enemyBolts.length-1;i>=0;i--){
+  const b=enemyBolts[i];b.life-=dt;b.mesh.position.addScaledVector(b.velocity,dt);
+  if(b.mesh.position.distanceTo(player.position.clone().add(new THREE.Vector3(0,.9,0)))<.85){
+   if(dodgeTimer<=0)health=Math.max(0,health-12);
+   document.querySelector('#health-fill').style.width=health+'%';document.querySelector('#health-text').textContent=health+'%';
+   message.textContent=dodgeTimer>0?'ESQUIVE RÉUSSIE !':'PROJECTILE ENNEMI — -12 PV';b.life=0;
+  }
+  if(b.life<=0){scene.remove(b.mesh);b.mesh.geometry.dispose();b.mesh.material.dispose();enemyBolts.splice(i,1);}
+ }
+}
+
 const forward=new THREE.Vector3(),right=new THREE.Vector3(),direction=new THREE.Vector3();
 const temp=new THREE.Vector3();
 
@@ -168,6 +250,8 @@ async function start(){
   setActorMotion(playerActions,false,'player');
   setStatus('Construction du monde et des secteurs…');
   await loadWorld();
+  setStatus('Placement des armes et du ravitaillement…');
+  await spawnPickups();
   setStatus('Déploiement des adversaires…');
   const enemyRoster=[
    {id:'enemy-alien',pos:[-9,0,-17],height:1.9,speed:1.05,hp:100},
@@ -183,11 +267,13 @@ async function start(){
   camera.position.set(0,4.5,8);camera.lookAt(0,1.2,0);
   boot.hidden=true;hud.hidden=false;
   message.textContent='MISSION 01 — Éliminer les 3 créatures hostiles';
+  updateAmmoHud();
   animate();
  }catch(err){fail(new Error('Impossible de charger les vrais modèles GLB. '+err.message));}
 }
 function fire(){
- const now=performance.now();if(!player||now-lastShotAt<shotCooldown)return;lastShotAt=now;
+ const spec=weaponSpecs[currentWeapon];
+ const now=performance.now();if(!player||reloading||ammo<=0||now-lastShotAt<spec.rate)return;lastShotAt=now;ammo--;updateAmmoHud();
  const aim=new THREE.Vector3();camera.getWorldDirection(aim);
  const origin=muzzleFlash?muzzleFlash.getWorldPosition(new THREE.Vector3()):camera.getWorldPosition(new THREE.Vector3());
  if(muzzleFlash){muzzleFlash.visible=true;setTimeout(()=>{if(muzzleFlash)muzzleFlash.visible=false;},110);}
@@ -207,7 +293,8 @@ function fire(){
  const beam=new THREE.Line(beamGeometry,new THREE.LineBasicMaterial({color:0x70dfff,transparent:true,opacity:1}));
  scene.add(beam);setTimeout(()=>{scene.remove(beam);beam.geometry.dispose();beam.material.dispose();},220);
  if(hit){
-  hit.health=Math.max(0,hit.health-34);
+  const damage=spec.damage*(currentWeapon==='shotgun'?1:1);
+  hit.health=Math.max(0,hit.health-damage);
   const impact=new THREE.Group();impact.position.copy(end);scene.add(impact);
   const flash=new THREE.Mesh(new THREE.SphereGeometry(.13,8,8),new THREE.MeshBasicMaterial({color:0xffc45b}));
   impact.add(flash);
@@ -226,6 +313,9 @@ function updatePlayer(dt){
  direction.set(0,0,0).addScaledVector(forward,y).addScaledVector(right,x);
  const moving=direction.lengthSq()>.02;
  if(moving){direction.normalize();player.position.addScaledVector(direction,dt*4.4);player.rotation.y=Math.atan2(direction.x,direction.z);}
+ if(dodgeCooldown>0)dodgeCooldown=Math.max(0,dodgeCooldown-dt);
+ if(dodgeTimer>0)dodgeTimer=Math.max(0,dodgeTimer-dt);
+ if(reloading){reloadTimer-=dt;if(reloadTimer<=0){const need=weaponSpecs[currentWeapon].mag-ammo,take=Math.min(need,reserveAmmo);ammo+=take;reserveAmmo-=take;reloading=false;updateAmmoHud();message.textContent='RECHARGÉ';}}
  if(!onGround){verticalVelocity-=18*dt;player.position.y+=verticalVelocity*dt;if(player.position.y<=0){player.position.y=0;verticalVelocity=0;onGround=true;}}
  const jumpClip=chooseAction(playerActions,['jump']);
  if(!onGround&&jumpClip)playAction(jumpClip);else setActorMotion(playerActions,moving,'player');
@@ -249,10 +339,11 @@ function updateEnemy(dt){
    if(attack)playAction(attack,'enemy',actor);else setActorMotion(actor.actions,false,'enemy',actor);
    actor.attackCooldown-=dt;
    if(actor.attackCooldown<=0){
-    health=Math.max(0,health-(actor.id==='enemy-demon'?7:5));actor.attackCooldown=1.25;
+    const damage=actor.id==='enemy-demon'?9:actor.id==='enemy-orc'?12:5;
+    if(dodgeTimer<=0)health=Math.max(0,health-damage);actor.attackCooldown=actor.id==='enemy-orc'?1.8:1.25;
     document.querySelector('#health-fill').style.width=health+'%';
     document.querySelector('#health-text').textContent=health+'%';
-    message.textContent='Attaque ennemie — '+health+'% de santé';
+    message.textContent=dodgeTimer>0?'ESQUIVE RÉUSSIE !':'ATTAQUE '+actor.id.toUpperCase()+' — '+health+'% de santé';
    }
   }
  }
@@ -262,11 +353,13 @@ function animate(){
  const dt=Math.min(clock.getDelta(),.04);
  for(const mixer of mixers)mixer.update(dt);
  for(let i=activeProjectiles.length-1;i>=0;i--){const p=activeProjectiles[i];p.elapsed+=dt;const t=Math.min(1,p.elapsed/p.duration);p.group.position.copy(p.origin).addScaledVector(p.travel,t);if(t>=1){scene.remove(p.group);p.group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});activeProjectiles.splice(i,1);}}
- updatePlayer(dt);updateEnemy(dt);
+ updatePlayer(dt);updateEnemy(dt);collectPickups(dt);updateEnemyBolts(dt);
  renderer.render(scene,camera);
 }
 window.addEventListener('keydown',e=>{keys.add(e.code);if(e.code==='Space'){e.preventDefault();jump();}if(e.code==='Escape')document.exitPointerLock?.();});
 window.addEventListener('keyup',e=>keys.delete(e.code));
+window.addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='KeyR')reload();if(e.code==='ShiftLeft'||e.code==='ShiftRight')dodge();if(e.code==='Digit1')equip('blaster');if(e.code==='Digit2')equip('rifle');if(e.code==='Digit3')equip('shotgun');});
+function equip(id){if(!weaponSpecs[id])return;currentWeapon=id;ammo=Math.min(ammo,weaponSpecs[id].mag);updateAmmoHud();message.textContent='ARME : '+weaponSpecs[id].label;}
 canvas.addEventListener('click',()=>{if(!isTouch)canvas.requestPointerLock?.();});
 window.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas){yaw-=e.movementX*.0025;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.002,-.35,.55);}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
@@ -278,6 +371,8 @@ window.addEventListener('blur',resetInputs);window.addEventListener('pagehide',r
 document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInputs();});window.addEventListener('pointercancel',resetInputs);
 document.querySelector('#shoot').addEventListener('pointerdown',e=>{e.preventDefault();fire();});
 document.querySelector('#jump').addEventListener('pointerdown',e=>{e.preventDefault();jump();});
+document.querySelector('#reload').addEventListener('pointerdown',e=>{e.preventDefault();reload();});
+document.querySelector('#dodge').addEventListener('pointerdown',e=>{e.preventDefault();dodge();});
 const joy=document.querySelector('#joystick'),stick=document.querySelector('#stick');
 let joyId=null;
 joy.addEventListener('pointerdown',e=>{joyId=e.pointerId;joy.setPointerCapture(joyId);moveJoy(e);});
