@@ -58,7 +58,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/sci-spaceship-a/);
  assert.match(s,/enemyRoster/);
  assert.match(s,/enemyActors/);
- assert.match(s,/MISSION 01 TERMINÉE/);
+
  assert.match(s,/weaponSpecs/);
  assert.match(s,/spawnPickups/);
  assert.match(s,/spawnEnemyDrop/);
@@ -96,8 +96,14 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/findAimTarget\(15\)/,'la visée automatique doit rester limitée à 15 mètres');
  assert.match(s,/raycaster\.far=420/,'le tir manuel conserve sa portée longue');
  assert.match(s,/∞ MUNITIONS/,'les munitions doivent être illimitées');
- assert.match(s,/enemySeeds\.flatMap/,'le nombre de créatures doit être multiplié par dix');
- assert.match(s,/length:10/,'chaque zone de départ doit déployer dix créatures');
+ assert.match(s,/enemySeeds\.flatMap/,'les créatures initiales sont déployées par biome');
+ assert.match(s,/length:1/,'le déploiement initial reste léger avant les renforts progressifs');
+ assert.match(s,/function spawnReinforcement/,'les renforts doivent apparaître progressivement');
+ assert.match(s,/function createBeeEnemy/,'les abeilles géantes doivent être générées en 3D sans fichier externe');
+ assert.match(s,/enemy-bee/,'les abeilles géantes doivent être des ennemis actifs');
+ assert.match(s,/spawnSites/,'les renforts doivent provenir de plusieurs zones de la carte');
+ assert.match(s,/mission-menu-button/,'un bouton menu doit ouvrir les missions');
+ assert.match(s,/SURVIE/,'le menu doit proposer des missions');
  assert.match(s,/function resolveWorldCollision/,'les objets solides doivent bloquer le joueur');
  assert.match(s,/function moveWithCollision/,'les déplacements doivent être sous-divisés pour éviter de traverser les objets');
  assert.match(s,/worldOccluders\.push/,'les obstacles doivent aussi bloquer les tirs');
@@ -112,7 +118,8 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/CHARGE AGRESSIVE/);
  assert.match(s,/ATTAQUE — /);
  assert.match(s,/new THREE\.SphereGeometry\(\.25/);
- assert.match(s,/position\.y=-\.14/);
+ assert.match(s,/function terrainHeight/,'le relief doit être généré avec des hauteurs variables');
+ assert.match(s,/PlaneGeometry\(640,640,160,160\)/,'le terrain doit avoir assez de subdivisions pour les collines');
  assert.match(s,/templates=new Map/);
  assert.match(s,/i%7!==0/);
  assert.match(s,/enemy-yeti/);
@@ -124,6 +131,6 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/investigationDuration:4\.5/,'un ennemi doit rechercher brièvement la dernière position connue');
  assert.match(s,/actor\.aiState==='investigate'/,'un ennemi perdant le joueur doit enquêter puis se calmer');
  assert.match(s,/raycaster\.far=length/,'les murs et bâtiments doivent bloquer la vision');
- assert.match(s,/defeatedEnemies===enemyActors\.length/);
+ assert.match(s,/spawnClock<=0/,'les vagues doivent continuer à apparaître au fil du temps');
  assert.match(a,/CC0/);
 });
