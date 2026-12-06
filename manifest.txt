@@ -1,0 +1,6 @@
+NAME=Nebula Reborn
+VERSION=0.1.0
+TYPE=web
+ENTRYPOINT=index.html
+DESCRIPTION=Action-aventure 3D multiplateforme
+AUTHOR=Madec
