@@ -36,3 +36,8 @@
 - Bibliothèque Universal Animation Library : plus de 120 animations humanoïdes, licence CC0, retargetables.
 - Source officielle : https://quaternius.com/packs/universalanimationlibrary.html
 - Cette bibliothèque est documentée comme ressource de production ; son archive n’est pas automatiquement téléchargée par le workflow actuel et n’est donc pas annoncée comme intégrée au jeu.
+
+
+## Extension du monde — décembre 2026
+
+Ajout d'une sélection supplémentaire de modèles GLB CC0 issus de la bibliothèque Shooter Asset Library (Kenney / Quaternius) : modules de station spatiale, porte laser, hangar, couloirs, générateurs, tourelle, consoles, caisses, astronautes, alien, vaisseaux, mineur spatial, météorite, monorail, tour modulaire, bras robotisé, zombie, dragon, slime, chauve-souris, cactus, palmier, rocher de cascade, pont routier, lampadaire double et établi. Les modèles sont téléchargés et validés par signature GLB pendant la compilation, puis intégrés au paquet hors ligne. Source : https://github.com/Touhid-HZ/shooter-asset-library — licence CC0 1.0.
