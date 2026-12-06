@@ -94,7 +94,7 @@ function setActorMotion(actions,moving,actor='player'){
 }
 function findHandBone(root){
  const bones=[];root.traverse(o=>{if(o.isBone)bones.push(o);});
- const patterns=[/(right|r)[_ .:-]*(hand|wrist)/i,/(hand|wrist)[_ .:-]*(right|r)/i,/mixamorig.*right.*hand/i,/hand_r/i];
+ const patterns=[/(right|r)[_ .:-]*(hand|wrist)/i,/(hand|wrist)[_ .:-]*(right|r)/i,/mixamorig[:_ .-]*right[:_ .-]*hand/i,/hand[._-]?r$/i,/rhand$/i];
  for(const pattern of patterns){const found=bones.find(b=>pattern.test(b.name));if(found)return found;}
  return null;
 }
@@ -145,18 +145,18 @@ async function start(){
   weapon.scale.setScalar(.58/Math.max(weaponLength,.001));
   const hand=findHandBone(player);
   if(hand){hand.add(weapon);weapon.position.set(0,0,0);weapon.rotation.set(-Math.PI/2,0,Math.PI/2);console.info('[NÉBULA] Arme attachée à',hand.name);}
-  else {weapon.position.set(.30,1.05,.02);player.add(weapon);console.warn('[NÉBULA] Aucun os de main droite trouvé; arme en position de secours.');}
+  else {weapon.visible=false;console.warn('[NÉBULA] Aucun os de main droite trouvé; arme masquée plutôt que flottante.');message.textContent='Modèle chargé — socket d’arme introuvable sur ce rig.';}
   weapon.updateMatrixWorld(true);
   muzzleFlash=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),new THREE.MeshBasicMaterial({color:0xffd36a,emissive:0xff9a20,emissiveIntensity:2}));
   muzzleFlash.position.set(0,0,-.30);muzzleFlash.visible=false;weapon.add(muzzleFlash);
-  if(!p.clips.length)throw new Error('Le GLB du personnage ne contient aucune animation.');
+  if(!p.clips.length)console.warn('[NÉBULA] Le modèle soldat ne fournit pas de clips d’animation intégrés.');
   setActorMotion(playerActions,false,'player');
   setStatus('Construction du monde et des secteurs…');
   await loadWorld();
   setStatus('Chargement de la créature…');
   const e=await loadActor('./assets/characters/enemy.glb',new THREE.Vector3(0,0,-12),2.25);
   enemy=e.root;enemyMixer=e.mixer;enemyActions=e.actions;enemyHealth=100;
-  if(!e.clips.length)throw new Error('Le GLB ennemi ne contient aucune animation.');
+  if(!e.clips.length)console.warn('[NÉBULA] Le modèle ennemi ne fournit pas de clips d’animation intégrés.');
   setActorMotion(enemyActions,false,'enemy');
   camera.position.set(0,4.5,8);camera.lookAt(0,1.2,0);
   boot.hidden=true;hud.hidden=false;
