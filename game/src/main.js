@@ -396,7 +396,7 @@ function updateAimAssist(dt){
 function triggerShootAnimation(moving){
  const names=moving?['run_shoot','walk_shoot','idle_shoot']:['idle_shoot','walk_shoot','run_shoot'];
  const action=chooseAction(playerActions,names);
- if(action){action.reset();action.setEffectiveWeight(1);action.fadeIn(.06);action.play();activePlayerAction=action;}
+ if(action&&(action!==activePlayerAction||!action.isRunning())){action.reset();action.setEffectiveWeight(1);action.fadeIn(.06);action.play();activePlayerAction=action;}
  if(weapon){weapon.position.z-=.11;weapon.rotation.x-=.12;}
 }
 function fire(){
