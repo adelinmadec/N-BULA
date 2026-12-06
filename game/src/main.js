@@ -194,19 +194,19 @@ async function loadWorld(){
    model.position.set(pos[0],terrainHeight(pos[0],pos[2])+pos[1],pos[2]);
    model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;const mats=Array.isArray(o.material)?o.material:[o.material];for(const mat of mats){if(mat){for(const key of ['map','emissiveMap'])if(mat[key])mat[key].colorSpace=THREE.SRGBColorSpace;if(/^car-/.test(id))mat.toneMapped=false;mat.needsUpdate=true;}}}});
    scene.add(model);
-   const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3());
-   objectRegistry.push({number:index+1,id,position:model.position.clone(),size:size.clone()});
-   makeObjectLabel(index+1,id,new THREE.Vector3(pos[0],box.max.y+1.5,pos[2]));
+   const worldBox=new THREE.Box3().setFromObject(model),worldSize=worldBox.getSize(new THREE.Vector3());
+   objectRegistry.push({number:index+1,id,position:model.position.clone(),size:worldSize.clone()});
+   makeObjectLabel(index+1,id,new THREE.Vector3(pos[0],worldBox.max.y+1.5,pos[2]));
    model.traverse(o=>{if(o.isMesh)worldOccluders.push(o);});
-   if(size.x>.65&&size.z>.65&&size.x<55&&size.z<55&&!/(grass|small-bush|decal)/i.test(id)){
-    if(/building|factory|hangar|room-large|tower|industrial/i.test(id)&&size.x>4&&size.z>4){
-     const t=Math.min(.9,Math.min(size.x,size.z)*.12),door=Math.min(2.8,size.x*.28),mid=(box.min.x+box.max.x)/2;
-     worldColliders.push({minX:box.min.x,maxX:box.min.x+t,minZ:box.min.z,maxZ:box.max.z,id});
-     worldColliders.push({minX:box.max.x-t,maxX:box.max.x,minZ:box.min.z,maxZ:box.max.z,id});
-     worldColliders.push({minX:box.min.x+t,maxX:box.max.x-t,minZ:box.min.z,maxZ:box.min.z+t,id});
-     worldColliders.push({minX:box.min.x+t,maxX:mid-door/2,minZ:box.max.z-t,maxZ:box.max.z,id});
-     worldColliders.push({minX:mid+door/2,maxX:box.max.x-t,minZ:box.max.z-t,maxZ:box.max.z,id});
-    }else worldColliders.push({minX:box.min.x,maxX:box.max.x,minZ:box.min.z,maxZ:box.max.z,id});
+   if(worldSize.x>.65&&worldSize.z>.65&&worldSize.x<55&&worldSize.z<55&&!/(grass|small-bush|decal)/i.test(id)){
+    if(/building|factory|hangar|room-large|tower|industrial/i.test(id)&&worldSize.x>4&&worldSize.z>4){
+     const t=Math.min(.9,Math.min(worldSize.x,size.z)*.12),door=Math.min(2.8,size.x*.28),mid=(worldBox.min.x+worldBox.max.x)/2;
+     worldColliders.push({minX:worldBox.min.x,maxX:worldBox.min.x+t,minZ:worldBox.min.z,maxZ:worldBox.max.z,id});
+     worldColliders.push({minX:worldBox.max.x-t,maxX:worldBox.max.x,minZ:worldBox.min.z,maxZ:worldBox.max.z,id});
+     worldColliders.push({minX:worldBox.min.x+t,maxX:worldBox.max.x-t,minZ:worldBox.min.z,maxZ:worldBox.min.z+t,id});
+     worldColliders.push({minX:worldBox.min.x+t,maxX:mid-door/2,minZ:worldBox.max.z-t,maxZ:worldBox.max.z,id});
+     worldColliders.push({minX:mid+door/2,maxX:worldBox.max.x-t,minZ:worldBox.max.z-t,maxZ:worldBox.max.z,id});
+    }else worldColliders.push({minX:worldBox.min.x,maxX:worldBox.max.x,minZ:worldBox.min.z,maxZ:worldBox.max.z,id});
    }
   }catch(error){console.warn('Asset décor ignoré :',id,error);}
  }));
