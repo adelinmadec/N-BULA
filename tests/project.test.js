@@ -90,8 +90,8 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/worldColliders\.push/,'les obstacles du monde doivent être enregistrés');
  assert.match(s,/aggressiveSpeed=actor\.speed\*\(dist<16\?2\.65:1\.65\)/,'les monstres doivent foncer vers le joueur');
  assert.match(s,/spawnEnemyBolt\(actor\)/);
- assert.match(s,/CHARGE DU DÉMON/);
- assert.match(s,/COUP DE HACHE DE L’ORC/);
+ assert.match(s,/CHARGE AGRESSIVE/);
+ assert.match(s,/ATTAQUE — /);
  assert.match(s,/new THREE\.SphereGeometry\(\.25/);
  assert.match(s,/position\.y=-\.14/);
  assert.match(s,/templates=new Map/);
