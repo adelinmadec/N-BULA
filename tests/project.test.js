@@ -24,7 +24,7 @@ test('le jeu charge le soldat Quaternius et les modèles GLB',async()=>{
 test('les contrôles tactiles et PC sont présents',async()=>{
  const h=await read('../game/index.html');
  const s=await read('../game/src/main.js');
- for(const id of ['joystick','look-pad','shoot','jump','reload','dodge'])assert.ok(h.includes('id="'+id+'"'));
+ for(const id of ['joystick','look-pad','shoot','jump','reload','dodge','weapon'])assert.ok(h.includes('id="'+id+'"'));
  assert.match(s,/KeyW/);assert.match(s,/pointermove/);assert.match(s,/pointerdown/);
 });
 test('les deux modèles distribués sont des GLB valides',async()=>{
@@ -66,6 +66,6 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/function reload/);
  assert.match(s,/function dodge/);
  assert.match(s,/spawnEnemyBolt/);
- assert.match(s,/updateEnemyBolts/);
+ assert.match(s,/updateEnemyBolts/);\n assert.match(s,/unlockedWeapons/);\n assert.match(s,/function cycleWeapon/);
  assert.match(a,/CC0/);
 });
