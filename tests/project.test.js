@@ -57,5 +57,8 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(a,/sci-hangar/);
  assert.match(a,/monster-dragon/);
  assert.match(s,/sci-spaceship-a/);
+ assert.match(s,/enemyRoster/);
+ assert.match(s,/enemyActors/);
+ assert.match(s,/MISSION 01 TERMINÉE/);
  assert.match(a,/CC0/);
 });
