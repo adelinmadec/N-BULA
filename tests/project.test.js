@@ -121,7 +121,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/function terrainHeight/,'le relief doit être généré avec des hauteurs variables');
  assert.match(s,/PlaneGeometry\(640,640,160,160\)/,'le terrain doit avoir assez de subdivisions pour les collines');
  assert.match(s,/templates=new Map/);
- assert.match(s,/i%7!==0/);
+ assert.match(s,/index%7!==0/);
  assert.match(s,/enemy-yeti/);
  assert.match(s,/enemy-skeleton/);
  assert.match(s,/function enemyCanSeePlayer/,'chaque ennemi doit utiliser son propre champ de vision');
