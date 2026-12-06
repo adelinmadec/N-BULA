@@ -9,7 +9,8 @@ const game=path.join(root,'game');
 const dist=path.join(root,'dist');
 const required=[
  path.join(game,'assets/characters/player.glb'),
- path.join(game,'assets/characters/enemy.glb')
+ path.join(game,'assets/characters/enemy.glb'),
+ path.join(game,'assets/weapons/blaster.glb')
 ];
 for(const file of required){try{await access(file);}catch{throw new Error('Modèle GLB obligatoire manquant : '+path.relative(root,file));}}
 await mkdir(path.join(game,'dist'),{recursive:true});
