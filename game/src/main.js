@@ -91,16 +91,19 @@ function chooseAction(actions,names){
  for(const n of names){const key=Object.keys(actions).find(k=>k.toLowerCase().includes(n));if(key)return actions[key];}
  return null;
 }
-function setActorMotion(actions,moving,actor='player'){
+function setActorMotion(actions,moving,actor='player',owner=null){
  const idle=chooseAction(actions,actor==='player'?['idle_shoot','idle','stand','breath']:['idle','stand','breath']);
  const locomotion=chooseAction(actions,moving?(actor==='player'?['run_gun','run','walk']:['run','walk']):['idle','stand','breath']);
  const fallback=moving&&Object.keys(actions).length===1?Object.values(actions)[0]:null;
  const wanted=moving?(locomotion||fallback):idle;
- if(wanted){playAction(wanted,actor);return;}
- const mixer=actor==='enemy'?enemyMixer:playerMixer;
- const active=actor==='enemy'?activeEnemyAction:activePlayerAction;
- if(active){active.fadeOut(.12);if(actor==='enemy')activeEnemyAction=null;else activePlayerAction=null;}
- if(mixer)mixer.stopAllAction();
+ if(actor==='enemy'){
+  if(wanted&&owner){if(owner.activeAction!==wanted){wanted.reset().fadeIn(.18);owner.activeAction?.fadeOut(.18);owner.activeAction=wanted;}wanted.play();return;}
+  if(owner?.activeAction){owner.activeAction.fadeOut(.12);owner.activeAction=null;}
+  return;
+ }
+ if(wanted){playAction(wanted,'player');return;}
+ if(activePlayerAction){activePlayerAction.fadeOut(.12);activePlayerAction=null;}
+ if(playerMixer)playerMixer.stopAllAction();
 }
 function findHandBone(root){
  const bones=[];root.traverse(o=>{if(o.isBone)bones.push(o);});
@@ -108,12 +111,14 @@ function findHandBone(root){
  for(const pattern of patterns){const found=bones.find(b=>pattern.test(b.name));if(found)return found;}
  return null;
 }
-function playAction(next,actor='player'){
+function playAction(next,actor='player',owner=null){
  if(!next)return;
- const active=actor==='enemy'?activeEnemyAction:activePlayerAction;
- if(next===active)return;
- next.reset().fadeIn(.18);active?.fadeOut(.18);next.play();
- if(actor==='enemy')activeEnemyAction=next;else activePlayerAction=next;
+ if(actor==='enemy'&&owner){
+  if(next!==owner.activeAction){next.reset().fadeIn(.18);owner.activeAction?.fadeOut(.18);owner.activeAction=next;}
+  next.play();return;
+ }
+ if(next===activePlayerAction)return;
+ next.reset().fadeIn(.18);activePlayerAction?.fadeOut(.18);next.play();activePlayerAction=next;
 }
 function loadGLB(url){
  return new Promise((resolve,reject)=>{
@@ -171,8 +176,9 @@ async function start(){
   ];
   for(const spec of enemyRoster){
    const actor=await loadActor('./assets/world/'+spec.id+'.glb',new THREE.Vector3(...spec.pos),spec.height);
-   enemyActors.push({...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,attackCooldown:1.1});
-   setActorMotion(actor.actions,false,'enemy');
+   const enemyActor={...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,attackCooldown:1.1,activeAction:null};
+   enemyActors.push(enemyActor);
+   setActorMotion(actor.actions,false,'enemy',enemyActor);
   }
   camera.position.set(0,4.5,8);camera.lookAt(0,1.2,0);
   boot.hidden=true;hud.hidden=false;
@@ -237,10 +243,10 @@ function updateEnemy(dt){
   if(dist>2.6){
    delta.normalize();actor.root.position.addScaledVector(delta,dt*actor.speed);
    actor.root.rotation.y=Math.atan2(delta.x,delta.z);
-   setActorMotion(actor.actions,true,'enemy');
+   setActorMotion(actor.actions,true,'enemy',actor);
   }else{
    const attack=chooseAction(actor.actions,['attack','hit']);
-   if(attack)playAction(attack,'enemy');else setActorMotion(actor.actions,false,'enemy');
+   if(attack)playAction(attack,'enemy',actor);else setActorMotion(actor.actions,false,'enemy',actor);
    actor.attackCooldown-=dt;
    if(actor.attackCooldown<=0){
     health=Math.max(0,health-(actor.id==='enemy-demon'?7:5));actor.attackCooldown=1.25;
