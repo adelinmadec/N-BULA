@@ -23,3 +23,16 @@ Les modèles finaux devront être remplacés par des personnages originaux de qu
 - Licence annoncée par la bibliothèque : **CC0 1.0**.
 - Source : https://github.com/Touhid-HZ/shooter-asset-library/tree/main/assets/weapons
 - Le modèle est téléchargé pendant le workflow et intégré au MDC pour fonctionner hors ligne.
+
+## Bibliothèque du monde 3D — Shooter Asset Library
+- 32 modèles GLB sélectionnés : végétation, rochers, falaises, bâtiments urbains/industriels, barrières, véhicules, accessoires, armes et ennemis.
+- Auteurs originaux : Kenney et Quaternius selon les packs.
+- Licence annoncée par le catalogue : **CC0 1.0**.
+- Catalogue et sources : https://github.com/Touhid-HZ/shooter-asset-library
+- Les fichiers sont téléchargés pendant la compilation et inclus dans le MDC hors ligne.
+
+## Créatures animées — Gobkit Free 3D Assets
+- 4 variantes Minion et 4 animaux/monstres GLB.
+- Licence annoncée : **CC0 1.0**.
+- Source : https://github.com/Ariescar/gobkit-free-assets
+- Les modèles sont embarqués dans le MDC pour les futures vagues et rencontres. Leur intégration au gameplay et le retargeting des animations restent à finaliser.
