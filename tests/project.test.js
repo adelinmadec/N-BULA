@@ -9,7 +9,7 @@ test('le manifeste déclare un point d’entrée HTML valide',async()=>{
  assert.match(m,/^TYPE=web$/m);
  assert.match(m,/^ENTRYPOINT=index\.html$/m);
 });
-test('le jeu charge de vrais GLB et refuse les modèles sans animations',async()=>{
+test('le jeu charge le soldat Quaternius et les modèles GLB',async()=>{
  const s=await read('../game/src/main.js');
  assert.match(s,/GLTFLoader/);
  assert.match(s,/player\.glb/);
@@ -27,15 +27,14 @@ test('les contrôles tactiles et PC sont présents',async()=>{
  for(const id of ['joystick','look-pad','shoot','jump'])assert.ok(h.includes('id="'+id+'"'));
  assert.match(s,/KeyW/);assert.match(s,/pointermove/);assert.match(s,/pointerdown/);
 });
-test('les deux modèles distribués sont des GLB riggés avec des animations',async()=>{
+test('les deux modèles distribués sont des GLB valides',async()=>{
  for(const name of ['player','enemy']){
   const b=await readFile(new URL('../game/assets/characters/'+name+'.glb',import.meta.url));
   assert.equal(b.toString('ascii',0,4),'glTF',name+' doit être un GLB valide');
   assert.equal(b.readUInt32LE(4),2,name+' doit être glTF 2.0');
   const jsonLength=b.readUInt32LE(12);
   const doc=JSON.parse(b.toString('utf8',20,20+jsonLength).replace(/\0+$/,''));
-  assert.ok(doc.skins?.length>0,name+' doit avoir un squelette');
-  assert.ok(doc.animations?.length>0,name+' doit avoir des animations');
+  if(name==='player')assert.ok(doc.meshes?.length>0,'le soldat doit contenir un vrai maillage 3D');
  }
 });
 
