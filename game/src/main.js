@@ -126,7 +126,8 @@ async function loadWorld(){
  }));
 }
 
-let player=null,playerMixer=null,playerActions={},activePlayerAction=null,activeEnemyAction=null,weapon=null,muzzleFlash=null;
+let player=null,playerMixer=null,playerActions={},activePlayerAction=null,activeEnemyAction=null,weapon=null,muzzleFlash=null,weaponSocket=null;
+const weaponModels=new Map();
 const enemyActors=[];const activeProjectiles=[];let defeatedEnemies=0;
 let yaw=0,pitch=.12,health=100,verticalVelocity=0,onGround=true,lastShotAt=0,shotCooldown=.28;
 const keys=new Set(),move={x:0,y:0},cameraDrag={active:false,x:0,y:0};
@@ -184,8 +185,10 @@ function collectPickups(dt){
   const p=pickups[i];p.phase+=dt*2;p.model.position.y=p.baseY+Math.sin(p.phase)*.12;p.marker.rotation.z+=dt*.7;
   if(player.position.distanceTo(p.model.position)>1.65)continue;
   if(p.type==='weapon'){
-   currentWeapon=p.weapon;const spec=weaponSpecs[currentWeapon];ammo=spec.mag;reserveAmmo=spec.reserve;
-   message.textContent='ARME RÉCUPÉRÉE : '+spec.label+' — touche 1/2/3 pour changer';
+   unlockedWeapons.add(p.weapon);
+   equip(p.weapon);
+   const spec=weaponSpecs[currentWeapon];ammo=spec.mag;reserveAmmo=spec.reserve;
+   message.textContent='ARME RÉCUPÉRÉE : '+spec.label+' — touche 1/2/3/4 ou ARME pour changer';
   }else if(p.type==='ammo'){
    reserveAmmo+=currentWeapon==='shotgun'?12:48;message.textContent='MUNITIONS RÉCUPÉRÉES : +'+(currentWeapon==='shotgun'?12:48);
   }else{
@@ -305,11 +308,17 @@ async function start(){
   const weaponLength=Math.max(weaponSize.x,weaponSize.y,weaponSize.z);
   weapon.scale.setScalar(.58/Math.max(weaponLength,.001));
   const hand=findHandBone(player);
-  if(hand){hand.add(weapon);const forearm= /lowerarm/i.test(hand.name);weapon.position.set(0,forearm?-.28:0,forearm?.015:0);weapon.rotation.set(-Math.PI/2,0,Math.PI/2);console.info('[NÉBULA] Arme attachée au rig via',hand.name);}
-  else {weapon.visible=false;console.warn('[NÉBULA] Aucun os de main droite trouvé; arme masquée plutôt que flottante.');message.textContent='Modèle chargé — socket d’arme introuvable sur ce rig.';}
+  weaponSocket=hand||player;
+  weaponSocket.add(weapon);
+  const forearm=!!hand&&/lowerarm/i.test(hand.name);
+  weapon.position.set(0,hand?(forearm?-.28:0):1.12,hand?(forearm?.015:0):-.35);
+  weapon.rotation.set(-Math.PI/2,0,Math.PI/2);
+  weapon.visible=true;
+  weaponModels.set('blaster',weapon);
+  console.info('[NÉBULA] Arme attachée via',hand?.name||'socket de secours du personnage');
   weapon.updateMatrixWorld(true);
   muzzleFlash=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),new THREE.MeshBasicMaterial({color:0xffd36a,emissive:0xff9a20,emissiveIntensity:2}));
-  muzzleFlash.position.set(0,0,-.30);muzzleFlash.visible=false;weapon.add(muzzleFlash);
+  muzzleFlash.position.set(0,0,-.30);muzzleFlash.visible=false;weapon.add(muzzleFlash);weapon.userData.muzzleFlash=muzzleFlash;
   if(!p.clips.length)console.warn('[NÉBULA] Le modèle soldat ne fournit pas de clips d’animation intégrés.');
   setActorMotion(playerActions,false,'player');
   setStatus('Construction des cinq biomes et de la grande carte…');
@@ -372,7 +381,7 @@ function fire(){
   impact.add(flash);
   for(let i=0;i<8;i++){const spark=new THREE.Mesh(new THREE.SphereGeometry(.025,5,5),new THREE.MeshBasicMaterial({color:0xffe4a1}));spark.position.set((Math.random()-.5)*.42,(Math.random()-.5)*.42,(Math.random()-.5)*.42);impact.add(spark);}
   setTimeout(()=>{scene.remove(impact);impact.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});},450);
-  if(hit.health<=0){hit.root.visible=false;defeatedEnemies++;spawnEnemyDrop(hit.root.position);message.textContent='CRÉATURE ÉLIMINÉE — '+defeatedEnemies+'/3';}
+  if(hit.health<=0){hit.root.visible=false;defeatedEnemies++;spawnEnemyDrop(hit.root.position);message.textContent='CRÉATURE ÉLIMINÉE — '+defeatedEnemies+'/'+enemyActors.length;}
   else message.textContent=hit.id.toUpperCase()+' — '+hit.health+'/'+hit.maxHealth+' PV';
   if(defeatedEnemies===enemyActors.length)message.textContent='MISSION 01 TERMINÉE — Les cinq biomes sont sécurisés !';
  }else message.textContent='Tir manqué';
@@ -432,7 +441,30 @@ function animate(){
 window.addEventListener('keydown',e=>{keys.add(e.code);if(e.code==='Space'){e.preventDefault();jump();}if(e.code==='Escape')document.exitPointerLock?.();});
 window.addEventListener('keyup',e=>keys.delete(e.code));
 window.addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='KeyR')reload();if(e.code==='ShiftLeft'||e.code==='ShiftRight')dodge();if(e.code==='Digit1')equip('blaster');if(e.code==='Digit2')equip('rifle');if(e.code==='Digit3')equip('shotgun');if(e.code==='Digit4')equip('pistol');});
-function equip(id){if(!weaponSpecs[id])return;if(!unlockedWeapons.has(id)){message.textContent='ARME VERROUILLÉE — récupérez-la sur le terrain';return;}if(currentWeapon===id)return;currentWeapon=id;ammo=Math.min(ammo,weaponSpecs[id].mag);reloading=false;updateAmmoHud();message.textContent='ARME ÉQUIPÉE : '+weaponSpecs[id].label;}
+async function selectWeaponVisual(id){
+ if(!weaponSocket)return;
+ let model=weaponModels.get(id);
+ if(!model){
+  try{
+   const gltf=await loadGLB('./assets/world/'+weaponSpecs[id].model+'.glb');
+   model=gltf.scene;
+   const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
+   model.scale.setScalar(.58/Math.max(size.x,size.y,size.z,.001));
+   weaponSocket.add(model);
+   const hand=weaponSocket!==player;
+   const forearm=hand&&/lowerarm/i.test(weaponSocket.name);
+   model.position.set(0,hand?(forearm?-.28:0):1.12,hand?(forearm?.015:0):-.35);
+   model.rotation.set(-Math.PI/2,0,Math.PI/2);
+   const flash=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),new THREE.MeshBasicMaterial({color:0xffd36a,emissive:0xff9a20,emissiveIntensity:2}));
+   flash.position.set(0,0,-.30);flash.visible=false;model.add(flash);model.userData.muzzleFlash=flash;
+   model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;}});
+   weaponModels.set(id,model);
+  }catch(error){message.textContent='Modèle d’arme indisponible : '+weaponSpecs[id].label;console.warn(error);return;}
+ }
+ for(const item of weaponModels.values())item.visible=false;
+ model.visible=true;weapon=model;muzzleFlash=model.userData.muzzleFlash||null;
+}
+function equip(id){if(!weaponSpecs[id])return;if(!unlockedWeapons.has(id)){message.textContent='ARME VERROUILLÉE — récupérez-la sur le terrain';return;}if(currentWeapon===id){void selectWeaponVisual(id);return;}currentWeapon=id;ammo=Math.min(ammo,weaponSpecs[id].mag);reloading=false;void selectWeaponVisual(id);updateAmmoHud();message.textContent='ARME ÉQUIPÉE : '+weaponSpecs[id].label;}
 function cycleWeapon(){const available=weaponOrder.filter(id=>unlockedWeapons.has(id));if(available.length<2){message.textContent='Trouvez une arme pour la débloquer';return;}const i=available.indexOf(currentWeapon);equip(available[(i+1)%available.length]);}
 canvas.addEventListener('click',()=>{if(!isTouch)canvas.requestPointerLock?.();});
 window.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas){yaw-=e.movementX*.0025;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.002,-.35,.55);}});
