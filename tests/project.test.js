@@ -13,7 +13,7 @@ test('le jeu charge le soldat Quaternius et les modèles GLB',async()=>{
  const s=await read('../game/src/main.js');
  assert.match(s,/GLTFLoader/);
  assert.match(s,/player\.glb/);
- assert.match(s,/enemy\.glb/);
+ assert.match(s,/enemyRoster/);
  assert.match(s,/assets\/weapons\/blaster\.glb/);
  assert.match(s,/function resetInputs/);
  assert.match(s,/lostpointercapture/);
