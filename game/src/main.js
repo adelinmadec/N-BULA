@@ -398,8 +398,8 @@ function updateAimAssist(dt){
  aimTarget=findAimTarget(420);
  const crosshair=document.querySelector('#crosshair');
  if(aimTarget){
-  aimHelper.position.copy(camera.position);aimHelper.lookAt(aimTarget.center);
-  camera.quaternion.slerp(aimHelper.quaternion,1-Math.exp(-dt*16));
+  // L'assistance de visée ne doit jamais piloter la caméra : elle reste contrôlée
+  // uniquement par yaw/pitch et le suivi doux du joueur dans updatePlayer().
   if(shootHeld||shootTimer>0){
    const dx=aimTarget.center.x-player.position.x,dz=aimTarget.center.z-player.position.z;
    const desiredYaw=Math.atan2(dx,dz);
