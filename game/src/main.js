@@ -49,7 +49,17 @@ const worldAssets=[
  ['factory',[0,0,-72],3.8],['barricade',[-8,0,-10],1.8],['wall',[10,0,-12],1.6],
  ['street-light',[-14,0,-20],2.0],['car-sedan',[14,0,-25],1.5],['car-suv',[-20,0,28],1.6],
  ['car-police',[32,0,8],1.5],['truck',[-34,0,-6],1.8],['survival-barrel',[8,0,-14],1.2],
- ['crate',[-10,0,-15],1.2],['military-fence',[0,0,-38],2.4],['signpost',[12,0,12],1.2]
+ ['crate',[-10,0,-15],1.2],['military-fence',[0,0,-38],2.4],['signpost',[12,0,12],1.2],
+ ['sci-gate-lasers',[88,0,-54],10],['sci-room-large',[102,0,-54],17],['sci-corridor',[91,0,-38],11],
+ ['sci-corridor-corner',[104,0,-38],9],['sci-hangar',[88,0,-88],27],['sci-generator',[75,0,-58],3.5],
+ ['sci-wireless-machine',[112,0,-72],3],['sci-barrels',[78,0,-42],3.4],['sci-computer',[101,0,-64],2.5],
+ ['sci-turret',[118,0,-46],3.2],['sci-crate',[72,0,-76],3.5],['sci-alien',[95,0,-24],2.5],
+ ['sci-astronaut',[110,0,-24],2.2],['sci-spaceship-a',[85,0,-108],9],['sci-spaceship-b',[110,0,-104],8],
+ ['sci-miner-craft',[65,0,-102],7],['sci-meteor',[-88,0,-82],8],['sci-monorail',[-104,0,-58],12],
+ ['tower-a',[-88,0,-52],17],['factory-robot-arm',[-78,0,-32],4],['zombie-prop',[-98,0,-28],2.2],
+ ['monster-dragon',[-112,0,-78],4.5],['monster-slime',[-92,0,-16],2],['monster-bat',[-112,0,-12],2.2],
+ ['cactus-tall',[78,0,72],3.5],['palm-tree',[95,0,78],5],['waterfall-rock',[112,0,52],9],
+ ['road-bridge',[-100,0,82],14],['street-light-double',[82,0,28],3.5],['workbench',[-78,0,62],3]
 ];
 async function loadWorld(){
  const selected=worldAssets.filter((_,i)=>!isTouch||i%3!==0);
