@@ -75,5 +75,14 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/Canyon rouge/);
  assert.match(s,/Complexe orbital/);
  assert.match(s,/r=286/);
+ assert.match(s,/const idle=chooseAction\(actions,\['idle','stand','breath'\]\)/);
+ assert.match(s,/function spawnEnemyImpact/);
+ assert.match(s,/spawnEnemyBolt\(actor\)/);
+ assert.match(s,/CHARGE DU DÉMON/);
+ assert.match(s,/COUP DE HACHE DE L’ORC/);
+ assert.match(s,/new THREE\.SphereGeometry\(\.25/);
+ assert.match(s,/position\.y=-\.14/);
+ assert.match(s,/templates=new Map/);
+ assert.match(s,/i%7!==0/);
  assert.match(a,/CC0/);
 });
