@@ -57,15 +57,31 @@ function playAction(next){
  if(!next||next===activeAction)return;
  next.reset().fadeIn(.18);activeAction?.fadeOut(.18);next.play();activeAction=next;
 }
+function loadGLB(url){
+ return new Promise((resolve,reject)=>{
+  const absoluteURL=new URL(url,document.baseURI).href;
+  const xhr=new XMLHttpRequest();
+  xhr.open('GET',absoluteURL,true);
+  xhr.responseType='arraybuffer';
+  xhr.onload=()=>{
+   if((xhr.status===200||xhr.status===0)&&xhr.response&&xhr.response.byteLength>0){
+    const basePath=absoluteURL.slice(0,absoluteURL.lastIndexOf('/')+1);
+    loader.parse(xhr.response,basePath,resolve,reject);
+   }else reject(new Error('Lecture GLB impossible ('+xhr.status+'): '+absoluteURL));
+  };
+  xhr.onerror=()=>reject(new Error('WebView refuse la lecture locale du GLB. Activez l’accès contrôlé aux fichiers locaux ou servez les fichiers via HTTPS local : '+absoluteURL));
+  xhr.send();
+ });
+}
 function loadActor(url,position,scale){
- return new Promise((resolve,reject)=>loader.load(url,g=>{
+ return loadGLB(url).then(g=>{
   const root=g.scene;root.position.copy(position);root.scale.setScalar(scale);
   root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.side=THREE.FrontSide;}}});
   scene.add(root);
   const mixer=new THREE.AnimationMixer(root),actions={};
   for(const clip of g.animations){actions[clip.name]=mixer.clipAction(clip);}
-  mixers.push(mixer);resolve({root,mixer,actions,clips:g.animations.map(c=>c.name)});
- },undefined,reject));
+  mixers.push(mixer);return {root,mixer,actions,clips:g.animations.map(c=>c.name)};
+ });
 }
 async function start(){
  try{
