@@ -458,7 +458,8 @@ function fire(){
  const blockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
  const nearestTarget=targets[0]||null,nearestBlocker=blockers[0]||null;
  const rayHit=nearestTarget&&(!nearestBlocker||nearestTarget.distance<nearestBlocker.distance)?liveEnemies.find(a=>{let o=nearestTarget.object;while(o){if(o===a.root)return true;o=o.parent;}return false;}):null;
- const assistedVisible=assistedTarget&&(!nearestBlocker||nearestBlocker.distance>=assistedTarget.distance-.8);
+ const assistedShotDistance=assistedTarget?origin.distanceTo(assistedTarget.center):Infinity;
+ const assistedVisible=assistedTarget&&(!nearestBlocker||nearestBlocker.distance>=assistedShotDistance-.8);
  const hit=assistedVisible?assistedTarget.actor:rayHit;
  const end=hit?(assistedVisible?assistedTarget.center:nearestTarget.point):nearestBlocker?nearestBlocker.point:origin.clone().addScaledVector(aim,420);
  const travel=end.clone().sub(origin),distance=travel.length();
