@@ -66,7 +66,9 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/function reload/);
  assert.match(s,/function dodge/);
  assert.match(s,/spawnEnemyBolt/);
- assert.match(s,/updateEnemyBolts/);\n assert.match(s,/unlockedWeapons/);\n assert.match(s,/function cycleWeapon/);
+ assert.match(s,/updateEnemyBolts/);
+ assert.match(s,/unlockedWeapons/);
+ assert.match(s,/function cycleWeapon/);
  assert.match(s,/PlaneGeometry\(640,640/);
  assert.match(s,/function buildBiomes/);
  assert.match(s,/Forêt boréale/);
