@@ -37,7 +37,9 @@ function terrainHeight(x,z){
  const plains=hill(10,30,125,95,1.2);
  const highlands=hill(20,260,100,75,6.2)+hill(-50,230,55,65,3.6);
  const dunes=(x>135&&z>125)?Math.sin(x*.027+Math.cos(z*.018))*1.25:0;
- return broad+rolling+forest+canyon+plains+highlands+dunes;
+ const plainBlend=Math.exp(-(((x-0)/130)**2+((z-15)/90)**2));
+ const seaBasin=-5.8*Math.exp(-(((x-155)/92)**2+((z-75)/62)**2));
+ return (broad+rolling)*(1-plainBlend*.88)+forest+canyon+plains+highlands+dunes+seaBasin;
 }
 const terrainGeometry=new THREE.PlaneGeometry(640,640,160,160);
 const terrainPositions=terrainGeometry.attributes.position;
@@ -132,9 +134,9 @@ function buildBiomes(){
   disc.rotation.x=-Math.PI/2;disc.position.set(z.x,-.075,z.z);scene.add(disc);
   const rim=new THREE.Mesh(new THREE.RingGeometry(z.r*.88,z.r,96),new THREE.MeshBasicMaterial({color:z.color,transparent:true,opacity:.42,side:THREE.DoubleSide}));rim.rotation.x=-Math.PI/2;rim.position.set(z.x,-.068,z.z);scene.add(rim);
  }
- const water=new THREE.Mesh(new THREE.PlaneGeometry(112,88,24,20),new THREE.MeshStandardMaterial({color:0x167e9e,roughness:.2,metalness:.16,transparent:true,opacity:.88}));
- water.rotation.x=-Math.PI/2;water.position.set(175,-.045,70);scene.add(water);
- const lakeRing=new THREE.Mesh(new THREE.RingGeometry(48,57,80),new THREE.MeshBasicMaterial({color:0x65d9f2,transparent:true,opacity:.55,side:THREE.DoubleSide}));lakeRing.rotation.x=-Math.PI/2;lakeRing.position.set(175,-.035,70);scene.add(lakeRing);
+ const water=new THREE.Mesh(new THREE.PlaneGeometry(165,135,32,26),new THREE.MeshStandardMaterial({color:0x167e9e,roughness:.2,metalness:.16,transparent:true,opacity:.88}));
+ water.rotation.x=-Math.PI/2;water.position.set(150,-1.05,75);scene.add(water);
+ const lakeRing=new THREE.Mesh(new THREE.RingGeometry(48,57,80),new THREE.MeshBasicMaterial({color:0x65d9f2,transparent:true,opacity:.55,side:THREE.DoubleSide}));lakeRing.rotation.x=-Math.PI/2;lakeRing.position.set(150,-.98,75);scene.add(lakeRing);
  const roadMat=new THREE.MeshStandardMaterial({color:0x343b40,roughness:.95});
  for(const [x,z,length,rotation] of [[-100,0,440,Math.PI/2],[30,-90,360,0],[0,170,400,Math.PI/2]]){
   const road=new THREE.Mesh(new THREE.PlaneGeometry(10,length),roadMat);road.rotation.x=-Math.PI/2;road.rotation.z=rotation;road.position.set(x,.012,z);scene.add(road);
