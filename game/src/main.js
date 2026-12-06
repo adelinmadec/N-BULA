@@ -354,7 +354,7 @@ async function start(){
   actors.forEach((actor,i)=>{
    const spec=enemyRoster[i],enemyActor={...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,alertRadius:spec.alertRadius,attackCooldown:.5+Math.random()*.9,activeAction:null,rushTimer:0};
    enemyActors.push(enemyActor);setActorMotion(actor.actions,false,'enemy',enemyActor);
-  }
+  });
   camera.position.set(0,4.5,8);camera.lookAt(0,1.2,0);
   boot.hidden=true;hud.hidden=false;
   message.textContent='MISSION 01 — Éliminer les '+enemyActors.length+' créatures hostiles dans les cinq biomes';
