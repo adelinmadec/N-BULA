@@ -84,6 +84,12 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/idle_shoot/,'le joueur doit utiliser l’animation de tir à l’arrêt');
  assert.match(s,/run_shoot/,'le joueur doit utiliser l’animation de tir en déplacement');
  assert.match(s,/function findAimTarget/,'la visée doit rechercher automatiquement une cible');
+ assert.match(s,/distance>=nearestDistance/,'la cible automatique doit être l’ennemi visible le plus proche');
+ assert.match(s,/function getActorAimPoint/,'la visée doit viser le centre du corps ennemi');
+ assert.match(s,/crosshair\.style\.left=sx\+'px'/,'le viseur doit se déplacer visuellement sur la cible');
+ assert.match(s,/function aimWeaponAt/,'le modèle 3D de l’arme doit pivoter vers la cible');
+ assert.match(s,/weaponAimWorldQ\.setFromUnitVectors/,'le canon de l’arme doit être aligné avec la direction de visée');
+ assert.match(s,/muzzleFlash\.getWorldPosition\(origin\)/,'le projectile doit partir de la bouche réelle de l’arme');
  assert.match(s,/function updateAimAssist/,'la caméra doit centrer automatiquement la cible');
  assert.match(s,/camera\.quaternion\.slerp/,'le verrouillage doit être fluide');
  assert.match(s,/raycaster\.far=420/,'le tir doit avoir une portée longue');
