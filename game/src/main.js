@@ -335,7 +335,7 @@ async function start(){
   weaponModels.set('blaster',weapon);
   console.info('[NÉBULA] Arme attachée via',hand?.name||'socket de secours du personnage');
   weapon.updateMatrixWorld(true);
-  muzzleFlash=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),new THREE.MeshBasicMaterial({color:0xffd36a,emissive:0xff9a20,emissiveIntensity:2}));
+  muzzleFlash=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),new THREE.MeshStandardMaterial({color:0xffd36a,emissive:0xff9a20,emissiveIntensity:2,roughness:.35,metalness:.05}));
   muzzleFlash.position.set(0,0,-.30);muzzleFlash.visible=false;weapon.add(muzzleFlash);weapon.userData.muzzleFlash=muzzleFlash;
   if(!p.clips.length)console.warn('[NÉBULA] Le modèle soldat ne fournit pas de clips d’animation intégrés.');
   setActorMotion(playerActions,false,'player');
@@ -395,7 +395,7 @@ function findAimTarget(maxRange=420){
  return nearest;
 }
 function updateAimAssist(dt){
- aimTarget=findAimTarget(420);
+ aimTarget=findAimTarget(15);
  const crosshair=document.querySelector('#crosshair');
  if(aimTarget){
   // L'assistance de visée ne doit jamais piloter la caméra : elle reste contrôlée
@@ -442,7 +442,7 @@ function triggerShootAnimation(moving){
 function fire(){
  const spec=weaponSpecs[currentWeapon];
  const now=performance.now();if(!player||now-lastShotAt<spec.rate)return;lastShotAt=now;shootTimer=.5;updateAmmoHud();
- const assistedTarget=findAimTarget(420);aimTarget=assistedTarget;
+ const assistedTarget=findAimTarget(15);aimTarget=assistedTarget;
  const liveEnemies=enemyActors.filter(a=>a.health>0&&a.root.visible);
  if(assistedTarget){aimWeaponAt(assistedTarget.center,0);player.rotation.y=Math.atan2(assistedTarget.center.x-player.position.x,assistedTarget.center.z-player.position.z);}
  triggerShootAnimation(direction.lengthSq()>.02);
@@ -635,7 +635,7 @@ async function selectWeaponVisual(id){
    model.position.set(0,hand?(forearm?-.28:0):1.12,hand?(forearm?.015:0):-.35);
    model.rotation.set(-Math.PI/2,0,Math.PI/2);
    model.userData.basePosition=model.position.clone();model.userData.baseRotationX=model.rotation.x;
-   const flash=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),new THREE.MeshBasicMaterial({color:0xffd36a,emissive:0xff9a20,emissiveIntensity:2}));
+   const flash=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),new THREE.MeshStandardMaterial({color:0xffd36a,emissive:0xff9a20,emissiveIntensity:2,roughness:.35,metalness:.05}));
    flash.position.set(0,0,-.30);flash.visible=false;model.add(flash);model.userData.muzzleFlash=flash;
    model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;}});
    weaponModels.set(id,model);
