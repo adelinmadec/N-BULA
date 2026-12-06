@@ -45,6 +45,11 @@ const worldOccluders=[];
 const actorAssetCache=new Map();
 let aimTarget=null,shootHeld=false;
 const aimHelper=new THREE.Object3D();
+const weaponAimAxis=new THREE.Vector3(0,0,-1);
+const weaponAimWorldQ=new THREE.Quaternion();
+const weaponParentWorldQ=new THREE.Quaternion();
+const weaponAimDirection=new THREE.Vector3();
+const aimScreenPoint=new THREE.Vector3();
 
 const worldAssets=[
  ['tree-oak',[-22,0,-24],1.8],['tree-pine',[20,0,-30],1.7],['tree-autumn',[-30,0,18],1.6],
@@ -325,7 +330,7 @@ async function start(){
   const forearm=!!hand&&/lowerarm/i.test(hand.name);
   weapon.position.set(0,hand?(forearm?-.28:0):1.12,hand?(forearm?.015:0):-.35);
   weapon.rotation.set(-Math.PI/2,0,Math.PI/2);
-  weapon.userData.basePosition=weapon.position.clone();weapon.userData.baseRotationX=weapon.rotation.x;
+  weapon.userData.basePosition=weapon.position.clone();weapon.userData.baseQuaternion=weapon.quaternion.clone();weapon.userData.recoil=0;
   weapon.visible=true;
   weaponModels.set('blaster',weapon);
   console.info('[NÉBULA] Arme attachée via',hand?.name||'socket de secours du personnage');
@@ -367,49 +372,85 @@ async function start(){
   animate();
  }catch(err){fail(new Error('Impossible de charger les vrais modèles GLB. '+err.message));}
 }
-function findAimTarget(maxAngle=.68,maxRange=420){
+function getActorAimPoint(actor){
+ return actor.root.position.clone().add(new THREE.Vector3(0,actor.id==='enemy-yeti'?1.35:1.05,0));
+}
+function findAimTarget(maxRange=420){
  if(!player||!enemyActors.length)return null;
- const aim=new THREE.Vector3();camera.getWorldDirection(aim);
- let best=null,bestDot=Math.cos(maxAngle),bestScore=-Infinity;
  const live=enemyActors.filter(a=>a.health>0&&a.root.visible);
+ let nearest=null,nearestDistance=Infinity;
  for(const actor of live){
-  const center=actor.root.position.clone().add(new THREE.Vector3(0,actor.id==='enemy-yeti'?1.35:1.05,0));
-  const to=center.clone().sub(camera.position),distance=to.length();if(distance<.5||distance>maxRange)continue;
-  const dot=aim.dot(to.clone().normalize());if(dot<bestDot)continue;
-  raycaster.set(camera.position,to.normalize());raycaster.far=distance;
+  const center=getActorAimPoint(actor);
+  const distance=player.position.distanceTo(center);
+  if(distance<.5||distance>maxRange||distance>=nearestDistance)continue;
+  const to=center.clone().sub(camera.position);
+  const cameraDistance=to.length();
+  if(cameraDistance<.5)continue;
+  raycaster.set(camera.position,to.normalize());raycaster.far=cameraDistance;
   const blockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
-  if(blockers.length&&blockers[0].distance<distance-.8)continue;
-  const score=dot*2-distance*.00035;
-  if(score>bestScore){bestScore=score;best={actor,center,distance,dot};}
+  if(blockers.length&&blockers[0].distance<cameraDistance-.8)continue;
+  nearest={actor,center,distance:cameraDistance,playerDistance:distance};
+  nearestDistance=distance;
  }
- return best;
+ return nearest;
 }
 function updateAimAssist(dt){
- aimTarget=findAimTarget();
+ aimTarget=findAimTarget(420);
  const crosshair=document.querySelector('#crosshair');
  if(aimTarget){
   aimHelper.position.copy(camera.position);aimHelper.lookAt(aimTarget.center);
-  camera.quaternion.slerp(aimHelper.quaternion,1-Math.exp(-dt*13));
-  if(crosshair)crosshair.classList.add('locked');
- }else if(crosshair)crosshair.classList.remove('locked');
+  camera.quaternion.slerp(aimHelper.quaternion,1-Math.exp(-dt*16));
+  if(shootHeld||shootTimer>0){
+   const dx=aimTarget.center.x-player.position.x,dz=aimTarget.center.z-player.position.z;
+   const desiredYaw=Math.atan2(dx,dz);
+   let delta=((desiredYaw-player.rotation.y+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;
+   player.rotation.y+=delta*(1-Math.exp(-dt*12));
+  }
+  camera.updateMatrixWorld(true);
+  aimScreenPoint.copy(aimTarget.center).project(camera);
+  const sx=THREE.MathUtils.clamp((aimScreenPoint.x*.5+.5)*innerWidth,18,innerWidth-18);
+  const sy=THREE.MathUtils.clamp((-aimScreenPoint.y*.5+.5)*innerHeight,18,innerHeight-18);
+  if(crosshair){crosshair.style.left=sx+'px';crosshair.style.top=sy+'px';crosshair.classList.add('locked');}
+ }else if(crosshair){
+  crosshair.style.left='50%';crosshair.style.top='50%';crosshair.classList.remove('locked');
+ }
+ aimWeaponAt(aimTarget?.center||null,dt);
+}
+function aimWeaponAt(target,dt){
+ if(!weapon||!weapon.parent)return;
+ if(weapon.userData.basePosition){
+  weapon.userData.recoil=Math.max(0,(weapon.userData.recoil||0)*Math.exp(-dt*15));
+  weapon.position.copy(weapon.userData.basePosition);
+  weapon.position.z+=(weapon.userData.recoil||0);
+ }
+ if(!target){weapon.quaternion.slerp(weapon.userData.baseQuaternion||weapon.quaternion,1-Math.exp(-dt*10));return;}
+ weapon.updateWorldMatrix(true,false);
+ const muzzle=new THREE.Vector3();
+ if(muzzleFlash)muzzleFlash.getWorldPosition(muzzle);else weapon.getWorldPosition(muzzle);
+ weaponAimDirection.copy(target).sub(muzzle).normalize();
+ weapon.parent.getWorldQuaternion(weaponParentWorldQ);
+ weaponAimWorldQ.setFromUnitVectors(weaponAimAxis,weaponAimDirection);
+ weapon.quaternion.copy(weaponParentWorldQ.invert().multiply(weaponAimWorldQ));
+ weapon.updateWorldMatrix(true,false);
 }
 function triggerShootAnimation(moving){
  const names=moving?['run_shoot','walk_shoot','idle_shoot']:['idle_shoot','walk_shoot','run_shoot'];
  const action=chooseAction(playerActions,names);
  if(action&&(action!==activePlayerAction||!action.isRunning())){action.reset();action.setEffectiveWeight(1);action.fadeIn(.06);action.play();activePlayerAction=action;}
- if(weapon){weapon.position.z-=.11;weapon.rotation.x-=.12;}
+ if(weapon)weapon.userData.recoil=Math.min(.18,(weapon.userData.recoil||0)+.075);
 }
 function fire(){
  const spec=weaponSpecs[currentWeapon];
  const now=performance.now();if(!player||now-lastShotAt<spec.rate)return;lastShotAt=now;shootTimer=.5;updateAmmoHud();
- const assistedTarget=findAimTarget(.78,420);aimTarget=assistedTarget;
+ const assistedTarget=findAimTarget(420);aimTarget=assistedTarget;
  const liveEnemies=enemyActors.filter(a=>a.health>0&&a.root.visible);
- const aim=new THREE.Vector3();camera.getWorldDirection(aim);
- if(assistedTarget){aim.copy(assistedTarget.center.clone().sub(camera.position).normalize());player.rotation.y=Math.atan2(assistedTarget.center.x-player.position.x,assistedTarget.center.z-player.position.z);}
+ if(assistedTarget){aimWeaponAt(assistedTarget.center,0);player.rotation.y=Math.atan2(assistedTarget.center.x-player.position.x,assistedTarget.center.z-player.position.z);}
  triggerShootAnimation(direction.lengthSq()>.02);
- const shotForward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
- const shotRight=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
- const origin=player.position.clone().add(new THREE.Vector3(0,1.35,0)).addScaledVector(shotForward,.48).addScaledVector(shotRight,.28);
+ weapon?.updateWorldMatrix(true,false);
+ const origin=new THREE.Vector3();
+ if(muzzleFlash)muzzleFlash.getWorldPosition(origin);else if(weapon)weapon.getWorldPosition(origin);else origin.copy(player.position).add(new THREE.Vector3(0,1.35,0));
+ const aim=new THREE.Vector3();
+ if(assistedTarget)aim.copy(assistedTarget.center).sub(origin).normalize();else camera.getWorldDirection(aim);
  if(muzzleFlash){muzzleFlash.visible=true;setTimeout(()=>{if(muzzleFlash)muzzleFlash.visible=false;},110);}
  const flashLight=new THREE.PointLight(0x65dfff,5,4);flashLight.position.copy(origin);scene.add(flashLight);setTimeout(()=>scene.remove(flashLight),85);
  raycaster.set(origin,aim);raycaster.far=420;
@@ -417,7 +458,8 @@ function fire(){
  const blockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
  const nearestTarget=targets[0]||null,nearestBlocker=blockers[0]||null;
  const rayHit=nearestTarget&&(!nearestBlocker||nearestTarget.distance<nearestBlocker.distance)?liveEnemies.find(a=>{let o=nearestTarget.object;while(o){if(o===a.root)return true;o=o.parent;}return false;}):null;
- const assistedVisible=assistedTarget&&(!nearestBlocker||nearestBlocker.distance>=assistedTarget.distance-.8);
+ const assistedShotDistance=assistedTarget?origin.distanceTo(assistedTarget.center):Infinity;
+ const assistedVisible=assistedTarget&&(!nearestBlocker||nearestBlocker.distance>=assistedShotDistance-.8);
  const hit=assistedVisible?assistedTarget.actor:rayHit;
  const end=hit?(assistedVisible?assistedTarget.center:nearestTarget.point):nearestBlocker?nearestBlocker.point:origin.clone().addScaledVector(aim,420);
  const travel=end.clone().sub(origin),distance=travel.length();
@@ -462,7 +504,7 @@ function updatePlayer(dt){
  const desired=temp.clone().add(cameraOffset);
  camera.position.lerp(desired,1-Math.exp(-dt*5));
  camera.lookAt(temp);updateAimAssist(dt);
- if(weapon?.userData.basePosition){const settle=1-Math.exp(-dt*20);weapon.position.lerp(weapon.userData.basePosition,settle);weapon.rotation.x=THREE.MathUtils.lerp(weapon.rotation.x,weapon.userData.baseRotationX,settle);}
+ if(weapon?.userData.basePosition){weapon.position.copy(weapon.userData.basePosition);weapon.position.z+=(weapon.userData.recoil||0);}
 }
 function spawnEnemyImpact(position,color=0xff4f78){
  const ring=new THREE.Mesh(new THREE.TorusGeometry(1.05,.075,8,28),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9}));ring.rotation.x=Math.PI/2;ring.position.copy(position);ring.position.y=.09;scene.add(ring);
