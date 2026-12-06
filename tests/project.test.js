@@ -14,6 +14,10 @@ test('le jeu charge de vrais GLB et refuse les modèles sans animations',async()
  assert.match(s,/GLTFLoader/);
  assert.match(s,/player\.glb/);
  assert.match(s,/enemy\.glb/);
+ assert.match(s,/assets\/weapons\/blaster\.glb/);
+ assert.match(s,/function resetInputs/);
+ assert.match(s,/lostpointercapture/);
+ assert.match(s,/function playAction\(next,actor='player'\)/);
  assert.match(s,/animations/);
  assert.doesNotMatch(s,/BoxGeometry|CapsuleGeometry|CylinderGeometry/);
 });
@@ -33,4 +37,11 @@ test('les deux modèles distribués sont des GLB riggés avec des animations',as
   assert.ok(doc.skins?.length>0,name+' doit avoir un squelette');
   assert.ok(doc.animations?.length>0,name+' doit avoir des animations');
  }
+});
+
+test('le paquet exige une arme 3D hors-ligne',async()=>{
+ const p=await read('../scripts/package.mjs');
+ const a=await read('../scripts/fetch-assets.mjs');
+ assert.match(p,/assets\/weapons\/blaster\.glb/);
+ assert.match(a,/k-blaster-blaster-a\.glb/);
 });
