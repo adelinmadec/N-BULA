@@ -16,18 +16,20 @@
       <p id="boot-status">Initialisation du moteur 3D…</p>
     </section>
     <section id="hud" hidden>
-      <div class="hud-top"><div class="brand small">NÉBULA<span>:</span> REBORN</div><div class="health"><span id="health-fill"></span></div><div id="health-text">100%</div></div>
+      <div class="hud-top"><div class="brand small">NÉBULA<span>:</span> REBORN</div><div class="health"><span id="health-fill"></span></div><div id="health-text">100%</div><div id="ammo-text">BLASTER 24/120</div></div>
       <div id="message" role="status">Explorez le secteur.</div>
       <div id="crosshair">+</div>
       <div id="mobile-controls" aria-label="Commandes tactiles">
         <div id="joystick" class="joystick"><div id="stick"></div></div>
         <div id="look-pad" aria-label="Zone de caméra"></div>
         <div class="actions">
+          <button id="dodge" type="button">ESQUIVE</button>
           <button id="jump" type="button">SAUT</button>
+          <button id="reload" type="button">RECH.</button>
           <button id="shoot" type="button">TIR</button>
         </div>
       </div>
-      <div id="desktop-help">WASD : déplacement · Souris : caméra · Clic / Espace : tir · Echap : libérer la souris</div>
+      <div id="desktop-help">WASD : déplacement · Souris : caméra · Clic : tir · R : recharger · Maj : esquive · 1/2/3 : armes · Espace : saut</div>
     </section>
     <section id="fatal" class="overlay" hidden><h1>Chargement impossible</h1><p id="fatal-text"></p></section>
   </main>
