@@ -22,22 +22,7 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Download pinned GLB test actors and licenses
-        run: |
-          mkdir -p game/assets/characters
-          KH=e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea
-          THREE=ac926522cc6c56dbf89c9d914791da28367b4b31
-          curl --fail --location --retry 3 --output game/assets/characters/player.glb \
-            https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/$KH/Models/CesiumMan/glTF-Binary/CesiumMan.glb
-          curl --fail --location --retry 3 --output game/assets/characters/player-LICENSE.md \
-            https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/$KH/Models/CesiumMan/LICENSE.md
-          curl --fail --location --retry 3 --output game/assets/characters/player-metadata.json \
-            https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/$KH/Models/CesiumMan/metadata.json
-          curl --fail --location --retry 3 --output game/assets/characters/enemy.glb \
-            https://raw.githubusercontent.com/mrdoob/three.js/$THREE/examples/models/gltf/RobotExpressive/RobotExpressive.glb
-          curl --fail --location --retry 3 --output game/assets/characters/enemy-README.md \
-            https://raw.githubusercontent.com/mrdoob/three.js/$THREE/examples/models/gltf/RobotExpressive/README.md
-          test "$(head -c 4 game/assets/characters/player.glb)" = "glTF"
-          test "$(head -c 4 game/assets/characters/enemy.glb)" = "glTF"
+        run: npm run assets
       - name: Static checks
         run: npm run check
       - name: Unit and asset tests
