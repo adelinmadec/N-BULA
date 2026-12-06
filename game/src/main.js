@@ -403,6 +403,7 @@ function fire(){
  const spec=weaponSpecs[currentWeapon];
  const now=performance.now();if(!player||now-lastShotAt<spec.rate)return;lastShotAt=now;shootTimer=.5;updateAmmoHud();
  const assistedTarget=findAimTarget(.78,420);aimTarget=assistedTarget;
+ const liveEnemies=enemyActors.filter(a=>a.health>0&&a.root.visible);
  const aim=new THREE.Vector3();camera.getWorldDirection(aim);
  if(assistedTarget)aim.copy(assistedTarget.center.clone().sub(camera.position).normalize());
  triggerShootAnimation(direction.lengthSq()>.02);
