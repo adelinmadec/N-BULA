@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
 const canvas=document.querySelector('#game-canvas');
 const boot=document.querySelector('#boot');
@@ -39,6 +40,8 @@ for(let i=0;i<88;i++){
 const glow=new THREE.PointLight(0x47caff,24,38);glow.position.set(0,5,-12);scene.add(glow);
 const loader=new GLTFLoader();
 const mixers=[];
+const worldColliders=[];
+const actorAssetCache=new Map();
 
 const worldAssets=[
  ['tree-oak',[-22,0,-24],1.8],['tree-pine',[20,0,-30],1.7],['tree-autumn',[-30,0,18],1.6],
@@ -118,10 +121,14 @@ async function loadWorld(){
    const model=template.clone(true);
    const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
    const max=Math.max(size.x,size.y,size.z)||1;
-   model.scale.setScalar(scale/max);
+   model.scale.setScalar(scale*1.7/max);
    model.position.set(pos[0],pos[1],pos[2]);
    model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;}});
    scene.add(model);
+   if(!/(tree|bush|grass|palm|cactus|meteor|bat|alien|astronaut|spaceship|craft|monorail|robot-arm|waterfall)/i.test(id)){
+    const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3());
+    if(size.x>.65&&size.z>.65&&size.x<55&&size.z<55)worldColliders.push({minX:box.min.x,maxX:box.max.x,minZ:box.min.z,maxZ:box.max.z,id});
+   }
   }catch(error){console.warn('Asset décor ignoré :',id,error);}
  }));
 }
@@ -129,7 +136,7 @@ async function loadWorld(){
 let player=null,playerMixer=null,playerActions={},activePlayerAction=null,activeEnemyAction=null,weapon=null,muzzleFlash=null,weaponSocket=null;
 const weaponModels=new Map();
 const enemyActors=[];const activeProjectiles=[];let defeatedEnemies=0;
-let yaw=0,pitch=.12,health=100,verticalVelocity=0,onGround=true,lastShotAt=0,shotCooldown=.28;
+let yaw=0,pitch=.12,health=100,verticalVelocity=0,onGround=true,lastShotAt=0,shotCooldown=.28,shootTimer=0;
 const keys=new Set(),move={x:0,y:0},cameraDrag={active:false,x:0,y:0};
 const raycaster=new THREE.Raycaster();
 // Équipement, butin et ressources
@@ -145,7 +152,7 @@ const weaponOrder=['blaster','rifle','shotgun','pistol'];
 const pickups=[],enemyBolts=[];
 let pickupCount=0;
 function updateAmmoHud(){
- const el=document.querySelector('#ammo-text');if(el)el.textContent=weaponSpecs[currentWeapon].label+'  '+ammo+'/'+reserveAmmo;
+ const el=document.querySelector('#ammo-text');if(el)el.textContent=weaponSpecs[currentWeapon].label+'  ∞ MUNITIONS';
 }
 async function spawnPickups(){
  const defs=[
@@ -200,8 +207,7 @@ function collectPickups(dt){
  }
 }
 function reload(){
- if(reloading||ammo===weaponSpecs[currentWeapon].mag||reserveAmmo<=0)return;
- reloading=true;reloadTimer=currentWeapon==='shotgun'?1.35:1.65;message.textContent='RECHARGEMENT…';
+ message.textContent='MUNITIONS ILLIMITÉES — aucun rechargement nécessaire';
 }
 function dodge(){
  if(dodgeCooldown>0||!player||!onGround)return;
@@ -286,8 +292,10 @@ function loadGLB(url){
  });
 }
 function loadActor(url,position,targetHeight){
- return loadGLB(url).then(g=>{
-  const root=g.scene;root.updateMatrixWorld(true);
+ let cached=actorAssetCache.get(url);
+ if(!cached){cached=loadGLB(url);actorAssetCache.set(url,cached);}
+ return cached.then(g=>{
+  const root=cloneSkeleton(g.scene);root.updateMatrixWorld(true);
   const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3());
   root.scale.multiplyScalar(targetHeight/Math.max(size.y,.001));root.position.copy(position);
   root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.side=THREE.FrontSide;}}});
@@ -327,22 +335,26 @@ async function start(){
   setStatus('Placement des armes et du ravitaillement…');
   await spawnPickups();
   setStatus('Déploiement des adversaires…');
-  const enemyRoster=[
-   {id:'enemy-alien',pos:[-9,0,-17],height:1.9,speed:1.05,hp:100},
-   {id:'enemy-demon',pos:[9,0,-22],height:2.15,speed:.92,hp:120},
-   {id:'enemy-orc',pos:[0,0,-31],height:2.05,speed:.82,hp:140,alertRadius:34},
-   {id:'enemy-alien',pos:[-205,0,-190],height:1.9,speed:1.08,hp:110,alertRadius:42},
-   {id:'enemy-demon',pos:[220,0,210],height:2.15,speed:1.02,hp:145,alertRadius:42},
-   {id:'enemy-orc',pos:[-215,0,205],height:2.05,speed:.9,hp:155,alertRadius:40},
-   {id:'enemy-yeti',pos:[230,0,-205],height:2.35,speed:.88,hp:180,alertRadius:42},
-   {id:'enemy-skeleton',pos:[20,0,260],height:1.95,speed:1.15,hp:95,alertRadius:38}
+  const enemySeeds=[
+   {id:'enemy-alien',pos:[-9,0,-17],height:1.9,speed:1.55,hp:100},
+   {id:'enemy-demon',pos:[9,0,-22],height:2.15,speed:1.45,hp:120},
+   {id:'enemy-orc',pos:[0,0,-31],height:2.05,speed:1.35,hp:140},
+   {id:'enemy-alien',pos:[-205,0,-190],height:1.9,speed:1.55,hp:110},
+   {id:'enemy-demon',pos:[220,0,210],height:2.15,speed:1.5,hp:145},
+   {id:'enemy-orc',pos:[-215,0,205],height:2.05,speed:1.4,hp:155},
+   {id:'enemy-yeti',pos:[230,0,-205],height:2.35,speed:1.35,hp:180},
+   {id:'enemy-skeleton',pos:[20,0,260],height:1.95,speed:1.65,hp:95}
   ];
-  for(const spec of enemyRoster){
-   const actor=await loadActor('./assets/world/'+spec.id+'.glb',new THREE.Vector3(...spec.pos),spec.height);
-   const enemyActor={...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,alertRadius:spec.alertRadius||34,attackCooldown:1.1,activeAction:null};
-   enemyActors.push(enemyActor);
-   setActorMotion(actor.actions,false,'enemy',enemyActor);
-  }
+  const enemyRoster=enemySeeds.flatMap((seed,index)=>Array.from({length:10},(_,n)=>{
+   const angle=(n/10)*Math.PI*2+index*.37,radius=n===0?0:5+(n%3)*3.4;
+   return {...seed,pos:[seed.pos[0]+Math.cos(angle)*radius,0,seed.pos[2]+Math.sin(angle)*radius],hp:seed.hp+(n%4)*8,alertRadius:90};
+  }));
+  setStatus('Déploiement de '+enemyRoster.length+' créatures agressives…');
+  const actors=await Promise.all(enemyRoster.map(spec=>loadActor('./assets/world/'+spec.id+'.glb',new THREE.Vector3(...spec.pos),spec.height)));
+  actors.forEach((actor,i)=>{
+   const spec=enemyRoster[i],enemyActor={...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,alertRadius:spec.alertRadius,attackCooldown:.5+Math.random()*.9,activeAction:null,rushTimer:0};
+   enemyActors.push(enemyActor);setActorMotion(actor.actions,false,'enemy',enemyActor);
+  });
   camera.position.set(0,4.5,8);camera.lookAt(0,1.2,0);
   boot.hidden=true;hud.hidden=false;
   message.textContent='MISSION 01 — Éliminer les '+enemyActors.length+' créatures hostiles dans les cinq biomes';
@@ -352,18 +364,29 @@ async function start(){
 }
 function fire(){
  const spec=weaponSpecs[currentWeapon];
- const now=performance.now();if(!player||reloading||now-lastShotAt<spec.rate)return;if(ammo<=0){message.textContent='CHARGEUR VIDE — appuyez sur R';return;}lastShotAt=now;ammo--;updateAmmoHud();
+ const now=performance.now();if(!player||now-lastShotAt<spec.rate)return;lastShotAt=now;shootTimer=.42;updateAmmoHud();
  const aim=new THREE.Vector3();camera.getWorldDirection(aim);
+ const liveEnemies=enemyActors.filter(a=>a.health>0&&a.root.visible);
+ let assistedTarget=null,bestDot=Math.cos(.20),bestDistance=Infinity;
+ for(const actor of liveEnemies){
+  const center=actor.root.position.clone().add(new THREE.Vector3(0,actor.id==='enemy-yeti'?1.2:.95,0));
+  const to=center.clone().sub(camera.position),distance=to.length();if(distance>125||distance<.5)continue;
+  const dot=aim.dot(to.normalize());
+  if(dot>bestDot&&distance<bestDistance){bestDot=dot;bestDistance=distance;assistedTarget={actor,center};}
+ }
+ if(assistedTarget)aim.copy(assistedTarget.center.clone().sub(camera.position).normalize());
+ const shootAction=chooseAction(playerActions,['idle_shoot','run_shoot','walk_shoot']);
+ if(shootAction)playAction(shootAction,'player');
  const shotForward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
  const shotRight=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
  const origin=player.position.clone().add(new THREE.Vector3(0,1.35,0)).addScaledVector(shotForward,.48).addScaledVector(shotRight,.28);
  if(muzzleFlash){muzzleFlash.visible=true;setTimeout(()=>{if(muzzleFlash)muzzleFlash.visible=false;},110);}
  const flashLight=new THREE.PointLight(0x65dfff,5,4);flashLight.position.copy(origin);scene.add(flashLight);setTimeout(()=>scene.remove(flashLight),85);
- raycaster.set(origin,aim);raycaster.far=90;
- const liveEnemies=enemyActors.filter(a=>a.health>0&&a.root.visible);
+ raycaster.set(origin,aim);raycaster.far=125;
  const targets=liveEnemies.length?raycaster.intersectObjects(liveEnemies.map(a=>a.root),true):[];
- const hit=targets.length?liveEnemies.find(a=>{let o=targets[0].object;while(o){if(o===a.root)return true;o=o.parent;}return false;}):null;
- const end=targets.length?targets[0].point:origin.clone().addScaledVector(aim,70);
+ const rayHit=targets.length?liveEnemies.find(a=>{let o=targets[0].object;while(o){if(o===a.root)return true;o=o.parent;}return false;}):null;
+ const hit=assistedTarget?.actor||rayHit;
+ const end=assistedTarget?assistedTarget.center:targets.length?targets[0].point:origin.clone().addScaledVector(aim,90);
  const travel=end.clone().sub(origin),distance=travel.length();
  const group=new THREE.Group();
  const core=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),new THREE.MeshBasicMaterial({color:0xffffff}));
@@ -393,13 +416,14 @@ function updatePlayer(dt){
  forward.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));
  direction.set(0,0,0).addScaledVector(forward,y).addScaledVector(right,x);
  const moving=direction.lengthSq()>.02;
- if(moving){direction.normalize();player.position.addScaledVector(direction,dt*4.4);player.rotation.y=Math.atan2(direction.x,direction.z);}
+ if(moving){direction.normalize();player.position.addScaledVector(direction,dt*4.4);resolveWorldCollision(player.position,.48);player.rotation.y=Math.atan2(direction.x,direction.z);}
+ shootTimer=Math.max(0,shootTimer-dt);
  if(dodgeCooldown>0)dodgeCooldown=Math.max(0,dodgeCooldown-dt);
  if(dodgeTimer>0)dodgeTimer=Math.max(0,dodgeTimer-dt);
  if(reloading){reloadTimer-=dt;if(reloadTimer<=0){const need=weaponSpecs[currentWeapon].mag-ammo,take=Math.min(need,reserveAmmo);ammo+=take;reserveAmmo-=take;reloading=false;updateAmmoHud();message.textContent='RECHARGÉ';}}
  if(!onGround){verticalVelocity-=18*dt;player.position.y+=verticalVelocity*dt;if(player.position.y<=0){player.position.y=0;verticalVelocity=0;onGround=true;}}
  const jumpClip=chooseAction(playerActions,['jump']);
- if(!onGround&&jumpClip)playAction(jumpClip);else setActorMotion(playerActions,moving,'player');
+ if(!onGround&&jumpClip)playAction(jumpClip);else if(shootTimer>0){const shoot=chooseAction(playerActions,moving?['run_shoot','walk_shoot','idle_shoot']:['idle_shoot']);if(shoot)playAction(shoot,'player');else setActorMotion(playerActions,moving,'player');}else setActorMotion(playerActions,moving,'player');
  temp.copy(player.position).add(new THREE.Vector3(0,2.4,0));
  const cameraOffset=new THREE.Vector3(Math.sin(yaw)*7,3.2+pitch*4,Math.cos(yaw)*7);
  const desired=temp.clone().add(cameraOffset);
@@ -422,12 +446,30 @@ function updateEnemy(dt){
   const delta=player.position.clone().sub(actor.root.position);delta.y=0;const dist=delta.length();
   if(dist>actor.alertRadius){setActorMotion(actor.actions,false,'enemy',actor);continue;}
   actor.attackCooldown-=dt;
-  const ranged=actor.id==='enemy-alien'&&dist>4.5&&dist<18;
-  if(ranged&&actor.attackCooldown<=0){actor.root.rotation.y=Math.atan2(delta.x,delta.z);const cast=chooseAction(actor.actions,['attack','shoot','cast','fire']);if(cast)playAction(cast,'enemy',actor);spawnEnemyBolt(actor);actor.attackCooldown=2.15;spawnEnemyImpact(actor.root.position,0xff4778);message.textContent='L’ALIEN LANCE UN PROJECTILE ÉNERGÉTIQUE !';continue;}
-  if(actor.id==='enemy-demon'&&dist>2.8&&dist<9&&actor.attackCooldown<=0){actor.root.rotation.y=Math.atan2(delta.x,delta.z);const charge=chooseAction(actor.actions,['attack','charge','hit']);if(charge)playAction(charge,'enemy',actor);actor.root.position.addScaledVector(delta.normalize(),Math.min(2.8,dist-1.7));spawnEnemyImpact(actor.root.position,0xff6b2f);if(player.position.distanceTo(actor.root.position)<2.7)damagePlayer(16,'CHARGE DU DÉMON');actor.attackCooldown=3.2;continue;}
-  if(dist>2.45){delta.normalize();actor.root.position.addScaledVector(delta,dt*actor.speed);actor.root.rotation.y=Math.atan2(delta.x,delta.z);setActorMotion(actor.actions,true,'enemy',actor);}
-  else if(actor.attackCooldown<=0){const attack=chooseAction(actor.actions,['attack','punch','slash','hit','bite']);if(attack)playAction(attack,'enemy',actor);else{actor.root.rotation.x=-.22;actor.root.position.y=.16;setTimeout(()=>{if(actor.root){actor.root.rotation.x=0;actor.root.position.y=0;}},260);}const damage=actor.id==='enemy-orc'?15:actor.id==='enemy-demon'?11:8;damagePlayer(damage,actor.id==='enemy-orc'?'COUP DE HACHE DE L’ORC':'ATTAQUE AU CORPS À CORPS');spawnEnemyImpact(player.position,0xffa34b);actor.attackCooldown=actor.id==='enemy-orc'?1.65:1.35;}
-  else setActorMotion(actor.actions,false,'enemy',actor);
+  if(dist>1.85){
+   delta.normalize();const aggressiveSpeed=actor.speed*(dist<16?2.65:1.65);
+   actor.root.position.addScaledVector(delta,dt*aggressiveSpeed);resolveWorldCollision(actor.root.position,.42);
+   actor.root.rotation.y=Math.atan2(delta.x,delta.z);setActorMotion(actor.actions,true,'enemy',actor);
+  }else if(actor.attackCooldown<=0){
+   const attack=chooseAction(actor.actions,['attack','punch','slash','hit','bite','claw']);
+   if(attack){playAction(attack,'enemy',actor);damagePlayer(actor.id==='enemy-orc'?16:actor.id==='enemy-demon'?14:10,'ATTAQUE — '+actor.id.toUpperCase());}
+   else{
+    const rush=player.position.clone().sub(actor.root.position);rush.y=0;
+    if(rush.lengthSq()>.001){rush.normalize();actor.root.position.addScaledVector(rush,Math.min(1.45,Math.max(.35,dist-.45)));actor.root.rotation.y=Math.atan2(rush.x,rush.z);}
+    if(actor.root.position.distanceTo(player.position)<2.25)damagePlayer(actor.id==='enemy-orc'?17:13,'CHARGE AGRESSIVE — '+actor.id.toUpperCase());
+    spawnEnemyImpact(actor.root.position,0xff6b2f);
+   }
+   actor.attackCooldown=actor.id==='enemy-orc'?1.15:.95;
+  }else setActorMotion(actor.actions,false,'enemy',actor);
+ }
+}
+function resolveWorldCollision(position,radius=.48){
+ for(const c of worldColliders){
+  const minX=c.minX-radius,maxX=c.maxX+radius,minZ=c.minZ-radius,maxZ=c.maxZ+radius;
+  if(position.x<=minX||position.x>=maxX||position.z<=minZ||position.z>=maxZ)continue;
+  const pushX=Math.min(position.x-minX,maxX-position.x),pushZ=Math.min(position.z-minZ,maxZ-position.z);
+  if(pushX<pushZ)position.x+=(position.x-(minX+maxX)/2<0?-pushX:pushX);
+  else position.z+=(position.z-(minZ+maxZ)/2<0?-pushZ:pushZ);
  }
 }
 function animate(){
