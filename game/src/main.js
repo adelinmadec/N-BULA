@@ -68,6 +68,7 @@ const worldColliders=[];
 const worldOccluders=[];
 const objectLabels=[];
 const objectRegistry=[];
+let proceduralObjectCount=0;
 const actorAssetCache=new Map();
 let aimTarget=null,shootHeld=false;
 const aimHelper=new THREE.Object3D();
@@ -155,7 +156,7 @@ function buildProceduralNature(){
  const dummy=new THREE.Object3D();
  function tree(x,z,size,broad=false){
   const y=terrainHeight(x,z),rot=Math.random()*Math.PI*2;
-  const trunkRadius=.42*size;worldColliders.push({minX:x-trunkRadius,maxX:x+trunkRadius,minZ:z-trunkRadius,maxZ:z+trunkRadius,id:'tree-procedural'});
+  const trunkRadius=.42*size;worldColliders.push({minX:x-trunkRadius,maxX:x+trunkRadius,minZ:z-trunkRadius,maxZ:z+trunkRadius,id:'tree-procedural'});const treeNumber=worldAssets.length+(++proceduralObjectCount);objectRegistry.push({number:treeNumber,id:broad?'chêne procédural':'pin procédural',position:new THREE.Vector3(x,y,z),size:new THREE.Vector3(size*2,size*7,size*2)});makeObjectLabel(treeNumber,broad?'ARBRE — FEUILLU':'ARBRE — CONIFÈRE',new THREE.Vector3(x,y+7*size,z));
   dummy.position.set(x,y+1.55*size,z);dummy.rotation.set(0,rot,0);dummy.scale.set(size,size,size);dummy.updateMatrix();trunkMatrices.push(dummy.matrix.clone());
   dummy.position.set(x,y+4.05*size,z);dummy.rotation.set(0,rot,0);dummy.scale.set(size,size,size);dummy.updateMatrix();
   (broad?oakMatrices:pineMatrices).push(dummy.matrix.clone());
@@ -173,7 +174,7 @@ function buildProceduralNature(){
  // Rochers et cactus stylisés pour casser les grandes surfaces nues du canyon.
  const rockGeo=new THREE.DodecahedronGeometry(1,0),rockMat=new THREE.MeshStandardMaterial({color:0x92704d,roughness:1});
  const rocks=new THREE.InstancedMesh(rockGeo,rockMat,52);
- for(let i=0;i<52;i++){const a=Math.random()*Math.PI*2,r=25+Math.random()*90,x=220+Math.cos(a)*r,z=215+Math.sin(a)*r;dummy.position.set(x,terrainHeight(x,z)+.7,z);dummy.rotation.set(Math.random(),Math.random()*3,Math.random());const q=.7+Math.random()*2.1;dummy.scale.set(q,q*.65,q);dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);}
+ for(let i=0;i<52;i++){const a=Math.random()*Math.PI*2,r=25+Math.random()*90,x=220+Math.cos(a)*r,z=215+Math.sin(a)*r,y=terrainHeight(x,z)+.7;dummy.position.set(x,y,z);dummy.rotation.set(Math.random(),Math.random()*3,Math.random());const q=.7+Math.random()*2.1;dummy.scale.set(q,q*.65,q);dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);worldColliders.push({minX:x-q,maxX:x+q,minZ:z-q,maxZ:z+q,id:'rock-procedural'});const n=worldAssets.length+(++proceduralObjectCount);objectRegistry.push({number:n,id:'rocher canyon',position:new THREE.Vector3(x,y,z),size:new THREE.Vector3(q*2,q*1.3,q*2)});makeObjectLabel(n,'ROCHER — CANYON',new THREE.Vector3(x,y+q+1,z));}
  rocks.instanceMatrix.needsUpdate=true;scene.add(rocks);
 }
 function makeObjectLabel(number,name,position){
@@ -200,7 +201,7 @@ async function loadWorld(){
    model.traverse(o=>{if(o.isMesh)worldOccluders.push(o);});
    if(worldSize.x>.65&&worldSize.z>.65&&worldSize.x<55&&worldSize.z<55&&!/(grass|small-bush|decal)/i.test(id)){
     if(/building|factory|hangar|room-large|tower|industrial/i.test(id)&&worldSize.x>4&&worldSize.z>4){
-     const t=Math.min(.9,Math.min(worldSize.x,size.z)*.12),door=Math.min(2.8,size.x*.28),mid=(worldBox.min.x+worldBox.max.x)/2;
+     const t=Math.min(.9,Math.min(worldSize.x,worldSize.z)*.12),door=Math.min(2.8,worldSize.x*.28),mid=(worldBox.min.x+worldBox.max.x)/2;
      worldColliders.push({minX:worldBox.min.x,maxX:worldBox.min.x+t,minZ:worldBox.min.z,maxZ:worldBox.max.z,id});
      worldColliders.push({minX:worldBox.max.x-t,maxX:worldBox.max.x,minZ:worldBox.min.z,maxZ:worldBox.max.z,id});
      worldColliders.push({minX:worldBox.min.x+t,maxX:worldBox.max.x-t,minZ:worldBox.min.z,maxZ:worldBox.min.z+t,id});
@@ -480,7 +481,7 @@ async function start(){
   reinforcementSpawner=spawnReinforcement;
   createBeeEnemy(-6,-26);createBeeEnemy(7,-34);createBeeEnemy(-205,-180);
   // Restauration de la dernière sauvegarde locale après le chargement des acteurs initiaux.
-  try{const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(saved?.version===2){if(Array.isArray(saved.player))player.position.set(...saved.player);health=THREE.MathUtils.clamp(Number(saved.health)||100,1,100);activeMission=['survie','reconquete','essaim'].includes(saved.mission)?saved.mission:'survie';missionCompleted=!!saved.missionCompleted;missionKills=Number(saved.missionKills)||0;beeKills=Number(saved.beeKills)||0;defeatedEnemies=Number(saved.defeatedEnemies)||0;survivalSeconds=Number(saved.survivalSeconds)||0;for(const id of saved.unlockedWeapons||[])if(weaponSpecs[id])unlockedWeapons.add(id);if(weaponSpecs[saved.currentWeapon]&&unlockedWeapons.has(saved.currentWeapon)){currentWeapon=saved.currentWeapon;void selectWeaponVisual(currentWeapon);}if(Array.isArray(saved.enemies)){for(let i=0;i<saved.enemies.length;i++){const e=saved.enemies[i];let actor=enemyActors[i];if(!actor&&e.isBee)actor=createBeeEnemy(e.x,e.z);if(!actor)continue;actor.root.position.set(e.x,e.y,e.z);actor.health=Number(e.health)||0;actor.maxHealth=Number(e.maxHealth)||actor.maxHealth;actor.root.visible=e.visible!==false&&actor.health>0;}}updateHealthHud();}}catch(e){console.warn('Sauvegarde ignorée',e);}
+  try{const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(saved?.version===2){if(Array.isArray(saved.player))player.position.set(...saved.player);health=THREE.MathUtils.clamp(Number(saved.health??100),0,100);activeMission=['survie','reconquete','essaim'].includes(saved.mission)?saved.mission:'survie';missionCompleted=!!saved.missionCompleted;missionKills=Number(saved.missionKills)||0;beeKills=Number(saved.beeKills)||0;defeatedEnemies=Number(saved.defeatedEnemies)||0;survivalSeconds=Number(saved.survivalSeconds)||0;for(const id of saved.unlockedWeapons||[])if(weaponSpecs[id])unlockedWeapons.add(id);if(weaponSpecs[saved.currentWeapon]&&unlockedWeapons.has(saved.currentWeapon)){currentWeapon=saved.currentWeapon;void selectWeaponVisual(currentWeapon);}if(Array.isArray(saved.enemies)){for(let i=0;i<saved.enemies.length;i++){const e=saved.enemies[i];let actor=enemyActors[i];if(!actor&&e.isBee)actor=createBeeEnemy(e.x,e.z);if(!actor&&!e.isBee){try{const loaded=await loadActor('./assets/world/'+e.id+'.glb',new THREE.Vector3(e.x,e.y,e.z),e.id==='enemy-yeti'?2.35:2);actor={...loaded,id:e.id,health:e.health,maxHealth:e.maxHealth,speed:1.5,sightRange:36,sightFov:115,proximityRadius:4,investigationDuration:4,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1,activeAction:null};enemyActors.push(actor);}catch(err){console.warn('Acteur sauvegardé non restauré',e.id,err);}}if(!actor)continue;actor.root.position.set(e.x,e.y,e.z);actor.health=Number(e.health)||0;actor.maxHealth=Number(e.maxHealth)||actor.maxHealth;actor.root.visible=e.visible!==false&&actor.health>0;}}updateHealthHud();}}catch(e){console.warn('Sauvegarde ignorée',e);}
   camera.position.set(0,4.5,8);camera.lookAt(0,1.2,0);
   // Menu missions accessible depuis le bouton hamburger.
   const objectiveCard=document.createElement('aside');objectiveCard.id='mission-objective';Object.assign(objectiveCard.style,{position:'fixed',top:'72px',left:'14px',zIndex:'35',display:'grid',gap:'5px',minWidth:'175px',maxWidth:'220px',padding:'10px 12px',border:'1px solid #65dfff88',borderRadius:'12px',background:'rgba(4,15,29,.88)',color:'#eafaff',font:'12px system-ui',pointerEvents:'none'});document.body.append(objectiveCard);
@@ -494,10 +495,11 @@ async function start(){
   menuPanel.querySelector('[data-close]').addEventListener('click',()=>{menuPanel.hidden=true;menuPanel.style.display='none';});
   menuPanel.querySelectorAll('[data-mission]').forEach(b=>b.addEventListener('click',()=>{activeMission=b.dataset.mission;missionCompleted=false;missionKills=0;beeKills=0;survivalSeconds=0;message.textContent='MISSION ACTIVÉE : '+b.dataset.mission.toUpperCase();updateMissionCard();saveGame();menuPanel.hidden=true;menuPanel.style.display='none';}));
   const objectsButton=document.createElement('button');objectsButton.type='button';objectsButton.textContent='N° OBJETS';Object.assign(objectsButton.style,{position:'fixed',top:'14px',left:'70px',zIndex:'40',height:'48px',padding:'0 12px',borderRadius:'13px',border:'1px solid #65dfff',background:'rgba(5,16,30,.88)',color:'#dff8ff',fontSize:'12px',fontWeight:'800'});
-  const objectsPanel=document.createElement('section');objectsPanel.hidden=true;Object.assign(objectsPanel.style,{position:'fixed',top:'70px',left:'14px',bottom:'14px',width:'min(300px,78vw)',zIndex:'41',overflowY:'auto',padding:'12px',background:'rgba(3,9,20,.96)',border:'1px solid #65dfff',borderRadius:'12px',color:'#e8f8ff',font:'12px system-ui'});objectsPanel.innerHTML='<b>INDEX DES OBJETS 3D</b><p>Donnez-moi le numéro de l’objet qui pose problème.</p>'+worldAssets.map((a,i)=>'<div style="padding:4px;border-bottom:1px solid #ffffff18"><b>#'+(i+1)+'</b> — '+a[0]+'</div>').join('');objectsButton.addEventListener('click',()=>{objectsPanel.hidden=!objectsPanel.hidden;});
+  const objectsPanel=document.createElement('section');objectsPanel.hidden=true;Object.assign(objectsPanel.style,{position:'fixed',top:'70px',left:'14px',bottom:'14px',width:'min(300px,78vw)',zIndex:'41',overflowY:'auto',padding:'12px',background:'rgba(3,9,20,.96)',border:'1px solid #65dfff',borderRadius:'12px',color:'#e8f8ff',font:'12px system-ui'});objectsPanel.innerHTML='<b>INDEX DES OBJETS 3D</b><p>Donnez-moi le numéro de l’objet qui pose problème.</p>'+objectLabels.map(label=>'<div style="padding:4px;border-bottom:1px solid #ffffff18"><b>#'+label.userData.objectNumber+'</b> — '+label.userData.objectName+'</div>').join('');objectsButton.addEventListener('click',()=>{objectsPanel.hidden=!objectsPanel.hidden;});
   document.body.append(menuPanel,menuButton,objectsButton,objectsPanel);
   boot.hidden=true;hud.hidden=false;
   updateMissionCard();updateHealthHud();
+  if(health<=0)showGameOver();
   message.textContent='MISSION ACTIVE — consultez la carte et la carte-objectif';
   setInterval(saveGame,10000);window.addEventListener('pagehide',saveGame);
   updateAmmoHud();
