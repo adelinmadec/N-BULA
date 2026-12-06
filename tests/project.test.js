@@ -23,6 +23,7 @@ test('le jeu charge le soldat Quaternius et les modèles GLB',async()=>{
 });
 test('les contrôles tactiles et PC sont présents',async()=>{
  const h=await read('../game/index.html');
+ assert.match(h,/id="minimap"/);
  const s=await read('../game/src/main.js');
  for(const id of ['joystick','look-pad','shoot','jump','reload','dodge','weapon'])assert.ok(h.includes('id="'+id+'"'));
  assert.match(s,/KeyW/);assert.match(s,/pointermove/);assert.match(s,/pointerdown/);
@@ -82,11 +83,21 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/function spawnEnemyImpact/);
  assert.match(s,/idle_shoot/,'le joueur doit utiliser l’animation de tir à l’arrêt');
  assert.match(s,/run_shoot/,'le joueur doit utiliser l’animation de tir en déplacement');
- assert.match(s,/bestDot=Math\.cos\(\.20\)/,'le viseur doit bénéficier d’une assistance de précision');
+ assert.match(s,/function findAimTarget/,'la visée doit rechercher automatiquement une cible');
+ assert.match(s,/function updateAimAssist/,'la caméra doit centrer automatiquement la cible');
+ assert.match(s,/camera\.quaternion\.slerp/,'le verrouillage doit être fluide');
+ assert.match(s,/raycaster\.far=420/,'le tir doit avoir une portée longue');
  assert.match(s,/∞ MUNITIONS/,'les munitions doivent être illimitées');
  assert.match(s,/enemySeeds\.flatMap/,'le nombre de créatures doit être multiplié par dix');
  assert.match(s,/length:10/,'chaque zone de départ doit déployer dix créatures');
  assert.match(s,/function resolveWorldCollision/,'les objets solides doivent bloquer le joueur');
+ assert.match(s,/function moveWithCollision/,'les déplacements doivent être sous-divisés pour éviter de traverser les objets');
+ assert.match(s,/worldOccluders\.push/,'les obstacles doivent aussi bloquer les tirs');
+ assert.match(s,/function drawMinimap/,'la mini-carte doit montrer le voisinage et les ennemis');
+ assert.match(s,/shootHeld\)fire\(\)/,'le tir doit fonctionner en continu tant que le bouton est maintenu');
+ assert.match(s,/triggerShootAnimation/,'le tir doit déclencher une animation dédiée');
+ assert.match(s,/colorSpace=THREE\.SRGBColorSpace/,'les textures GLB doivent conserver leurs couleurs originales');
+ assert.match(s,/\['car-sedan',\[14,0,-25\],3\.1\]/,'la petite voiture doit être agrandie');
  assert.match(s,/worldColliders\.push/,'les obstacles du monde doivent être enregistrés');
  assert.match(s,/aggressiveSpeed=actor\.speed\*\(dist<16\?2\.65:1\.65\)/,'les monstres doivent foncer vers le joueur');
  assert.match(s,/spawnEnemyBolt\(actor\)/);
