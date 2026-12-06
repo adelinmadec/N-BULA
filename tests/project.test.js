@@ -69,6 +69,9 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/updateEnemyBolts/);
  assert.match(s,/unlockedWeapons/);
  assert.match(s,/function cycleWeapon/);
+ assert.match(s,/unlockedWeapons\.add\(p\.weapon\)/,'une arme ramassée doit être déverrouillée');
+ assert.match(s,/async function selectWeaponVisual/,'chaque arme débloquée doit avoir son modèle 3D visible');
+ assert.ok(s.includes("defeatedEnemies+'/'+enemyActors.length"),'le compteur de mission doit utiliser le nombre réel d’ennemis');
  assert.match(s,/PlaneGeometry\(640,640/);
  assert.match(s,/function buildBiomes/);
  assert.match(s,/Forêt boréale/);
