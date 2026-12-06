@@ -118,6 +118,16 @@ async function spawnPickups(){
   }catch(e){console.warn('Butin non chargé',d.id,e);}
  }
 }
+function spawnEnemyDrop(position){
+ const med=Math.random()<.28;
+ const model=new THREE.Group();
+ const orb=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),new THREE.MeshBasicMaterial({color:med?0x39ff9a:0xffc45b}));
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.34,.025,6,20),new THREE.MeshBasicMaterial({color:med?0x39ff9a:0xffc45b}));
+ ring.rotation.x=Math.PI/2;model.add(orb,ring);model.position.copy(position);model.position.y=.35;scene.add(model);
+ const marker=new THREE.Mesh(new THREE.TorusGeometry(.55,.025,6,20),new THREE.MeshBasicMaterial({color:med?0x39ff9a:0xffc45b}));
+ marker.rotation.x=Math.PI/2;marker.position.set(position.x,.07,position.z);scene.add(marker);
+ pickups.push({id:'enemy-drop',type:med?'med':'ammo',model,marker,baseY:.35,phase:Math.random()*6.28});
+}
 function collectPickups(dt){
  for(let i=pickups.length-1;i>=0;i--){
   const p=pickups[i];p.phase+=dt*2;p.model.position.y=p.baseY+Math.sin(p.phase)*.12;p.marker.rotation.z+=dt*.7;
@@ -273,7 +283,7 @@ async function start(){
 }
 function fire(){
  const spec=weaponSpecs[currentWeapon];
- const now=performance.now();if(!player||reloading||ammo<=0||now-lastShotAt<spec.rate)return;lastShotAt=now;ammo--;updateAmmoHud();
+ const now=performance.now();if(!player||reloading||now-lastShotAt<spec.rate)return;if(ammo<=0){message.textContent='CHARGEUR VIDE — appuyez sur R';return;}lastShotAt=now;ammo--;updateAmmoHud();
  const aim=new THREE.Vector3();camera.getWorldDirection(aim);
  const origin=muzzleFlash?muzzleFlash.getWorldPosition(new THREE.Vector3()):camera.getWorldPosition(new THREE.Vector3());
  if(muzzleFlash){muzzleFlash.visible=true;setTimeout(()=>{if(muzzleFlash)muzzleFlash.visible=false;},110);}
@@ -293,14 +303,14 @@ function fire(){
  const beam=new THREE.Line(beamGeometry,new THREE.LineBasicMaterial({color:0x70dfff,transparent:true,opacity:1}));
  scene.add(beam);setTimeout(()=>{scene.remove(beam);beam.geometry.dispose();beam.material.dispose();},220);
  if(hit){
-  const damage=spec.damage*(currentWeapon==='shotgun'?1:1);
+  const damage=spec.damage*(currentWeapon==='shotgun'?spec.pellets:1);
   hit.health=Math.max(0,hit.health-damage);
   const impact=new THREE.Group();impact.position.copy(end);scene.add(impact);
   const flash=new THREE.Mesh(new THREE.SphereGeometry(.13,8,8),new THREE.MeshBasicMaterial({color:0xffc45b}));
   impact.add(flash);
   for(let i=0;i<8;i++){const spark=new THREE.Mesh(new THREE.SphereGeometry(.025,5,5),new THREE.MeshBasicMaterial({color:0xffe4a1}));spark.position.set((Math.random()-.5)*.42,(Math.random()-.5)*.42,(Math.random()-.5)*.42);impact.add(spark);}
   setTimeout(()=>{scene.remove(impact);impact.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});},450);
-  if(hit.health<=0){hit.root.visible=false;defeatedEnemies++;message.textContent='CRÉATURE ÉLIMINÉE — '+defeatedEnemies+'/3';}
+  if(hit.health<=0){hit.root.visible=false;defeatedEnemies++;spawnEnemyDrop(hit.root.position);message.textContent='CRÉATURE ÉLIMINÉE — '+defeatedEnemies+'/3';}
   else message.textContent=hit.id.toUpperCase()+' — '+hit.health+'/'+hit.maxHealth+' PV';
   if(defeatedEnemies===3)message.textContent='MISSION 01 TERMINÉE — Secteur sécurisé !';
  }else message.textContent='Tir manqué';
