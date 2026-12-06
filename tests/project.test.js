@@ -84,5 +84,9 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/position\.y=-\.14/);
  assert.match(s,/templates=new Map/);
  assert.match(s,/i%7!==0/);
+ assert.match(s,/enemy-yeti/);
+ assert.match(s,/enemy-skeleton/);
+ assert.match(s,/alertRadius/);
+ assert.match(s,/defeatedEnemies===enemyActors\.length/);
  assert.match(a,/CC0/);
 });
