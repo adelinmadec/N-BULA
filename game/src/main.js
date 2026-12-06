@@ -89,7 +89,7 @@ const weaponSpecs={
  shotgun:{label:'FUSIL À POMPE',damage:13,rate:.72,mag:8,reserve:48,model:'weapon-shotgun',pellets:6},
  pistol:{label:'PISTOLET',damage:28,rate:.38,mag:15,reserve:90,model:'weapon-pistol'}
 };
-let currentWeapon='blaster',ammo=24,reserveAmmo=120,reloading=false,reloadTimer=0,dodgeTimer=0,dodgeCooldown=0;
+let currentWeapon='blaster',ammo=24,reserveAmmo=120,reloading=false,reloadTimer=0,dodgeTimer=0,dodgeCooldown=0;\nconst unlockedWeapons=new Set(['blaster']);\nconst weaponOrder=['blaster','rifle','shotgun','pistol'];
 const pickups=[],enemyBolts=[];
 let pickupCount=0;
 function updateAmmoHud(){
@@ -368,8 +368,8 @@ function animate(){
 }
 window.addEventListener('keydown',e=>{keys.add(e.code);if(e.code==='Space'){e.preventDefault();jump();}if(e.code==='Escape')document.exitPointerLock?.();});
 window.addEventListener('keyup',e=>keys.delete(e.code));
-window.addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='KeyR')reload();if(e.code==='ShiftLeft'||e.code==='ShiftRight')dodge();if(e.code==='Digit1')equip('blaster');if(e.code==='Digit2')equip('rifle');if(e.code==='Digit3')equip('shotgun');});
-function equip(id){if(!weaponSpecs[id])return;currentWeapon=id;ammo=Math.min(ammo,weaponSpecs[id].mag);updateAmmoHud();message.textContent='ARME : '+weaponSpecs[id].label;}
+window.addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='KeyR')reload();if(e.code==='ShiftLeft'||e.code==='ShiftRight')dodge();if(e.code==='Digit1')equip('blaster');if(e.code==='Digit2')equip('rifle');if(e.code==='Digit3')equip('shotgun');if(e.code==='Digit4')equip('pistol');});
+function equip(id){if(!weaponSpecs[id])return;if(!unlockedWeapons.has(id)){message.textContent='ARME VERROUILLÉE — récupérez-la sur le terrain';return;}if(currentWeapon===id)return;currentWeapon=id;ammo=Math.min(ammo,weaponSpecs[id].mag);reloading=false;updateAmmoHud();message.textContent='ARME ÉQUIPÉE : '+weaponSpecs[id].label;}\nfunction cycleWeapon(){const available=weaponOrder.filter(id=>unlockedWeapons.has(id));if(available.length<2){message.textContent='Trouvez une arme pour la débloquer';return;}const i=available.indexOf(currentWeapon);equip(available[(i+1)%available.length]);}
 canvas.addEventListener('click',()=>{if(!isTouch)canvas.requestPointerLock?.();});
 window.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas){yaw-=e.movementX*.0025;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.002,-.35,.55);}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
@@ -382,7 +382,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInputs
 document.querySelector('#shoot').addEventListener('pointerdown',e=>{e.preventDefault();fire();});
 document.querySelector('#jump').addEventListener('pointerdown',e=>{e.preventDefault();jump();});
 document.querySelector('#reload').addEventListener('pointerdown',e=>{e.preventDefault();reload();});
-document.querySelector('#dodge').addEventListener('pointerdown',e=>{e.preventDefault();dodge();});
+document.querySelector('#dodge').addEventListener('pointerdown',e=>{e.preventDefault();dodge();});\ndocument.querySelector('#weapon').addEventListener('pointerdown',e=>{e.preventDefault();cycleWeapon();});
 const joy=document.querySelector('#joystick'),stick=document.querySelector('#stick');
 let joyId=null;
 joy.addEventListener('pointerdown',e=>{joyId=e.pointerId;joy.setPointerCapture(joyId);moveJoy(e);});
