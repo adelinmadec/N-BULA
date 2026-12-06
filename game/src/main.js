@@ -39,6 +39,34 @@ for(let i=0;i<34;i++){
 const glow=new THREE.PointLight(0x47caff,24,38);glow.position.set(0,5,-12);scene.add(glow);
 const loader=new GLTFLoader();
 const mixers=[];
+
+const worldAssets=[
+ ['tree-oak',[-22,0,-24],1.8],['tree-pine',[20,0,-30],1.7],['tree-autumn',[-30,0,18],1.6],
+ ['bush',[-12,0,-18],1.8],['rock-large',[18,0,-16],2.2],['rock-small',[-18,0,10],1.8],
+ ['cliff',[30,0,24],3.2],['grass-patch',[6,0,-8],2.5],
+ ['city-building-a',[-48,0,-42],3.4],['city-building-b',[48,0,-46],3.2],
+ ['city-building-c',[52,0,38],3.5],['industrial-building',[-52,0,40],3.2],
+ ['factory',[0,0,-72],3.8],['barricade',[-8,0,-10],1.8],['wall',[10,0,-12],1.6],
+ ['street-light',[-14,0,-20],2.0],['car-sedan',[14,0,-25],1.5],['car-suv',[-20,0,28],1.6],
+ ['car-police',[32,0,8],1.5],['truck',[-34,0,-6],1.8],['survival-barrel',[8,0,-14],1.2],
+ ['crate',[-10,0,-15],1.2],['military-fence',[0,0,-38],2.4],['signpost',[12,0,12],1.2]
+];
+async function loadWorld(){
+ const selected=worldAssets.filter((_,i)=>!isTouch||i%3!==0);
+ await Promise.all(selected.map(async([id,pos,scale])=>{
+  try{
+   const gltf=await loadGLB('./assets/world/'+id+'.glb');
+   const model=gltf.scene;
+   const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
+   const max=Math.max(size.x,size.y,size.z)||1;
+   model.scale.setScalar(scale/max);
+   model.position.set(pos[0],pos[1],pos[2]);
+   model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;}});
+   scene.add(model);
+  }catch(error){console.warn('Asset décor ignoré :',id,error);}
+ }));
+}
+
 let player=null,playerMixer=null,playerActions={},activePlayerAction=null,activeEnemyAction=null,weapon=null,muzzleFlash=null;
 let enemy=null,enemyMixer=null,enemyActions={},enemyHealth=100,enemyAttackCooldown=0;const activeProjectiles=[];
 let yaw=0,pitch=.12,health=100,verticalVelocity=0,onGround=true,lastShotAt=0,shotCooldown=.28;
@@ -123,6 +151,8 @@ async function start(){
   muzzleFlash.position.set(0,0,-.30);muzzleFlash.visible=false;weapon.add(muzzleFlash);
   if(!p.clips.length)throw new Error('Le GLB du personnage ne contient aucune animation.');
   setActorMotion(playerActions,false,'player');
+  setStatus('Construction du monde et des secteurs…');
+  await loadWorld();
   setStatus('Chargement de la créature…');
   const e=await loadActor('./assets/characters/enemy.glb',new THREE.Vector3(0,0,-12),2.25);
   enemy=e.root;enemyMixer=e.mixer;enemyActions=e.actions;enemyHealth=100;
@@ -130,7 +160,7 @@ async function start(){
   setActorMotion(enemyActions,false,'enemy');
   camera.position.set(0,4.5,8);camera.lookAt(0,1.2,0);
   boot.hidden=true;hud.hidden=false;
-  message.textContent='Secteur de reconnaissance — cible détectée';
+  message.textContent='MISSION 01 — Sécuriser le périmètre · Éliminer la cible';
   animate();
  }catch(err){fail(new Error('Impossible de charger les vrais modèles GLB. '+err.message));}
 }
