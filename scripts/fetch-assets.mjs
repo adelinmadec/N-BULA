@@ -108,4 +108,3 @@ for(const [id,rel] of worldModels){
  console.log('world/'+file,data.length+' octets');
 }
 await writeFile(path.join(catalogOut,'asset-index.json'),JSON.stringify(index,null,2));
-}
