@@ -45,3 +45,13 @@ test('le paquet exige une arme 3D hors-ligne',async()=>{
  assert.match(p,/assets\/weapons\/blaster\.glb/);
  assert.match(a,/k-blaster-blaster-a\.glb/);
 });
+
+test('le catalogue embarque un monde 3D varié, des armes et des créatures',async()=>{
+ const a=await read('../scripts/fetch-assets.mjs');
+ assert.match(a,/const worldModels=/);
+ assert.match(a,/enemy-alien/);
+ assert.match(a,/weapon-rifle/);
+ assert.match(a,/minion-a01\.glb/);
+ assert.match(a,/monster-shark/);
+ assert.match(a,/CC0/);
+});
