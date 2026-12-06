@@ -1,8 +1,18 @@
 # Attributions des modèles de démonstration
 
-Les modèles de ce premier jalon sont uniquement destinés à tester le pipeline de chargement GLB, le squelette et les animations. Ils ne sont pas présentés comme les modèles artistiques finaux.
+Ces deux modèles sont des **assets temporaires de validation technique**, pas les personnages finaux du jeu.
 
-- **Personnage de test — Cesium Man** : Khronos glTF Sample Assets, modèle CesiumMan. Source : https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan. Vérifier et conserver le fichier de licence/attribution fourni par le dépôt source.
-- **Ennemi de test — RobotExpressive** : exemple Three.js, modèle RobotExpressive. Source : https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/RobotExpressive. Vérifier et conserver les conditions de redistribution du modèle avec l'asset.
+## Personnage de test — Cesium Man
+- Auteur / détenteur indiqué : Cesium (2017).
+- Licence : **Creative Commons Attribution 4.0 International (CC-BY-4.0)**.
+- Le modèle est texturé, riggé et animé.
+- Source et version épinglée : https://github.com/KhronosGroup/glTF-Sample-Assets/tree/e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea/Models/CesiumMan
+- Le workflow embarque le GLB, le fichier LICENSE.md et metadata.json avec le paquet.
 
-Avant une distribution publique, les licences exactes des fichiers binaires téléchargés doivent être vérifiées et jointes. Les modèles finaux devront être remplacés par des personnages originaux de qualité professionnelle avec leurs textures, rigs et animations.
+## Ennemi de test — RobotExpressive
+- Modèle original : Tomás Laulhé (Quaternius) ; modifications techniques de Don McCurdy.
+- Licence indiquée par le dépôt source : **CC0 1.0**.
+- Source et version épinglée : https://github.com/mrdoob/three.js/tree/ac926522cc6c56dbf89c9d914791da28367b4b31/examples/models/gltf/RobotExpressive
+- Le workflow embarque le GLB et le README d'attribution avec le paquet.
+
+Les modèles finaux devront être remplacés par des personnages originaux de qualité professionnelle, avec textures, rigging, animations et licences vérifiées. Ne pas présenter les modèles de démonstration comme le rendu final de NÉBULA.
