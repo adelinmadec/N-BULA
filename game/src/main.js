@@ -320,17 +320,22 @@ async function start(){
   const enemyRoster=[
    {id:'enemy-alien',pos:[-9,0,-17],height:1.9,speed:1.05,hp:100},
    {id:'enemy-demon',pos:[9,0,-22],height:2.15,speed:.92,hp:120},
-   {id:'enemy-orc',pos:[0,0,-31],height:2.05,speed:.82,hp:140}
+   {id:'enemy-orc',pos:[0,0,-31],height:2.05,speed:.82,hp:140,alertRadius:34},
+   {id:'enemy-alien',pos:[-205,0,-190],height:1.9,speed:1.08,hp:110,alertRadius:42},
+   {id:'enemy-demon',pos:[220,0,210],height:2.15,speed:1.02,hp:145,alertRadius:42},
+   {id:'enemy-orc',pos:[-215,0,205],height:2.05,speed:.9,hp:155,alertRadius:40},
+   {id:'enemy-yeti',pos:[230,0,-205],height:2.35,speed:.88,hp:180,alertRadius:42},
+   {id:'enemy-skeleton',pos:[20,0,260],height:1.95,speed:1.15,hp:95,alertRadius:38}
   ];
   for(const spec of enemyRoster){
    const actor=await loadActor('./assets/world/'+spec.id+'.glb',new THREE.Vector3(...spec.pos),spec.height);
-   const enemyActor={...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,attackCooldown:1.1,activeAction:null};
+   const enemyActor={...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,alertRadius:spec.alertRadius||34,attackCooldown:1.1,activeAction:null};
    enemyActors.push(enemyActor);
    setActorMotion(actor.actions,false,'enemy',enemyActor);
   }
   camera.position.set(0,4.5,8);camera.lookAt(0,1.2,0);
   boot.hidden=true;hud.hidden=false;
-  message.textContent='MISSION 01 — Éliminer les 3 créatures hostiles';
+  message.textContent='MISSION 01 — Éliminer les '+enemyActors.length+' créatures hostiles dans les cinq biomes';
   updateAmmoHud();
   animate();
  }catch(err){fail(new Error('Impossible de charger les vrais modèles GLB. '+err.message));}
@@ -368,7 +373,7 @@ function fire(){
   setTimeout(()=>{scene.remove(impact);impact.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});},450);
   if(hit.health<=0){hit.root.visible=false;defeatedEnemies++;spawnEnemyDrop(hit.root.position);message.textContent='CRÉATURE ÉLIMINÉE — '+defeatedEnemies+'/3';}
   else message.textContent=hit.id.toUpperCase()+' — '+hit.health+'/'+hit.maxHealth+' PV';
-  if(defeatedEnemies===3)message.textContent='MISSION 01 TERMINÉE — Secteur sécurisé !';
+  if(defeatedEnemies===enemyActors.length)message.textContent='MISSION 01 TERMINÉE — Les cinq biomes sont sécurisés !';
  }else message.textContent='Tir manqué';
 }
 function updatePlayer(dt){
@@ -404,7 +409,9 @@ function damagePlayer(amount,label){
 function updateEnemy(dt){
  for(const actor of enemyActors){
   if(actor.health<=0||!actor.root.visible)continue;
-  const delta=player.position.clone().sub(actor.root.position);delta.y=0;const dist=delta.length();actor.attackCooldown-=dt;
+  const delta=player.position.clone().sub(actor.root.position);delta.y=0;const dist=delta.length();
+  if(dist>actor.alertRadius){setActorMotion(actor.actions,false,'enemy',actor);continue;}
+  actor.attackCooldown-=dt;
   const ranged=actor.id==='enemy-alien'&&dist>4.5&&dist<18;
   if(ranged&&actor.attackCooldown<=0){actor.root.rotation.y=Math.atan2(delta.x,delta.z);const cast=chooseAction(actor.actions,['attack','shoot','cast','fire']);if(cast)playAction(cast,'enemy',actor);spawnEnemyBolt(actor);actor.attackCooldown=2.15;spawnEnemyImpact(actor.root.position,0xff4778);message.textContent='L’ALIEN LANCE UN PROJECTILE ÉNERGÉTIQUE !';continue;}
   if(actor.id==='enemy-demon'&&dist>2.8&&dist<9&&actor.attackCooldown<=0){actor.root.rotation.y=Math.atan2(delta.x,delta.z);const charge=chooseAction(actor.actions,['attack','charge','hit']);if(charge)playAction(charge,'enemy',actor);actor.root.position.addScaledVector(delta.normalize(),Math.min(2.8,dist-1.7));spawnEnemyImpact(actor.root.position,0xff6b2f);if(player.position.distanceTo(actor.root.position)<2.7)damagePlayer(16,'CHARGE DU DÉMON');actor.attackCooldown=3.2;continue;}
