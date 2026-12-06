@@ -14,7 +14,8 @@ Jeu d'action-aventure 3D à la troisième personne, conçu pour fonctionner sur 
 
 ## Développement local
 ```bash
-npm ci
+npm install
+npm run assets
 npm run build
 npm test
 ```
