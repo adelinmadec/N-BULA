@@ -140,6 +140,37 @@ function buildBiomes(){
   const road=new THREE.Mesh(new THREE.PlaneGeometry(10,length),roadMat);road.rotation.x=-Math.PI/2;road.rotation.z=rotation;road.position.set(x,.012,z);scene.add(road);
  }
 }
+function buildProceduralNature(){
+ const trunkGeo=new THREE.CylinderGeometry(.16,.28,3.1,7);
+ const trunkMat=new THREE.MeshStandardMaterial({color:0x60452f,roughness:1});
+ const pineGeo=new THREE.ConeGeometry(2.05,5.1,7);
+ const pineMat=new THREE.MeshStandardMaterial({color:0x244b37,roughness:1});
+ const oakGeo=new THREE.SphereGeometry(1.8,8,7);
+ const oakMat=new THREE.MeshStandardMaterial({color:0x477448,roughness:1});
+ const trunkMatrices=[],pineMatrices=[],oakMatrices=[];
+ const dummy=new THREE.Object3D();
+ function tree(x,z,size,broad=false){
+  const y=terrainHeight(x,z),rot=Math.random()*Math.PI*2;
+  dummy.position.set(x,y+1.55*size,z);dummy.rotation.set(0,rot,0);dummy.scale.set(size,size,size);dummy.updateMatrix();trunkMatrices.push(dummy.matrix.clone());
+  dummy.position.set(x,y+4.05*size,z);dummy.rotation.set(0,rot,0);dummy.scale.set(size,size,size);dummy.updateMatrix();
+  (broad?oakMatrices:pineMatrices).push(dummy.matrix.clone());
+ }
+ // Sous-bois épais, clairières et bosquets épars dans les plaines.
+ for(let i=0;i<125;i++){const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*92;tree(-205+Math.cos(a)*r,-205+Math.sin(a)*r,.72+Math.random()*.72,Math.random()<.58);}
+ for(let i=0;i<62;i++){const x=-95+Math.random()*190,z=-55+Math.random()*155;if(Math.hypot(x+205,z+205)>115)tree(x,z,.55+Math.random()*.65,Math.random()<.7);}
+ for(let i=0;i<38;i++){const x=-25+Math.random()*155,z=70+Math.random()*115;tree(x,z,.5+Math.random()*.7,Math.random()<.45);}
+ function addInstances(geo,mat,matrices){
+  if(!matrices.length)return;
+  const mesh=new THREE.InstancedMesh(geo,mat,matrices.length);
+  matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=!isTouch;mesh.receiveShadow=true;scene.add(mesh);
+ }
+ addInstances(trunkGeo,trunkMat,trunkMatrices);addInstances(pineGeo,pineMat,pineMatrices);addInstances(oakGeo,oakMat,oakMatrices);
+ // Rochers et cactus stylisés pour casser les grandes surfaces nues du canyon.
+ const rockGeo=new THREE.DodecahedronGeometry(1,0),rockMat=new THREE.MeshStandardMaterial({color:0x92704d,roughness:1});
+ const rocks=new THREE.InstancedMesh(rockGeo,rockMat,52);
+ for(let i=0;i<52;i++){const a=Math.random()*Math.PI*2,r=25+Math.random()*90,x=220+Math.cos(a)*r,z=215+Math.sin(a)*r;dummy.position.set(x,terrainHeight(x,z)+.7,z);dummy.rotation.set(Math.random(),Math.random()*3,Math.random());const q=.7+Math.random()*2.1;dummy.scale.set(q,q*.65,q);dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);}
+ rocks.instanceMatrix.needsUpdate=true;scene.add(rocks);
+}
 async function loadWorld(){
  const selected=worldAssets.filter((_,i)=>!isTouch||i%7!==0);
  const templates=new Map();
@@ -364,6 +395,7 @@ async function start(){
   setStatus('Construction des cinq biomes et de la grande carte…');
   buildBiomes();
   await loadWorld();
+  buildProceduralNature();
   setStatus('Placement des armes et du ravitaillement…');
   await spawnPickups();
   setStatus('Déploiement des adversaires…');
@@ -552,7 +584,7 @@ function fire(){
   setTimeout(()=>{scene.remove(impact);impact.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});},450);
   if(hit.health<=0){hit.root.visible=false;defeatedEnemies++;spawnEnemyDrop(hit.root.position);message.textContent='CRÉATURE ÉLIMINÉE — '+defeatedEnemies+'/'+enemyActors.length;}
   else message.textContent=hit.id.toUpperCase()+' — '+hit.health+'/'+hit.maxHealth+' PV';
-  if(defeatedEnemies===enemyActors.length)message.textContent='MISSION 01 TERMINÉE — Les cinq biomes sont sécurisés !';
+  if(defeatedEnemies>0&&defeatedEnemies%10===0)message.textContent='SÉRIE DE '+defeatedEnemies+' CRÉATURES ÉLIMINÉES — les renforts continuent !';
  }else message.textContent='Tir manqué';
 }
 function updatePlayer(dt){
