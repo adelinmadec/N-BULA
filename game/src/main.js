@@ -362,7 +362,7 @@ async function start(){
   setStatus('Déploiement de '+enemyRoster.length+' créatures agressives…');
   const actors=await Promise.all(enemyRoster.map(spec=>loadActor('./assets/world/'+spec.id+'.glb',new THREE.Vector3(...spec.pos),spec.height)));
   actors.forEach((actor,i)=>{
-   const spec=enemyRoster[i],enemyActor={...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,alertRadius:spec.alertRadius,attackCooldown:.5+Math.random()*.9,activeAction:null,rushTimer:0};
+   const spec=enemyRoster[i],enemyActor={...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,sightRange:34,sightFov:110,proximityRadius:4.2,investigationDuration:4.5,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.5+Math.random()*.9,activeAction:null,rushTimer:0};
    enemyActors.push(enemyActor);setActorMotion(actor.actions,false,'enemy',enemyActor);
   });
   camera.position.set(0,4.5,8);camera.lookAt(0,1.2,0);
@@ -516,22 +516,61 @@ function damagePlayer(amount,label){
  health=Math.max(0,health-amount);document.querySelector('#health-fill').style.width=health+'%';document.querySelector('#health-text').textContent=health+'%';
  message.textContent=label+' — -'+amount+' PV';if(health<=0)message.textContent='VOUS ÊTES À TERRE — la mission a échoué.';
 }
+function enemyCanSeePlayer(actor,delta,distance){
+ const closeRange=actor.proximityRadius??4.2;
+ if(distance<=closeRange)return true;
+ const range=actor.sightRange??34;
+ if(distance>range)return false;
+ const forward=new THREE.Vector3(Math.sin(actor.root.rotation.y),0,Math.cos(actor.root.rotation.y));
+ const direction=delta.clone().normalize();
+ const halfFov=THREE.MathUtils.degToRad((actor.sightFov??110)*.5);
+ if(forward.dot(direction)<Math.cos(halfFov))return false;
+ const eye=actor.root.position.clone().add(new THREE.Vector3(0,1.45,0));
+ const target=player.position.clone().add(new THREE.Vector3(0,1.15,0));
+ const ray=target.clone().sub(eye),length=ray.length();
+ if(length<.01)return true;
+ raycaster.set(eye,ray.normalize());raycaster.far=length;
+ const blockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
+ return !blockers.length||blockers[0].distance>=length-.45;
+}
 function updateEnemy(dt){
  for(const actor of enemyActors){
   if(actor.health<=0||!actor.root.visible)continue;
-  const delta=player.position.clone().sub(actor.root.position);delta.y=0;const dist=delta.length();
-  if(dist>actor.alertRadius){setActorMotion(actor.actions,false,'enemy',actor);continue;}
+  const delta=player.position.clone().sub(actor.root.position);delta.y=0;
+  const dist=delta.length(),seesPlayer=enemyCanSeePlayer(actor,delta,dist);
+  if(seesPlayer){
+   actor.aiState='chase';actor.lastKnownPlayerPosition=player.position.clone();
+   actor.investigationTimer=actor.investigationDuration??4.5;
+  }else if(actor.aiState==='chase'){
+   actor.aiState='investigate';actor.investigationTimer=actor.investigationDuration??4.5;
+  }
+  if(actor.aiState==='investigate'){
+   actor.investigationTimer=Math.max(0,(actor.investigationTimer??0)-dt);
+   const last=actor.lastKnownPlayerPosition;
+   if(!last||actor.investigationTimer<=0){actor.aiState='idle';}
+   else{
+    const search=last.clone().sub(actor.root.position);search.y=0;
+    if(search.length()<1.35){actor.aiState='idle';}
+    else{
+     search.normalize();
+     moveWithCollision(actor.root.position,search.clone().multiplyScalar(dt*actor.speed*1.25),.52);
+     actor.root.rotation.y=Math.atan2(search.x,search.z);
+     setActorMotion(actor.actions,true,'enemy',actor);continue;
+    }
+   }
+  }
+  if(actor.aiState!=='chase'){setActorMotion(actor.actions,false,'enemy',actor);continue;}
   actor.attackCooldown-=dt;
   if(dist>1.85){
    delta.normalize();const aggressiveSpeed=actor.speed*(dist<16?2.65:1.65);
-   moveWithCollision(actor.root.position,delta.clone().normalize().multiplyScalar(dt*aggressiveSpeed),.52);
+   moveWithCollision(actor.root.position,delta.clone().multiplyScalar(dt*aggressiveSpeed),.52);
    actor.root.rotation.y=Math.atan2(delta.x,delta.z);setActorMotion(actor.actions,true,'enemy',actor);
   }else if(actor.attackCooldown<=0){
    const attack=chooseAction(actor.actions,['attack','punch','slash','hit','bite','claw']);
    if(attack){playAction(attack,'enemy',actor);damagePlayer(actor.id==='enemy-orc'?16:actor.id==='enemy-demon'?14:10,'ATTAQUE — '+actor.id.toUpperCase());}
    else{
     const rush=player.position.clone().sub(actor.root.position);rush.y=0;
-    if(rush.lengthSq()>.001){rush.normalize();actor.root.position.addScaledVector(rush,Math.min(1.45,Math.max(.35,dist-.45)));actor.root.rotation.y=Math.atan2(rush.x,rush.z);}
+    if(rush.lengthSq()>.001){rush.normalize();moveWithCollision(actor.root.position,rush.clone().multiplyScalar(Math.min(1.45,Math.max(.35,dist-.45))),.52);actor.root.rotation.y=Math.atan2(rush.x,rush.z);}
     if(actor.root.position.distanceTo(player.position)<2.25)damagePlayer(actor.id==='enemy-orc'?17:13,'CHARGE AGRESSIVE — '+actor.id.toUpperCase());
     spawnEnemyImpact(actor.root.position,0xff6b2f);
    }
