@@ -197,7 +197,7 @@ async function loadWorld(){
 
 let player=null,playerMixer=null,playerActions={},activePlayerAction=null,activeEnemyAction=null,weapon=null,muzzleFlash=null,weaponSocket=null;
 const weaponModels=new Map();
-const enemyActors=[];const activeProjectiles=[];let defeatedEnemies=0;
+const enemyActors=[];const activeProjectiles=[];let defeatedEnemies=0;let spawnClock=5.5,reinforcementSpawner=null;
 let yaw=0,pitch=.12,health=100,verticalVelocity=0,onGround=true,lastShotAt=0,shotCooldown=.28,shootTimer=0;
 const keys=new Set(),move={x:0,y:0},cameraDrag={active:false,x:0,y:0};
 const raycaster=new THREE.Raycaster();
@@ -422,7 +422,7 @@ async function start(){
   });
   // Essaims progressifs : les ennemis réapparaissent depuis les différents biomes.
   const spawnSites=[[-205,-205], [220,215], [-215,205], [230,-205], [20,260], [0,-70]];
-  let waveSpawnCount=0,spawnClock=5.5;
+  let waveSpawnCount=0;
   function createBeeEnemy(x,z){
    const root=new THREE.Group();
    const bodyMat=new THREE.MeshStandardMaterial({color:0xf3bd25,roughness:.62});
@@ -457,17 +457,18 @@ async function start(){
     enemyActors.push(enemy);setActorMotion(actor.actions,false,'enemy',enemy);
    }).catch(err=>console.warn('Renfort non chargé',id,err));
   }
+  reinforcementSpawner=spawnReinforcement;
   camera.position.set(0,4.5,8);camera.lookAt(0,1.2,0);
   // Menu missions accessible depuis le bouton hamburger.
   const menuButton=document.createElement('button');menuButton.id='mission-menu-button';menuButton.type='button';menuButton.textContent='☰';menuButton.setAttribute('aria-label','Menu des missions');
   Object.assign(menuButton.style,{position:'fixed',top:'14px',left:'14px',zIndex:'40',width:'48px',height:'48px',borderRadius:'13px',border:'1px solid #65dfff',background:'rgba(5,16,30,.88)',color:'#dff8ff',fontSize:'25px'});
   const menuPanel=document.createElement('section');menuPanel.id='mission-menu-panel';menuPanel.hidden=true;
-  Object.assign(menuPanel.style,{position:'fixed',inset:'0',zIndex:'39',display:'grid',placeContent:'center',gap:'12px',padding:'24px',background:'rgba(3,9,20,.94)',color:'#e8f8ff',fontFamily:'system-ui'});
+  Object.assign(menuPanel.style,{position:'fixed',inset:'0',zIndex:'39',display:'none',placeContent:'center',gap:'12px',padding:'24px',background:'rgba(3,9,20,.94)',color:'#e8f8ff',fontFamily:'system-ui'});
   menuPanel.innerHTML='<h2 style="margin:0 0 8px;color:#72e5ff">NÉBULA — MISSIONS</h2><p style="max-width:320px">Choisissez votre objectif. Les renforts ennemis arrivent continuellement depuis les biomes.</p><button data-mission="survie">SURVIE — tenir le plus longtemps</button><button data-mission="reconquete">RECONQUÊTE — nettoyer les cinq zones</button><button data-mission="essaim">ESSAIM — affronter les abeilles géantes</button><button data-close>REPRENDRE</button>';
   menuPanel.querySelectorAll('button').forEach(b=>Object.assign(b.style,{padding:'14px 18px',borderRadius:'10px',border:'1px solid #438eae',background:'#102b40',color:'#eafaff',fontWeight:'700'}));
-  menuButton.addEventListener('click',()=>{menuPanel.hidden=!menuPanel.hidden;});
-  menuPanel.querySelector('[data-close]').addEventListener('click',()=>menuPanel.hidden=true);
-  menuPanel.querySelectorAll('[data-mission]').forEach(b=>b.addEventListener('click',()=>{message.textContent='MISSION : '+b.dataset.mission.toUpperCase()+' — renforts ennemis sans fin';menuPanel.hidden=true;}));
+  menuButton.addEventListener('click',()=>{menuPanel.hidden=!menuPanel.hidden;menuPanel.style.display=menuPanel.hidden?'none':'grid';});
+  menuPanel.querySelector('[data-close]').addEventListener('click',()=>{menuPanel.hidden=true;menuPanel.style.display='none';});
+  menuPanel.querySelectorAll('[data-mission]').forEach(b=>b.addEventListener('click',()=>{message.textContent='MISSION : '+b.dataset.mission.toUpperCase()+' — renforts ennemis sans fin';menuPanel.hidden=true;menuPanel.style.display='none';}));
   document.body.append(menuPanel,menuButton);
   boot.hidden=true;hud.hidden=false;
   message.textContent='MISSION 01 — Éliminer les '+enemyActors.length+' créatures hostiles dans les cinq biomes';
@@ -718,7 +719,7 @@ function animate(){
  const dt=Math.min(clock.getDelta(),.04);
  for(const mixer of mixers)mixer.update(dt);
  for(let i=activeProjectiles.length-1;i>=0;i--){const p=activeProjectiles[i];p.elapsed+=dt;const t=Math.min(1,p.elapsed/p.duration);p.group.position.copy(p.origin).addScaledVector(p.travel,t);if(t>=1){scene.remove(p.group);p.group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});activeProjectiles.splice(i,1);}}
- updatePlayer(dt);updateEnemy(dt);spawnClock-=dt;if(spawnClock<=0){spawnReinforcement();spawnClock=4.5+Math.random()*3.5;}for(const a of enemyActors){if(a.root.userData.isBee){a.root.position.y=terrainHeight(a.root.position.x,a.root.position.z)+1.05+Math.sin(performance.now()*.004+a.root.position.x)*.18;a.root.children.forEach((c,i)=>{if(c.userData.isBeeWing)c.rotation.z=Math.sin(performance.now()*.025+i)*.42;});}}collectPickups(dt);updateEnemyBolts(dt);if(shootHeld)fire();drawMinimap();
+ updatePlayer(dt);updateEnemy(dt);spawnClock-=dt;if(spawnClock<=0){reinforcementSpawner?.();spawnClock=4.5+Math.random()*3.5;}for(const a of enemyActors){if(a.root.userData.isBee){a.root.position.y=terrainHeight(a.root.position.x,a.root.position.z)+1.05+Math.sin(performance.now()*.004+a.root.position.x)*.18;a.root.children.forEach((c,i)=>{if(c.userData.isBeeWing)c.rotation.z=Math.sin(performance.now()*.025+i)*.42;});}}collectPickups(dt);updateEnemyBolts(dt);if(shootHeld)fire();drawMinimap();
  renderer.render(scene,camera);
 }
 window.addEventListener('keydown',e=>{keys.add(e.code);if(e.code==='Space'){e.preventDefault();jump();}if(e.code==='Escape')document.exitPointerLock?.();});
