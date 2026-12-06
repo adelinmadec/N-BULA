@@ -52,5 +52,9 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(a,/weapon-rifle/);
  assert.match(a,/minion-a01\.glb/);
  assert.match(a,/monster-shark/);
+ assert.match(a,/sci-gate-lasers/);
+ assert.match(a,/sci-hangar/);
+ assert.match(a,/monster-dragon/);
+ assert.match(s,/sci-spaceship-a/);
  assert.match(a,/CC0/);
 });
