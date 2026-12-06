@@ -52,8 +52,6 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(a,/const worldModels=/);
  assert.match(a,/enemy-alien/);
  assert.match(a,/weapon-rifle/);
- assert.match(a,/minion-a01\.glb/);
- assert.match(a,/monster-shark/);
  assert.match(a,/sci-gate-lasers/);
  assert.match(a,/sci-hangar/);
  assert.match(a,/monster-dragon/);
@@ -90,9 +88,13 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/function aimWeaponAt/,'le modèle 3D de l’arme doit pivoter vers la cible');
  assert.match(s,/weaponAimWorldQ\.setFromUnitVectors/,'le canon de l’arme doit être aligné avec la direction de visée');
  assert.match(s,/muzzleFlash\.getWorldPosition\(origin\)/,'le projectile doit partir de la bouche réelle de l’arme');
- assert.match(s,/function updateAimAssist/,'la caméra doit centrer automatiquement la cible');
- assert.match(s,/camera\.quaternion\.slerp/,'le verrouillage doit être fluide');
- assert.match(s,/raycaster\.far=420/,'le tir doit avoir une portée longue');
+ assert.match(s,/function updateAimAssist/,'l’assistance de visée doit rester active');
+ const aimBlock=s.slice(s.indexOf('function updateAimAssist'),s.indexOf('function aimWeaponAt'));
+ assert.doesNotMatch(aimBlock,/camera\.quaternion\.slerp|aimHelper\.lookAt/,'l’assistance de visée ne doit jamais faire pivoter brutalement la caméra');
+ assert.match(aimBlock,/crosshair\.style\.left=sx\+'px'/,'le viseur doit continuer à suivre visuellement la cible');
+ assert.match(s,/camera\.position\.lerp\(desired/,'la caméra doit conserver son suivi doux derrière le joueur');
+ assert.match(s,/findAimTarget\(15\)/,'la visée automatique doit rester limitée à 15 mètres');
+ assert.match(s,/raycaster\.far=420/,'le tir manuel conserve sa portée longue');
  assert.match(s,/∞ MUNITIONS/,'les munitions doivent être illimitées');
  assert.match(s,/enemySeeds\.flatMap/,'le nombre de créatures doit être multiplié par dix');
  assert.match(s,/length:10/,'chaque zone de départ doit déployer dix créatures');

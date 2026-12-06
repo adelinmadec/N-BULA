@@ -108,17 +108,3 @@ for(const [id,rel] of worldModels){
  console.log('world/'+file,data.length+' octets');
 }
 await writeFile(path.join(catalogOut,'asset-index.json'),JSON.stringify(index,null,2));
-const gobkit=[
- ['minion-a','minion/minion-a01.glb'],['minion-b','minion/minion-b01.glb'],
- ['minion-c','minion/minion-c01.glb'],['minion-d','minion/minion-d01.glb'],
- ['monster-bat','animal/Bat.glb'],['monster-shark','animal/Shark.glb'],
- ['monster-hippo','animal/Hippo.glb'],['monster-rhino','animal/Rhino.glb']
-];
-const gobOut=path.join(root,'game/assets/creatures');await mkdir(gobOut,{recursive:true});
-for(const [id,rel] of gobkit){
- const response=await fetch('https://raw.githubusercontent.com/Ariescar/gobkit-free-assets/main/'+rel,{redirect:'follow'});
- if(!response.ok)throw new Error('Creature introuvable '+rel+' ('+response.status+')');
- const data=new Uint8Array(await response.arrayBuffer());
- if(data.length<20||new TextDecoder().decode(data.slice(0,4))!=='glTF')throw new Error('GLB créature invalide : '+rel);
- await writeFile(path.join(gobOut,id+'.glb'),data);console.log('creature/'+id+'.glb',data.length+' octets');
-}
