@@ -134,3 +134,20 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/spawnClock<=0/,'les vagues doivent continuer à apparaître au fil du temps');
  assert.match(a,/CC0/);
 });
+
+test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés',async()=>{
+ const s=await read('../game/src/main.js');
+ assert.match(s,/root\.scale\.setScalar\(2\.25\)/,'les abeilles doivent être nettement plus grandes');
+ assert.match(s,/health:190,maxHealth:190/,'une abeille doit résister à plus de quatre tirs de blaster');
+ assert.match(s,/waveSpawnCount%2===0/,'les essaims doivent apparaître plus fréquemment');
+ assert.match(s,/PIQÛRE DE L’ABEILLE GÉANTE/,'les abeilles doivent effectuer une attaque de piqûre');
+ assert.match(s,/function makeObjectLabel/,'les objets du monde doivent recevoir un numéro visible');
+ assert.match(s,/INDEX DES OBJETS 3D/,'un index doit permettre de signaler les objets par numéro');
+ assert.match(s,/mission-objective/,'chaque mission doit afficher son objectif et sa progression');
+ assert.match(s,/function showGameOver/,'une fin de partie doit apparaître à zéro PV');
+ assert.match(s,/SAVE_KEY/,'la progression doit être sauvegardée localement');
+ assert.match(s,/localStorage\.setItem/,'la sauvegarde doit être écrite sur l’appareil');
+ assert.match(s,/tree-procedural/,'les arbres générés doivent aussi bloquer le joueur');
+ assert.match(s,/function resolveWorldCollision/,'les déplacements doivent vérifier les collisions du monde');
+ assert.match(s,/mapCtx\.fillText\('PV '/,'la mini-carte doit afficher les points de vie');
+});
