@@ -1,0 +1,44 @@
+name: Build NÉBULA REBORN MDC
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Download GLB test actors
+        run: |
+          mkdir -p game/assets/characters
+          curl --fail --location --retry 3 --output game/assets/characters/player.glb             https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMan/glTF-Binary/CesiumMan.glb
+          curl --fail --location --retry 3 --output game/assets/characters/enemy.glb             https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/RobotExpressive/RobotExpressive.glb
+          test "$(head -c 4 game/assets/characters/player.glb)" = "glTF"
+          test "$(head -c 4 game/assets/characters/enemy.glb)" = "glTF"
+      - name: Static checks
+        run: npm run check
+      - name: Unit tests
+        run: npm test
+      - name: Build offline MDC package
+        run: npm run build
+      - name: Upload MDC artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nebula-Reborn-MDC
+          path: dist/NebulaReborn.MDC
+          if-no-files-found: error
+          retention-days: 30
