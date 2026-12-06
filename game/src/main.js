@@ -78,7 +78,7 @@ async function loadWorld(){
 }
 
 let player=null,playerMixer=null,playerActions={},activePlayerAction=null,activeEnemyAction=null,weapon=null,muzzleFlash=null;
-let enemy=null,enemyMixer=null,enemyActions={},enemyHealth=100,enemyAttackCooldown=0;const activeProjectiles=[];
+const enemyActors=[];const activeProjectiles=[];let defeatedEnemies=0;
 let yaw=0,pitch=.12,health=100,verticalVelocity=0,onGround=true,lastShotAt=0,shotCooldown=.28;
 const keys=new Set(),move={x:0,y:0},cameraDrag={active:false,x:0,y:0};
 const raycaster=new THREE.Raycaster();
@@ -163,14 +163,20 @@ async function start(){
   setActorMotion(playerActions,false,'player');
   setStatus('Construction du monde et des secteurs…');
   await loadWorld();
-  setStatus('Chargement de la créature…');
-  const e=await loadActor('./assets/characters/enemy.glb',new THREE.Vector3(0,0,-12),2.25);
-  enemy=e.root;enemyMixer=e.mixer;enemyActions=e.actions;enemyHealth=100;
-  if(!e.clips.length)console.warn('[NÉBULA] Le modèle ennemi ne fournit pas de clips d’animation intégrés.');
-  setActorMotion(enemyActions,false,'enemy');
+  setStatus('Déploiement des adversaires…');
+  const enemyRoster=[
+   {id:'enemy-alien',pos:[-9,0,-17],height:1.9,speed:1.05,hp:100},
+   {id:'enemy-demon',pos:[9,0,-22],height:2.15,speed:.92,hp:120},
+   {id:'enemy-orc',pos:[0,0,-31],height:2.05,speed:.82,hp:140}
+  ];
+  for(const spec of enemyRoster){
+   const actor=await loadActor('./assets/world/'+spec.id+'.glb',new THREE.Vector3(...spec.pos),spec.height);
+   enemyActors.push({...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,attackCooldown:1.1});
+   setActorMotion(actor.actions,false,'enemy');
+  }
   camera.position.set(0,4.5,8);camera.lookAt(0,1.2,0);
   boot.hidden=true;hud.hidden=false;
-  message.textContent='MISSION 01 — Sécuriser le périmètre · Éliminer la cible';
+  message.textContent='MISSION 01 — Éliminer les 3 créatures hostiles';
   animate();
  }catch(err){fail(new Error('Impossible de charger les vrais modèles GLB. '+err.message));}
 }
@@ -181,7 +187,9 @@ function fire(){
  if(muzzleFlash){muzzleFlash.visible=true;setTimeout(()=>{if(muzzleFlash)muzzleFlash.visible=false;},110);}
  const flashLight=new THREE.PointLight(0x65dfff,5,4);flashLight.position.copy(origin);scene.add(flashLight);setTimeout(()=>scene.remove(flashLight),85);
  raycaster.set(origin,aim);raycaster.far=90;
- const targets=enemy&&enemyHealth>0?raycaster.intersectObject(enemy,true):[];
+ const liveEnemies=enemyActors.filter(a=>a.health>0&&a.root.visible);
+ const targets=liveEnemies.length?raycaster.intersectObjects(liveEnemies.map(a=>a.root),true):[];
+ const hit=targets.length?liveEnemies.find(a=>{let o=targets[0].object;while(o){if(o===a.root)return true;o=o.parent;}return false;}):null;
  const end=targets.length?targets[0].point:origin.clone().addScaledVector(aim,70);
  const travel=end.clone().sub(origin),distance=travel.length();
  const group=new THREE.Group();
@@ -192,14 +200,16 @@ function fire(){
  const beamGeometry=new THREE.BufferGeometry().setFromPoints([origin,end]);
  const beam=new THREE.Line(beamGeometry,new THREE.LineBasicMaterial({color:0x70dfff,transparent:true,opacity:1}));
  scene.add(beam);setTimeout(()=>{scene.remove(beam);beam.geometry.dispose();beam.material.dispose();},220);
- if(targets.length){
-  enemyHealth=Math.max(0,enemyHealth-20);
+ if(hit){
+  hit.health=Math.max(0,hit.health-34);
   const impact=new THREE.Group();impact.position.copy(end);scene.add(impact);
   const flash=new THREE.Mesh(new THREE.SphereGeometry(.13,8,8),new THREE.MeshBasicMaterial({color:0xffc45b}));
   impact.add(flash);
   for(let i=0;i<8;i++){const spark=new THREE.Mesh(new THREE.SphereGeometry(.025,5,5),new THREE.MeshBasicMaterial({color:0xffe4a1}));spark.position.set((Math.random()-.5)*.42,(Math.random()-.5)*.42,(Math.random()-.5)*.42);impact.add(spark);}
   setTimeout(()=>{scene.remove(impact);impact.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});},450);
-  message.textContent=enemyHealth>0?'IMPACT — '+enemyHealth+'%':'CIBLE NEUTRALISÉE';if(enemyHealth<=0)enemy.visible=false;
+  if(hit.health<=0){hit.root.visible=false;defeatedEnemies++;message.textContent='CRÉATURE ÉLIMINÉE — '+defeatedEnemies+'/3';}
+  else message.textContent=hit.id.toUpperCase()+' — '+hit.health+'/'+hit.maxHealth+' PV';
+  if(defeatedEnemies===3)message.textContent='MISSION 01 TERMINÉE — Secteur sécurisé !';
  }else message.textContent='Tir manqué';
 }
 function updatePlayer(dt){
@@ -220,11 +230,26 @@ function updatePlayer(dt){
  camera.lookAt(temp);
 }
 function updateEnemy(dt){
- if(!enemy||enemyHealth<=0)return;
- const delta=player.position.clone().sub(enemy.position);delta.y=0;
- const dist=delta.length();
- if(dist>3.2){delta.normalize();enemy.position.addScaledVector(delta,dt*1.05);enemy.rotation.y=Math.atan2(delta.x,delta.z);setActorMotion(enemyActions,true,'enemy');}
- else {const attack=chooseAction(enemyActions,['attack']);if(attack)playAction(attack,'enemy');else setActorMotion(enemyActions,false,'enemy');enemyAttackCooldown-=dt;if(enemyAttackCooldown<=0){health=Math.max(0,health-5);enemyAttackCooldown=1.25;document.querySelector('#health-fill').style.width=health+'%';document.querySelector('#health-text').textContent=health+'%';message.textContent='Vous êtes attaqué !';}}
+ for(const actor of enemyActors){
+  if(actor.health<=0||!actor.root.visible)continue;
+  const delta=player.position.clone().sub(actor.root.position);delta.y=0;
+  const dist=delta.length();
+  if(dist>2.6){
+   delta.normalize();actor.root.position.addScaledVector(delta,dt*actor.speed);
+   actor.root.rotation.y=Math.atan2(delta.x,delta.z);
+   setActorMotion(actor.actions,true,'enemy');
+  }else{
+   const attack=chooseAction(actor.actions,['attack','hit']);
+   if(attack)playAction(attack,'enemy');else setActorMotion(actor.actions,false,'enemy');
+   actor.attackCooldown-=dt;
+   if(actor.attackCooldown<=0){
+    health=Math.max(0,health-(actor.id==='enemy-demon'?7:5));actor.attackCooldown=1.25;
+    document.querySelector('#health-fill').style.width=health+'%';
+    document.querySelector('#health-text').textContent=health+'%';
+    message.textContent='Attaque ennemie — '+health+'% de santé';
+   }
+  }
+ }
 }
 function animate(){
  requestAnimationFrame(animate);
