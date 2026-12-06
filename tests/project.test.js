@@ -47,6 +47,7 @@ test('le paquet exige une arme 3D hors-ligne',async()=>{
 
 test('le catalogue embarque un monde 3D varié, des armes et des créatures',async()=>{
  const a=await read('../scripts/fetch-assets.mjs');
+ const s=await read('../game/src/main.js');
  assert.match(a,/const worldModels=/);
  assert.match(a,/enemy-alien/);
  assert.match(a,/weapon-rifle/);
