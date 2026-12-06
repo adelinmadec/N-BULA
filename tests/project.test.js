@@ -115,7 +115,13 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/i%7!==0/);
  assert.match(s,/enemy-yeti/);
  assert.match(s,/enemy-skeleton/);
- assert.match(s,/alertRadius/);
+ assert.match(s,/function enemyCanSeePlayer/,'chaque ennemi doit utiliser son propre champ de vision');
+ assert.match(s,/sightRange:34/,'la vision frontale doit avoir une portée définie');
+ assert.match(s,/sightFov:110/,'la vision frontale doit être limitée par un angle');
+ assert.match(s,/proximityRadius:4\.2/,'une petite zone de proximité doit détecter les joueurs proches');
+ assert.match(s,/investigationDuration:4\.5/,'un ennemi doit rechercher brièvement la dernière position connue');
+ assert.match(s,/actor\.aiState==='investigate'/,'un ennemi perdant le joueur doit enquêter puis se calmer');
+ assert.match(s,/raycaster\.far=length/,'les murs et bâtiments doivent bloquer la vision');
  assert.match(s,/defeatedEnemies===enemyActors\.length/);
  assert.match(a,/CC0/);
 });
