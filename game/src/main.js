@@ -149,9 +149,9 @@ function fire(){
  const halo=new THREE.Mesh(new THREE.SphereGeometry(.14,8,8),new THREE.MeshBasicMaterial({color:0x25bfff,transparent:true,opacity:.45}));
  group.add(core,halo);group.position.copy(origin);scene.add(group);
  activeProjectiles.push({group,origin:origin.clone(),travel,duration:Math.max(.12,Math.min(.42,distance/220)),elapsed:0});
- const beam=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,distance,6),new THREE.MeshBasicMaterial({color:0x70dfff,transparent:true,opacity:.9}));
- beam.position.copy(origin).add(end).multiplyScalar(.5);beam.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),travel.clone().normalize());scene.add(beam);
- setTimeout(()=>{scene.remove(beam);beam.geometry.dispose();beam.material.dispose();},220);
+ const beamGeometry=new THREE.BufferGeometry().setFromPoints([origin,end]);
+ const beam=new THREE.Line(beamGeometry,new THREE.LineBasicMaterial({color:0x70dfff,transparent:true,opacity:1}));
+ scene.add(beam);setTimeout(()=>{scene.remove(beam);beam.geometry.dispose();beam.material.dispose();},220);
  if(targets.length){
   enemyHealth=Math.max(0,enemyHealth-20);
   const impact=new THREE.Group();impact.position.copy(end);scene.add(impact);
