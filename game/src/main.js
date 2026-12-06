@@ -27,9 +27,31 @@ scene.add(new THREE.HemisphereLight(0xc9eaff,0x34404b,2.1));
 const sun=new THREE.DirectionalLight(0xffe4c1,3.0);
 sun.position.set(-35,65,25);sun.castShadow=!isTouch;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
 
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(640,640,1,1),new THREE.MeshStandardMaterial({color:0x536e63,roughness:1}));
-ground.rotation.x=-Math.PI/2;ground.position.y=-.14;ground.receiveShadow=true;scene.add(ground);
-const grid=new THREE.GridHelper(640,128,0x8bc0ad,0x6d9388);grid.position.y=.025;grid.material.transparent=true;grid.material.opacity=.13;scene.add(grid);
+// Relief procédural : plaines, collines, dunes, vallons et sous-bois.
+function terrainHeight(x,z){
+ const broad=Math.sin(x*.012+Math.sin(z*.009))*1.7+Math.cos(z*.015-x*.006)*1.25;
+ const rolling=Math.sin(x*.034+z*.021)*.65+Math.cos(z*.041-x*.027)*.42;
+ const hill=(cx,cz,rx,rz,h)=>h*Math.exp(-(((x-cx)/rx)**2+((z-cz)/rz)**2));
+ const forest=hill(-205,-205,105,100,5.2)+hill(-245,-155,58,78,3.1);
+ const canyon=hill(220,215,110,90,4.4)+Math.max(0,Math.sin(x*.025+z*.018))*1.5;
+ const plains=hill(10,30,125,95,1.2);
+ const highlands=hill(20,260,100,75,6.2)+hill(-50,230,55,65,3.6);
+ const dunes=(x>135&&z>125)?Math.sin(x*.027+Math.cos(z*.018))*1.25:0;
+ return broad+rolling+forest+canyon+plains+highlands+dunes;
+}
+const terrainGeometry=new THREE.PlaneGeometry(640,640,160,160);
+const terrainPositions=terrainGeometry.attributes.position;
+const terrainColors=[];
+for(let i=0;i<terrainPositions.count;i++){
+ const x=terrainPositions.getX(i),z=-terrainPositions.getY(i),h=terrainHeight(x,z);
+ terrainPositions.setZ(i,h);
+ const shade=THREE.MathUtils.clamp(.86+h*.018,.72,1.12);
+ terrainColors.push(.30*shade,.39*shade,.29*shade);
+}
+terrainGeometry.setAttribute('color',new THREE.Float32BufferAttribute(terrainColors,3));
+terrainGeometry.computeVertexNormals();
+const ground=new THREE.Mesh(terrainGeometry,new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1}));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 const arena=new THREE.Group();scene.add(arena);
 for(let i=0;i<88;i++){
  const angle=i/88*Math.PI*2,r=286+(i%4)*4;
@@ -130,7 +152,7 @@ async function loadWorld(){
    const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
    const max=Math.max(size.x,size.y,size.z)||1;
    model.scale.setScalar(scale*1.7/max);
-   model.position.set(pos[0],pos[1],pos[2]);
+   model.position.set(pos[0],terrainHeight(pos[0],pos[2])+pos[1],pos[2]);
    model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;const mats=Array.isArray(o.material)?o.material:[o.material];for(const mat of mats){if(mat){for(const key of ['map','emissiveMap'])if(mat[key])mat[key].colorSpace=THREE.SRGBColorSpace;mat.needsUpdate=true;}}}});
    scene.add(model);
    if(!/(tree|bush|grass|palm|cactus|meteor|bat|alien|astronaut|spaceship|craft|monorail|robot-arm|waterfall)/i.test(id)){
@@ -355,7 +377,8 @@ async function start(){
    {id:'enemy-yeti',pos:[230,0,-205],height:2.35,speed:1.35,hp:180},
    {id:'enemy-skeleton',pos:[20,0,260],height:1.95,speed:1.65,hp:95}
   ];
-  const enemyRoster=enemySeeds.flatMap((seed,index)=>Array.from({length:10},(_,n)=>{
+  // La première vague est volontairement légère ; les renforts arrivent ensuite.
+  const enemyRoster=enemySeeds.flatMap((seed,index)=>Array.from({length:1},(_,n)=>{
    const angle=(n/10)*Math.PI*2+index*.37,radius=n===0?0:5+(n%3)*3.4;
    return {...seed,pos:[seed.pos[0]+Math.cos(angle)*radius,0,seed.pos[2]+Math.sin(angle)*radius],hp:seed.hp+(n%4)*8,alertRadius:90};
   }));
@@ -363,9 +386,57 @@ async function start(){
   const actors=await Promise.all(enemyRoster.map(spec=>loadActor('./assets/world/'+spec.id+'.glb',new THREE.Vector3(...spec.pos),spec.height)));
   actors.forEach((actor,i)=>{
    const spec=enemyRoster[i],enemyActor={...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,sightRange:34,sightFov:110,proximityRadius:4.2,investigationDuration:4.5,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.5+Math.random()*.9,activeAction:null,rushTimer:0};
-   enemyActors.push(enemyActor);setActorMotion(actor.actions,false,'enemy',enemyActor);
+   actor.root.position.y=terrainHeight(actor.root.position.x,actor.root.position.z);enemyActors.push(enemyActor);setActorMotion(actor.actions,false,'enemy',enemyActor);
   });
+  // Essaims progressifs : les ennemis réapparaissent depuis les différents biomes.
+  const spawnSites=[[-205,-205], [220,215], [-215,205], [230,-205], [20,260], [0,-70]];
+  let waveSpawnCount=0,spawnClock=5.5;
+  function createBeeEnemy(x,z){
+   const root=new THREE.Group();
+   const bodyMat=new THREE.MeshStandardMaterial({color:0xf3bd25,roughness:.62});
+   const darkMat=new THREE.MeshStandardMaterial({color:0x24252b,roughness:.75});
+   const wingMat=new THREE.MeshStandardMaterial({color:0xb9e9ff,transparent:true,opacity:.68,side:THREE.DoubleSide});
+   const body=new THREE.Mesh(new THREE.SphereGeometry(.48,16,12),bodyMat);body.scale.set(1.18,.82,.8);root.add(body);
+   const head=new THREE.Mesh(new THREE.SphereGeometry(.29,14,12),darkMat);head.position.set(0,.08,.48);root.add(head);
+   for(let i=0;i<3;i++){const stripe=new THREE.Mesh(new THREE.TorusGeometry(.39,.055,6,18),darkMat);stripe.rotation.y=Math.PI/2;stripe.position.z=-.24+i*.22;root.add(stripe);}
+   for(const side of [-1,1]){
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(.065,8,8),new THREE.MeshBasicMaterial({color:0xff3b28}));eye.position.set(side*.17,.15,.69);root.add(eye);
+    const wing=new THREE.Mesh(new THREE.SphereGeometry(.33,12,8),wingMat);wing.scale.set(1.5,.12,.65);wing.position.set(side*.48,.48,-.02);root.add(wing);
+    wing.userData.side=side;wing.userData.isBeeWing=true;
+   }
+   const stinger=new THREE.Mesh(new THREE.ConeGeometry(.12,.42,8),darkMat);stinger.rotation.x=-Math.PI/2;stinger.position.z=-.62;root.add(stinger);
+   root.position.set(x,terrainHeight(x,z)+1.05,z);root.userData.isBee=true;scene.add(root);
+   const actor={root,id:'enemy-bee',health:58,maxHealth:58,speed:2.0,sightRange:40,sightFov:150,proximityRadius:3.4,investigationDuration:3.5,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1.2+Math.random(),activeAction:null,actions:{}};
+   enemyActors.push(actor);return actor;
+  }
+  function spawnReinforcement(){
+   const live=enemyActors.filter(a=>a.health>0&&a.root.visible).length;
+   if(live>=26)return;
+   const site=spawnSites[waveSpawnCount%spawnSites.length];waveSpawnCount++;
+   const angle=Math.random()*Math.PI*2,dist=28+Math.random()*25;
+   const x=THREE.MathUtils.clamp(site[0]+Math.cos(angle)*dist,-285,285);
+   const z=THREE.MathUtils.clamp(site[1]+Math.sin(angle)*dist,-285,285);
+   if(waveSpawnCount%3===0){createBeeEnemy(x,z);message.textContent='NOUVEL ESSAIM : abeilles géantes repérées !';return;}
+   const types=['enemy-alien','enemy-demon','enemy-orc','enemy-skeleton','enemy-yeti'];
+   const id=types[Math.floor(Math.random()*types.length)];
+   loadActor('./assets/world/'+id+'.glb',new THREE.Vector3(x,terrainHeight(x,z),z),id==='enemy-yeti'?2.35:2.0).then(actor=>{
+    const spec={ 'enemy-alien':[1.55,105],'enemy-demon':[1.5,135],'enemy-orc':[1.4,150],'enemy-skeleton':[1.7,95],'enemy-yeti':[1.3,175]}[id];
+    const enemy={...actor,id,health:spec[1],maxHealth:spec[1],speed:spec[0],sightRange:36,sightFov:115,proximityRadius:4,investigationDuration:4,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1+Math.random(),activeAction:null};
+    enemyActors.push(enemy);setActorMotion(actor.actions,false,'enemy',enemy);
+   }).catch(err=>console.warn('Renfort non chargé',id,err));
+  }
   camera.position.set(0,4.5,8);camera.lookAt(0,1.2,0);
+  // Menu missions accessible depuis le bouton hamburger.
+  const menuButton=document.createElement('button');menuButton.id='mission-menu-button';menuButton.type='button';menuButton.textContent='☰';menuButton.setAttribute('aria-label','Menu des missions');
+  Object.assign(menuButton.style,{position:'fixed',top:'14px',left:'14px',zIndex:'40',width:'48px',height:'48px',borderRadius:'13px',border:'1px solid #65dfff',background:'rgba(5,16,30,.88)',color:'#dff8ff',fontSize:'25px'});
+  const menuPanel=document.createElement('section');menuPanel.id='mission-menu-panel';menuPanel.hidden=true;
+  Object.assign(menuPanel.style,{position:'fixed',inset:'0',zIndex:'39',display:'grid',placeContent:'center',gap:'12px',padding:'24px',background:'rgba(3,9,20,.94)',color:'#e8f8ff',fontFamily:'system-ui'});
+  menuPanel.innerHTML='<h2 style="margin:0 0 8px;color:#72e5ff">NÉBULA — MISSIONS</h2><p style="max-width:320px">Choisissez votre objectif. Les renforts ennemis arrivent continuellement depuis les biomes.</p><button data-mission="survie">SURVIE — tenir le plus longtemps</button><button data-mission="reconquete">RECONQUÊTE — nettoyer les cinq zones</button><button data-mission="essaim">ESSAIM — affronter les abeilles géantes</button><button data-close>REPRENDRE</button>';
+  menuPanel.querySelectorAll('button').forEach(b=>Object.assign(b.style,{padding:'14px 18px',borderRadius:'10px',border:'1px solid #438eae',background:'#102b40',color:'#eafaff',fontWeight:'700'}));
+  menuButton.addEventListener('click',()=>{menuPanel.hidden=!menuPanel.hidden;});
+  menuPanel.querySelector('[data-close]').addEventListener('click',()=>menuPanel.hidden=true);
+  menuPanel.querySelectorAll('[data-mission]').forEach(b=>b.addEventListener('click',()=>{message.textContent='MISSION : '+b.dataset.mission.toUpperCase()+' — renforts ennemis sans fin';menuPanel.hidden=true;}));
+  document.body.append(menuPanel,menuButton);
   boot.hidden=true;hud.hidden=false;
   message.textContent='MISSION 01 — Éliminer les '+enemyActors.length+' créatures hostiles dans les cinq biomes';
   updateAmmoHud();
@@ -496,7 +567,7 @@ function updatePlayer(dt){
  if(dodgeCooldown>0)dodgeCooldown=Math.max(0,dodgeCooldown-dt);
  if(dodgeTimer>0)dodgeTimer=Math.max(0,dodgeTimer-dt);
  if(reloading){reloadTimer-=dt;if(reloadTimer<=0){const need=weaponSpecs[currentWeapon].mag-ammo,take=Math.min(need,reserveAmmo);ammo+=take;reserveAmmo-=take;reloading=false;updateAmmoHud();message.textContent='RECHARGÉ';}}
- if(!onGround){verticalVelocity-=18*dt;player.position.y+=verticalVelocity*dt;if(player.position.y<=0){player.position.y=0;verticalVelocity=0;onGround=true;}}
+ if(!onGround){verticalVelocity-=18*dt;player.position.y+=verticalVelocity*dt;const floor=terrainHeight(player.position.x,player.position.z);if(player.position.y<=floor){player.position.y=floor;verticalVelocity=0;onGround=true;}}else player.position.y=terrainHeight(player.position.x,player.position.z);
  const jumpClip=chooseAction(playerActions,['jump']);
  if(!onGround&&jumpClip)playAction(jumpClip);else if(shootTimer>0){const shoot=chooseAction(playerActions,moving?['run_shoot','walk_shoot','idle_shoot']:['idle_shoot']);if(shoot)playAction(shoot,'player');else setActorMotion(playerActions,moving,'player');}else setActorMotion(playerActions,moving,'player');
  temp.copy(player.position).add(new THREE.Vector3(0,2.4,0));
@@ -567,11 +638,11 @@ function updateEnemy(dt){
    actor.root.rotation.y=Math.atan2(delta.x,delta.z);setActorMotion(actor.actions,true,'enemy',actor);
   }else if(actor.attackCooldown<=0){
    const attack=chooseAction(actor.actions,['attack','punch','slash','hit','bite','claw']);
-   if(attack){playAction(attack,'enemy',actor);damagePlayer(actor.id==='enemy-orc'?16:actor.id==='enemy-demon'?14:10,'ATTAQUE — '+actor.id.toUpperCase());}
+   if(attack){playAction(attack,'enemy',actor);damagePlayer(actor.id==='enemy-orc'?16:actor.id==='enemy-demon'?14:actor.id==='enemy-bee'?9:10,'ATTAQUE — '+actor.id.toUpperCase());}
    else{
     const rush=player.position.clone().sub(actor.root.position);rush.y=0;
     if(rush.lengthSq()>.001){rush.normalize();moveWithCollision(actor.root.position,rush.clone().multiplyScalar(Math.min(1.45,Math.max(.35,dist-.45))),.52);actor.root.rotation.y=Math.atan2(rush.x,rush.z);}
-    if(actor.root.position.distanceTo(player.position)<2.25)damagePlayer(actor.id==='enemy-orc'?17:13,'CHARGE AGRESSIVE — '+actor.id.toUpperCase());
+    if(actor.root.position.distanceTo(player.position)<2.25)damagePlayer(actor.id==='enemy-orc'?17:actor.id==='enemy-bee'?11:13,'CHARGE AGRESSIVE — '+actor.id.toUpperCase());
     spawnEnemyImpact(actor.root.position,0xff6b2f);
    }
    actor.attackCooldown=actor.id==='enemy-orc'?1.15:.95;
@@ -598,6 +669,7 @@ function moveWithCollision(position,delta,radius=.58){
  const steps=Math.max(1,Math.ceil(Math.max(Math.abs(delta.x),Math.abs(delta.z))/.18));
  const sx=delta.x/steps,sz=delta.z/steps;
  for(let i=0;i<steps;i++){position.x+=sx;resolveWorldCollision(position,radius);position.z+=sz;resolveWorldCollision(position,radius);}
+ if(position.y<terrainHeight(position.x,position.z)+.2)position.y=terrainHeight(position.x,position.z);
 }
 const mapCanvas=document.querySelector('#minimap'),mapCtx=mapCanvas?.getContext('2d');
 function drawMinimap(){
@@ -614,7 +686,7 @@ function animate(){
  const dt=Math.min(clock.getDelta(),.04);
  for(const mixer of mixers)mixer.update(dt);
  for(let i=activeProjectiles.length-1;i>=0;i--){const p=activeProjectiles[i];p.elapsed+=dt;const t=Math.min(1,p.elapsed/p.duration);p.group.position.copy(p.origin).addScaledVector(p.travel,t);if(t>=1){scene.remove(p.group);p.group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});activeProjectiles.splice(i,1);}}
- updatePlayer(dt);updateEnemy(dt);collectPickups(dt);updateEnemyBolts(dt);if(shootHeld)fire();drawMinimap();
+ updatePlayer(dt);updateEnemy(dt);spawnClock-=dt;if(spawnClock<=0){spawnReinforcement();spawnClock=4.5+Math.random()*3.5;}for(const a of enemyActors){if(a.root.userData.isBee){a.root.position.y=terrainHeight(a.root.position.x,a.root.position.z)+1.05+Math.sin(performance.now()*.004+a.root.position.x)*.18;a.root.children.forEach((c,i)=>{if(c.userData.isBeeWing)c.rotation.z=Math.sin(performance.now()*.025+i)*.42;});}}collectPickups(dt);updateEnemyBolts(dt);if(shootHeld)fire();drawMinimap();
  renderer.render(scene,camera);
 }
 window.addEventListener('keydown',e=>{keys.add(e.code);if(e.code==='Space'){e.preventDefault();jump();}if(e.code==='Escape')document.exitPointerLock?.();});
