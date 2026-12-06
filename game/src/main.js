@@ -82,8 +82,8 @@ function chooseAction(actions,names){
  return null;
 }
 function setActorMotion(actions,moving,actor='player'){
- const idle=chooseAction(actions,['idle','stand','breath']);
- const locomotion=chooseAction(actions,moving?['run','walk']:['idle','stand','breath']);
+ const idle=chooseAction(actions,actor==='player'?['idle_shoot','idle','stand','breath']:['idle','stand','breath']);
+ const locomotion=chooseAction(actions,moving?(actor==='player'?['run_gun','run','walk']:['run','walk']):['idle','stand','breath']);
  const fallback=moving&&Object.keys(actions).length===1?Object.values(actions)[0]:null;
  const wanted=moving?(locomotion||fallback):idle;
  if(wanted){playAction(wanted,actor);return;}
@@ -94,7 +94,7 @@ function setActorMotion(actions,moving,actor='player'){
 }
 function findHandBone(root){
  const bones=[];root.traverse(o=>{if(o.isBone)bones.push(o);});
- const patterns=[/(right|r)[_ .:-]*(hand|wrist)/i,/(hand|wrist)[_ .:-]*(right|r)/i,/mixamorig[:_ .-]*right[:_ .-]*hand/i,/hand[._-]?r$/i,/rhand$/i];
+ const patterns=[/(right|r)[_ .:-]*(hand|wrist)/i,/(hand|wrist)[_ .:-]*(right|r)/i,/mixamorig[:_ .-]*right[:_ .-]*hand/i,/hand[._-]?r$/i,/rhand$/i,/lowerarm[._ -]?r$/i];
  for(const pattern of patterns){const found=bones.find(b=>pattern.test(b.name));if(found)return found;}
  return null;
 }
@@ -144,7 +144,7 @@ async function start(){
   const weaponLength=Math.max(weaponSize.x,weaponSize.y,weaponSize.z);
   weapon.scale.setScalar(.58/Math.max(weaponLength,.001));
   const hand=findHandBone(player);
-  if(hand){hand.add(weapon);weapon.position.set(0,0,0);weapon.rotation.set(-Math.PI/2,0,Math.PI/2);console.info('[NÉBULA] Arme attachée à',hand.name);}
+  if(hand){hand.add(weapon);const forearm= /lowerarm/i.test(hand.name);weapon.position.set(0,forearm?-.28:0,forearm?.015:0);weapon.rotation.set(-Math.PI/2,0,Math.PI/2);console.info('[NÉBULA] Arme attachée au rig via',hand.name);}
   else {weapon.visible=false;console.warn('[NÉBULA] Aucun os de main droite trouvé; arme masquée plutôt que flottante.');message.textContent='Modèle chargé — socket d’arme introuvable sur ce rig.';}
   weapon.updateMatrixWorld(true);
   muzzleFlash=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),new THREE.MeshBasicMaterial({color:0xffd36a,emissive:0xff9a20,emissiveIntensity:2}));
