@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#070b16">
+  <title>NÉBULA: REBORN</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main id="game-shell">
+    <canvas id="game-canvas" aria-label="Univers 3D de Nébula"></canvas>
+    <section id="boot" class="overlay">
+      <div class="brand">NÉBULA<span>:</span> REBORN</div>
+      <div class="loader"></div>
+      <p id="boot-status">Initialisation du moteur 3D…</p>
+    </section>
+    <section id="hud" hidden>
+      <div class="hud-top"><div class="brand small">NÉBULA<span>:</span> REBORN</div><div class="health"><span id="health-fill"></span></div><div id="health-text">100%</div></div>
+      <div id="message" role="status">Explorez le secteur.</div>
+      <div id="crosshair">+</div>
+      <div id="mobile-controls" aria-label="Commandes tactiles">
+        <div id="joystick" class="joystick"><div id="stick"></div></div>
+        <div id="look-pad" aria-label="Zone de caméra"></div>
+        <div class="actions">
+          <button id="jump" type="button">SAUT</button>
+          <button id="shoot" type="button">TIR</button>
+        </div>
+      </div>
+      <div id="desktop-help">WASD : déplacement · Souris : caméra · Clic / Espace : tir · Echap : libérer la souris</div>
+    </section>
+    <section id="fatal" class="overlay" hidden><h1>Chargement impossible</h1><p id="fatal-text"></p></section>
+  </main>
+  <script type="module" src="./dist/game.js"></script>
+</body>
+</html>
