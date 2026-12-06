@@ -16,3 +16,10 @@ Ces deux modèles sont des **assets temporaires de validation technique**, pas l
 - Le workflow embarque le GLB et le README d'attribution avec le paquet.
 
 Les modèles finaux devront être remplacés par des personnages originaux de qualité professionnelle, avec textures, rigging, animations et licences vérifiées. Ne pas présenter les modèles de démonstration comme le rendu final de NÉBULA.
+
+## Arme 3D — Kenney Blaster A
+- Modèle GLB : `k-blaster-blaster-a.glb`, issu de la Shooter Asset Library.
+- Auteur du modèle d’origine : Kenney (Blaster Kit).
+- Licence annoncée par la bibliothèque : **CC0 1.0**.
+- Source : https://github.com/Touhid-HZ/shooter-asset-library/tree/main/assets/weapons
+- Le modèle est téléchargé pendant le workflow et intégré au MDC pour fonctionner hors ligne.
