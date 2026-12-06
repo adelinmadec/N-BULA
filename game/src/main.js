@@ -66,6 +66,8 @@ const loader=new GLTFLoader();
 const mixers=[];
 const worldColliders=[];
 const worldOccluders=[];
+const objectLabels=[];
+const objectRegistry=[];
 const actorAssetCache=new Map();
 let aimTarget=null,shootHeld=false;
 const aimHelper=new THREE.Object3D();
@@ -153,6 +155,7 @@ function buildProceduralNature(){
  const dummy=new THREE.Object3D();
  function tree(x,z,size,broad=false){
   const y=terrainHeight(x,z),rot=Math.random()*Math.PI*2;
+  const trunkRadius=.42*size;worldColliders.push({minX:x-trunkRadius,maxX:x+trunkRadius,minZ:z-trunkRadius,maxZ:z+trunkRadius,id:'tree-procedural'});
   dummy.position.set(x,y+1.55*size,z);dummy.rotation.set(0,rot,0);dummy.scale.set(size,size,size);dummy.updateMatrix();trunkMatrices.push(dummy.matrix.clone());
   dummy.position.set(x,y+4.05*size,z);dummy.rotation.set(0,rot,0);dummy.scale.set(size,size,size);dummy.updateMatrix();
   (broad?oakMatrices:pineMatrices).push(dummy.matrix.clone());
@@ -173,10 +176,13 @@ function buildProceduralNature(){
  for(let i=0;i<52;i++){const a=Math.random()*Math.PI*2,r=25+Math.random()*90,x=220+Math.cos(a)*r,z=215+Math.sin(a)*r;dummy.position.set(x,terrainHeight(x,z)+.7,z);dummy.rotation.set(Math.random(),Math.random()*3,Math.random());const q=.7+Math.random()*2.1;dummy.scale.set(q,q*.65,q);dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);}
  rocks.instanceMatrix.needsUpdate=true;scene.add(rocks);
 }
+function makeObjectLabel(number,name,position){
+ const c=document.createElement('canvas');c.width=128;c.height=80;const ctx=c.getContext('2d');ctx.fillStyle='rgba(4,15,28,.88)';ctx.strokeStyle='#72e5ff';ctx.lineWidth=5;ctx.beginPath();ctx.roundRect(5,5,118,70,18);ctx.fill();ctx.stroke();ctx.fillStyle='#e9fbff';ctx.font='bold 42px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(number),64,40);const tex=new THREE.CanvasTexture(c);const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));sprite.position.copy(position);sprite.scale.set(2.4,1.5,1);sprite.userData.objectNumber=number;sprite.userData.objectName=name;scene.add(sprite);objectLabels.push(sprite);return sprite;
+}
 async function loadWorld(){
- const selected=worldAssets.filter((_,i)=>!isTouch||i%7!==0);
+ const selected=worldAssets.map((asset,index)=>({asset,index})).filter(({index})=>!isTouch||index%7!==0);
  const templates=new Map();
- await Promise.all(selected.map(async([id,pos,scale])=>{
+ await Promise.all(selected.map(async({asset:[id,pos,scale],index})=>{
   try{
    let templatePromise=templates.get(id);
    if(!templatePromise){templatePromise=loadGLB('./assets/world/'+id+'.glb').then(g=>g.scene);templates.set(id,templatePromise);}
@@ -188,10 +194,19 @@ async function loadWorld(){
    model.position.set(pos[0],terrainHeight(pos[0],pos[2])+pos[1],pos[2]);
    model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;const mats=Array.isArray(o.material)?o.material:[o.material];for(const mat of mats){if(mat){for(const key of ['map','emissiveMap'])if(mat[key])mat[key].colorSpace=THREE.SRGBColorSpace;mat.needsUpdate=true;}}}});
    scene.add(model);
-   if(!/(tree|bush|grass|palm|cactus|meteor|bat|alien|astronaut|spaceship|craft|monorail|robot-arm|waterfall)/i.test(id)){
-    model.traverse(o=>{if(o.isMesh)worldOccluders.push(o);});
-    const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3());
-    if(size.x>.65&&size.z>.65&&size.x<55&&size.z<55)worldColliders.push({minX:box.min.x,maxX:box.max.x,minZ:box.min.z,maxZ:box.max.z,id});
+   const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3());
+   objectRegistry.push({number:index+1,id,position:model.position.clone(),size:size.clone()});
+   makeObjectLabel(index+1,id,new THREE.Vector3(pos[0],box.max.y+1.5,pos[2]));
+   model.traverse(o=>{if(o.isMesh)worldOccluders.push(o);});
+   if(size.x>.65&&size.z>.65&&size.x<55&&size.z<55&&!/(grass|small-bush|decal)/i.test(id)){
+    if(/building|factory|hangar|room-large|tower|industrial/i.test(id)&&size.x>4&&size.z>4){
+     const t=Math.min(.9,Math.min(size.x,size.z)*.12),door=Math.min(2.8,size.x*.28),mid=(box.min.x+box.max.x)/2;
+     worldColliders.push({minX:box.min.x,maxX:box.min.x+t,minZ:box.min.z,maxZ:box.max.z,id});
+     worldColliders.push({minX:box.max.x-t,maxX:box.max.x,minZ:box.min.z,maxZ:box.max.z,id});
+     worldColliders.push({minX:box.min.x+t,maxX:box.max.x-t,minZ:box.min.z,maxZ:box.min.z+t,id});
+     worldColliders.push({minX:box.min.x+t,maxX:mid-door/2,minZ:box.max.z-t,maxZ:box.max.z,id});
+     worldColliders.push({minX:mid+door/2,maxX:box.max.x-t,minZ:box.max.z-t,maxZ:box.max.z,id});
+    }else worldColliders.push({minX:box.min.x,maxX:box.max.x,minZ:box.min.z,maxZ:box.max.z,id});
    }
   }catch(error){console.warn('Asset décor ignoré :',id,error);}
  }));
@@ -201,6 +216,13 @@ let player=null,playerMixer=null,playerActions={},activePlayerAction=null,active
 const weaponModels=new Map();
 const enemyActors=[];const activeProjectiles=[];let defeatedEnemies=0;let spawnClock=5.5,reinforcementSpawner=null;
 let yaw=0,pitch=.12,health=100,verticalVelocity=0,onGround=true,lastShotAt=0,shotCooldown=.28,shootTimer=0;
+let gameOver=false,activeMission='survie',missionKills=0,beeKills=0,survivalSeconds=0;
+const SAVE_KEY='nebula-reborn-save-v2';
+function updateHealthHud(){const fill=document.querySelector('#health-fill'),label=document.querySelector('#health-text');if(fill)fill.style.width=health+'%';if(label)label.textContent=Math.ceil(health)+'%';}
+function saveGame(){if(!player)return;try{localStorage.setItem(SAVE_KEY,JSON.stringify({version:2,player:[player.position.x,player.position.y,player.position.z],health,mission:activeMission,missionKills,beeKills,defeatedEnemies,survivalSeconds,currentWeapon,unlockedWeapons:[...unlockedWeapons],enemies:enemyActors.map(a=>({id:a.id,x:a.root.position.x,y:a.root.position.y,z:a.root.position.z,health:a.health,maxHealth:a.maxHealth,visible:a.root.visible,isBee:a.id==='enemy-bee'}))}));}catch(e){console.warn('Sauvegarde indisponible',e);}}
+function showGameOver(){if(gameOver)return;gameOver=true;saveGame();shootHeld=false;const panel=document.createElement('section');panel.id='game-over-panel';Object.assign(panel.style,{position:'fixed',inset:'0',zIndex:'100',display:'grid',placeContent:'center',gap:'14px',padding:'24px',background:'rgba(3,5,12,.94)',color:'#fff',textAlign:'center',fontFamily:'system-ui'});panel.innerHTML='<h1 style="color:#ff526d;font-size:clamp(32px,8vw,64px);margin:0">GAME OVER</h1><p>Votre santé est tombée à zéro.<br>Votre progression a été sauvegardée.</p><button id="restart-game" style="padding:14px 24px;border-radius:10px;border:1px solid #65dfff;background:#12344b;color:white;font-weight:800">RECOMMENCER</button>';panel.querySelector('#restart-game').addEventListener('click',()=>{localStorage.removeItem(SAVE_KEY);location.reload();});document.body.append(panel);}
+function updateMissionCard(){const el=document.querySelector('#mission-objective');if(!el)return;const data={survie:['SURVIE','Survivre 5 minutes',Math.min(300,Math.floor(survivalSeconds)),300],reconquete:['RECONQUÊTE','Éliminer 25 ennemis',Math.min(25,missionKills),25],essaim:['ESSAIM','Éliminer 12 abeilles géantes',Math.min(12,beeKills),12]}[activeMission]||['SURVIE','Survivre 5 minutes',0,300];el.innerHTML='<b>'+data[0]+'</b><span>'+data[1]+'</span><strong>'+data[2]+' / '+data[3]+'</strong><small>SANTÉ : '+Math.ceil(health)+'%</small>';}
+function completeMission(){const el=document.querySelector('#mission-objective');if(el){el.style.borderColor='#53e6a6';el.insertAdjacentHTML('beforeend','<b style="color:#53e6a6">OBJECTIF ATTEINT !</b>');}}
 const keys=new Set(),move={x:0,y:0},cameraDrag={active:false,x:0,y:0};
 const raycaster=new THREE.Raycaster();
 // Équipement, butin et ressources
@@ -292,11 +314,7 @@ function spawnEnemyBolt(actor){
 function updateEnemyBolts(dt){
  for(let i=enemyBolts.length-1;i>=0;i--){
   const b=enemyBolts[i];b.life-=dt;b.mesh.position.addScaledVector(b.velocity,dt);if(b.trail){b.trail.position.copy(b.mesh.position);b.trail.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.velocity.clone().normalize());}
-  if(b.mesh.position.distanceTo(player.position.clone().add(new THREE.Vector3(0,.9,0)))<.85){
-   if(dodgeTimer<=0)health=Math.max(0,health-12);
-   document.querySelector('#health-fill').style.width=health+'%';document.querySelector('#health-text').textContent=health+'%';
-   message.textContent=dodgeTimer>0?'ESQUIVE RÉUSSIE !':'PROJECTILE ENNEMI — -12 PV';b.life=0;
-  }
+  if(b.mesh.position.distanceTo(player.position.clone().add(new THREE.Vector3(0,.9,0)))<.85){damagePlayer(12,'PROJECTILE ENNEMI');b.life=0;}
   if(b.life<=0){scene.remove(b.mesh);scene.remove(b.trail);b.mesh.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});b.trail?.geometry.dispose();b.trail?.material.dispose();enemyBolts.splice(i,1);}
  }
 }
@@ -430,27 +448,27 @@ async function start(){
    const bodyMat=new THREE.MeshStandardMaterial({color:0xf3bd25,roughness:.62});
    const darkMat=new THREE.MeshStandardMaterial({color:0x24252b,roughness:.75});
    const wingMat=new THREE.MeshStandardMaterial({color:0xb9e9ff,transparent:true,opacity:.68,side:THREE.DoubleSide});
-   const body=new THREE.Mesh(new THREE.SphereGeometry(.48,16,12),bodyMat);body.scale.set(1.18,.82,.8);root.add(body);
-   const head=new THREE.Mesh(new THREE.SphereGeometry(.29,14,12),darkMat);head.position.set(0,.08,.48);root.add(head);
-   for(let i=0;i<3;i++){const stripe=new THREE.Mesh(new THREE.TorusGeometry(.39,.055,6,18),darkMat);stripe.rotation.y=Math.PI/2;stripe.position.z=-.24+i*.22;root.add(stripe);}
+   const body=new THREE.Mesh(new THREE.SphereGeometry(.62,20,16),bodyMat);body.scale.set(1.45,1.02,1.05);root.add(body);
+   const head=new THREE.Mesh(new THREE.SphereGeometry(.38,16,12),darkMat);head.position.set(0,.12,.78);root.add(head);
+   for(let i=0;i<3;i++){const stripe=new THREE.Mesh(new THREE.TorusGeometry(.53,.075,8,22),darkMat);stripe.rotation.y=Math.PI/2;stripe.position.z=-.36+i*.31;root.add(stripe);}
    for(const side of [-1,1]){
-    const eye=new THREE.Mesh(new THREE.SphereGeometry(.065,8,8),new THREE.MeshBasicMaterial({color:0xff3b28}));eye.position.set(side*.17,.15,.69);root.add(eye);
-    const wing=new THREE.Mesh(new THREE.SphereGeometry(.33,12,8),wingMat);wing.scale.set(1.5,.12,.65);wing.position.set(side*.48,.48,-.02);root.add(wing);
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),new THREE.MeshBasicMaterial({color:0xff3b28}));eye.position.set(side*.23,.2,1.02);root.add(eye);
+    const wing=new THREE.Mesh(new THREE.SphereGeometry(.46,14,10),wingMat);wing.scale.set(1.9,.13,.82);wing.position.set(side*.72,.72,-.05);root.add(wing);
     wing.userData.side=side;wing.userData.isBeeWing=true;
    }
-   const stinger=new THREE.Mesh(new THREE.ConeGeometry(.12,.42,8),darkMat);stinger.rotation.x=-Math.PI/2;stinger.position.z=-.62;root.add(stinger);
-   root.position.set(x,terrainHeight(x,z)+1.05,z);root.userData.isBee=true;scene.add(root);
-   const actor={root,id:'enemy-bee',health:58,maxHealth:58,speed:2.0,sightRange:40,sightFov:150,proximityRadius:3.4,investigationDuration:3.5,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1.2+Math.random(),activeAction:null,actions:{}};
+   const stinger=new THREE.Mesh(new THREE.ConeGeometry(.17,.62,10),darkMat);stinger.rotation.x=-Math.PI/2;stinger.position.z=-.92;root.add(stinger);
+   root.scale.setScalar(2.25);root.position.set(x,terrainHeight(x,z)+2.8,z);root.userData.isBee=true;scene.add(root);
+   const actor={root,id:'enemy-bee',health:190,maxHealth:190,speed:3.0,sightRange:48,sightFov:165,proximityRadius:4.2,investigationDuration:3.5,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1.1+Math.random(),activeAction:null,actions:{},beePhase:Math.random()*6.28};
    enemyActors.push(actor);return actor;
   }
   function spawnReinforcement(){
    const live=enemyActors.filter(a=>a.health>0&&a.root.visible).length;
-   if(live>=26)return;
+   if(live>=34)return;
    const site=spawnSites[waveSpawnCount%spawnSites.length];waveSpawnCount++;
    const angle=Math.random()*Math.PI*2,dist=28+Math.random()*25;
    const x=THREE.MathUtils.clamp(site[0]+Math.cos(angle)*dist,-285,285);
    const z=THREE.MathUtils.clamp(site[1]+Math.sin(angle)*dist,-285,285);
-   if(waveSpawnCount%3===0){createBeeEnemy(x,z);message.textContent='NOUVEL ESSAIM : abeilles géantes repérées !';return;}
+   if(waveSpawnCount%2===0){createBeeEnemy(x,z);if(waveSpawnCount%4===0)createBeeEnemy(x+5,z-4);message.textContent='ESSAIM HOSTILE : abeilles géantes repérées !';return;}
    const types=['enemy-alien','enemy-demon','enemy-orc','enemy-skeleton','enemy-yeti'];
    const id=types[Math.floor(Math.random()*types.length)];
    loadActor('./assets/world/'+id+'.glb',new THREE.Vector3(x,terrainHeight(x,z),z),id==='enemy-yeti'?2.35:2.0).then(actor=>{
@@ -460,8 +478,12 @@ async function start(){
    }).catch(err=>console.warn('Renfort non chargé',id,err));
   }
   reinforcementSpawner=spawnReinforcement;
+  createBeeEnemy(-6,-26);createBeeEnemy(7,-34);createBeeEnemy(-205,-180);
+  // Restauration de la dernière sauvegarde locale après le chargement des acteurs initiaux.
+  try{const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(saved?.version===2){if(Array.isArray(saved.player))player.position.set(...saved.player);health=THREE.MathUtils.clamp(Number(saved.health)||100,1,100);activeMission=['survie','reconquete','essaim'].includes(saved.mission)?saved.mission:'survie';missionKills=Number(saved.missionKills)||0;beeKills=Number(saved.beeKills)||0;defeatedEnemies=Number(saved.defeatedEnemies)||0;survivalSeconds=Number(saved.survivalSeconds)||0;for(const id of saved.unlockedWeapons||[])if(weaponSpecs[id])unlockedWeapons.add(id);if(weaponSpecs[saved.currentWeapon]&&unlockedWeapons.has(saved.currentWeapon)){currentWeapon=saved.currentWeapon;void selectWeaponVisual(currentWeapon);}if(Array.isArray(saved.enemies)){for(let i=0;i<saved.enemies.length;i++){const e=saved.enemies[i];let actor=enemyActors[i];if(!actor&&e.isBee)actor=createBeeEnemy(e.x,e.z);if(!actor)continue;actor.root.position.set(e.x,e.y,e.z);actor.health=Number(e.health)||0;actor.maxHealth=Number(e.maxHealth)||actor.maxHealth;actor.root.visible=e.visible!==false&&actor.health>0;}}updateHealthHud();}}catch(e){console.warn('Sauvegarde ignorée',e);}
   camera.position.set(0,4.5,8);camera.lookAt(0,1.2,0);
   // Menu missions accessible depuis le bouton hamburger.
+  const objectiveCard=document.createElement('aside');objectiveCard.id='mission-objective';Object.assign(objectiveCard.style,{position:'fixed',top:'72px',left:'14px',zIndex:'35',display:'grid',gap:'5px',minWidth:'175px',maxWidth:'220px',padding:'10px 12px',border:'1px solid #65dfff88',borderRadius:'12px',background:'rgba(4,15,29,.88)',color:'#eafaff',font:'12px system-ui',pointerEvents:'none'});document.body.append(objectiveCard);
   const menuButton=document.createElement('button');menuButton.id='mission-menu-button';menuButton.type='button';menuButton.textContent='☰';menuButton.setAttribute('aria-label','Menu des missions');
   Object.assign(menuButton.style,{position:'fixed',top:'14px',left:'14px',zIndex:'40',width:'48px',height:'48px',borderRadius:'13px',border:'1px solid #65dfff',background:'rgba(5,16,30,.88)',color:'#dff8ff',fontSize:'25px'});
   const menuPanel=document.createElement('section');menuPanel.id='mission-menu-panel';menuPanel.hidden=true;
@@ -470,10 +492,14 @@ async function start(){
   menuPanel.querySelectorAll('button').forEach(b=>Object.assign(b.style,{padding:'14px 18px',borderRadius:'10px',border:'1px solid #438eae',background:'#102b40',color:'#eafaff',fontWeight:'700'}));
   menuButton.addEventListener('click',()=>{menuPanel.hidden=!menuPanel.hidden;menuPanel.style.display=menuPanel.hidden?'none':'grid';});
   menuPanel.querySelector('[data-close]').addEventListener('click',()=>{menuPanel.hidden=true;menuPanel.style.display='none';});
-  menuPanel.querySelectorAll('[data-mission]').forEach(b=>b.addEventListener('click',()=>{message.textContent='MISSION : '+b.dataset.mission.toUpperCase()+' — renforts ennemis sans fin';menuPanel.hidden=true;menuPanel.style.display='none';}));
-  document.body.append(menuPanel,menuButton);
+  menuPanel.querySelectorAll('[data-mission]').forEach(b=>b.addEventListener('click',()=>{activeMission=b.dataset.mission;missionKills=0;beeKills=0;survivalSeconds=0;message.textContent='MISSION ACTIVÉE : '+b.dataset.mission.toUpperCase();updateMissionCard();saveGame();menuPanel.hidden=true;menuPanel.style.display='none';}));
+  const objectsButton=document.createElement('button');objectsButton.type='button';objectsButton.textContent='N° OBJETS';Object.assign(objectsButton.style,{position:'fixed',top:'14px',left:'70px',zIndex:'40',height:'48px',padding:'0 12px',borderRadius:'13px',border:'1px solid #65dfff',background:'rgba(5,16,30,.88)',color:'#dff8ff',fontSize:'12px',fontWeight:'800'});
+  const objectsPanel=document.createElement('section');objectsPanel.hidden=true;Object.assign(objectsPanel.style,{position:'fixed',top:'70px',left:'14px',bottom:'14px',width:'min(300px,78vw)',zIndex:'41',overflowY:'auto',padding:'12px',background:'rgba(3,9,20,.96)',border:'1px solid #65dfff',borderRadius:'12px',color:'#e8f8ff',font:'12px system-ui'});objectsPanel.innerHTML='<b>INDEX DES OBJETS 3D</b><p>Donnez-moi le numéro de l’objet qui pose problème.</p>'+worldAssets.map((a,i)=>'<div style="padding:4px;border-bottom:1px solid #ffffff18"><b>#'+(i+1)+'</b> — '+a[0]+'</div>').join('');objectsButton.addEventListener('click',()=>{objectsPanel.hidden=!objectsPanel.hidden;});
+  document.body.append(menuPanel,menuButton,objectsButton,objectsPanel);
   boot.hidden=true;hud.hidden=false;
-  message.textContent='MISSION 01 — Éliminer les '+enemyActors.length+' créatures hostiles dans les cinq biomes';
+  updateMissionCard();updateHealthHud();
+  message.textContent='MISSION ACTIVE — consultez la carte et la carte-objectif';
+  setInterval(saveGame,10000);window.addEventListener('pagehide',saveGame);
   updateAmmoHud();
   animate();
  }catch(err){fail(new Error('Impossible de charger les vrais modèles GLB. '+err.message));}
@@ -585,7 +611,7 @@ function fire(){
   impact.add(flash);
   for(let i=0;i<8;i++){const spark=new THREE.Mesh(new THREE.SphereGeometry(.025,5,5),new THREE.MeshBasicMaterial({color:0xffe4a1}));spark.position.set((Math.random()-.5)*.42,(Math.random()-.5)*.42,(Math.random()-.5)*.42);impact.add(spark);}
   setTimeout(()=>{scene.remove(impact);impact.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});},450);
-  if(hit.health<=0){hit.root.visible=false;defeatedEnemies++;spawnEnemyDrop(hit.root.position);message.textContent='CRÉATURE ÉLIMINÉE — '+defeatedEnemies+'/'+enemyActors.length;}
+  if(hit.health<=0){hit.root.visible=false;defeatedEnemies++;missionKills++;if(hit.id==='enemy-bee')beeKills++;spawnEnemyDrop(hit.root.position);message.textContent='CRÉATURE ÉLIMINÉE — '+defeatedEnemies+'/'+enemyActors.length;updateMissionCard();if((activeMission==='reconquete'&&missionKills>=25)||(activeMission==='essaim'&&beeKills>=12)||(activeMission==='survie'&&survivalSeconds>=300))completeMission();saveGame();}
   else message.textContent=hit.id.toUpperCase()+' — '+hit.health+'/'+hit.maxHealth+' PV';
   if(defeatedEnemies>0&&defeatedEnemies%10===0)message.textContent='SÉRIE DE '+defeatedEnemies+' CRÉATURES ÉLIMINÉES — les renforts continuent !';
  }else message.textContent='Tir manqué';
@@ -618,9 +644,8 @@ function spawnEnemyImpact(position,color=0xff4f78){
  setTimeout(()=>{scene.remove(ring,flash);ring.geometry.dispose();ring.material.dispose();flash.geometry.dispose();flash.material.dispose();},420);
 }
 function damagePlayer(amount,label){
- if(dodgeTimer>0){message.textContent='ESQUIVE RÉUSSIE — '+label;return;}
- health=Math.max(0,health-amount);document.querySelector('#health-fill').style.width=health+'%';document.querySelector('#health-text').textContent=health+'%';
- message.textContent=label+' — -'+amount+' PV';if(health<=0)message.textContent='VOUS ÊTES À TERRE — la mission a échoué.';
+ if(gameOver)return;if(dodgeTimer>0){message.textContent='ESQUIVE RÉUSSIE — '+label;return;}
+ health=Math.max(0,health-amount);updateHealthHud();message.textContent=label+' — -'+amount+' PV';saveGame();if(health<=0)showGameOver();
 }
 function enemyCanSeePlayer(actor,delta,distance){
  const closeRange=actor.proximityRadius??4.2;
@@ -666,6 +691,13 @@ function updateEnemy(dt){
    }
   }
   if(actor.aiState!=='chase'){setActorMotion(actor.actions,false,'enemy',actor);continue;}
+  if(actor.id==='enemy-bee'){
+   actor.beePhase=(actor.beePhase||0)+dt;actor.attackCooldown-=dt;
+   const target=player.position.clone().sub(actor.root.position);target.y=0;const d=target.length();
+   if(d>2.7){target.normalize();const strafe=new THREE.Vector3(-target.z,0,target.x).multiplyScalar(Math.sin(actor.beePhase*2.1)*.48);const speed=actor.speed*(d<12?1.35:1);actor.root.position.x+=(target.x*speed+strafe.x)*dt;actor.root.position.z+=(target.z*speed+strafe.z)*dt;const floor=terrainHeight(actor.root.position.x,actor.root.position.z);const dive=d<10?Math.max(1.45,3.1-(10-d)*.22):3.1;actor.root.position.y=THREE.MathUtils.damp(actor.root.position.y,floor+dive+Math.sin(actor.beePhase*4)*.22,4,dt);actor.root.rotation.y=Math.atan2(target.x,target.z);}
+   else if(actor.attackCooldown<=0){damagePlayer(19,'PIQÛRE DE L’ABEILLE GÉANTE');const away=actor.root.position.clone().sub(player.position);away.y=0;if(away.lengthSq()>.01){away.normalize();actor.root.position.x+=away.x*4.5;actor.root.position.z+=away.z*4.5;}actor.root.position.y=terrainHeight(actor.root.position.x,actor.root.position.z)+4.2;actor.attackCooldown=2.25;}
+   actor.root.children.forEach((c,i)=>{if(c.userData.isBeeWing)c.rotation.z=Math.sin(performance.now()*.035+i)*.58;});continue;
+  }
   actor.attackCooldown-=dt;
   if(dist>1.85){
    delta.normalize();const aggressiveSpeed=actor.speed*(dist<16?2.65:1.65);
@@ -712,16 +744,19 @@ function drawMinimap(){
  mapCtx.clearRect(0,0,w,h);mapCtx.fillStyle='rgba(5,13,25,.82)';mapCtx.beginPath();mapCtx.arc(cx,cy,w*.48,0,Math.PI*2);mapCtx.fill();mapCtx.save();mapCtx.beginPath();mapCtx.arc(cx,cy,w*.48,0,Math.PI*2);mapCtx.clip();
  mapCtx.strokeStyle='rgba(120,190,220,.25)';mapCtx.lineWidth=1;for(let r of [25,50,75,100]){mapCtx.beginPath();mapCtx.arc(cx,cy,r*scale,0,Math.PI*2);mapCtx.stroke();}mapCtx.beginPath();mapCtx.moveTo(cx,0);mapCtx.lineTo(cx,h);mapCtx.moveTo(0,cy);mapCtx.lineTo(w,cy);mapCtx.stroke();
  for(const c of worldColliders){const x=c.minX+(c.maxX-c.minX)/2-player.position.x,z=c.minZ+(c.maxZ-c.minZ)/2-player.position.z;if(Math.abs(x)>range||Math.abs(z)>range)continue;mapCtx.fillStyle='rgba(160,180,190,.42)';mapCtx.fillRect(cx+x*scale-2,cy+z*scale-2,4,4);}
- for(const a of enemyActors){if(a.health<=0||!a.root.visible)continue;const dx=a.root.position.x-player.position.x,dz=a.root.position.z-player.position.z;if(Math.abs(dx)>range||Math.abs(dz)>range)continue;mapCtx.fillStyle=a===aimTarget?.actor?'#ffd36b':'#ff536d';mapCtx.beginPath();mapCtx.arc(cx+dx*scale,cy+dz*scale,3.2,0,Math.PI*2);mapCtx.fill();}
+ for(const site of [[-205,-205],[220,215],[-215,205],[230,-205],[20,260]]){const dx=site[0]-player.position.x,dz=site[1]-player.position.z;if(Math.abs(dx)>range||Math.abs(dz)>range)continue;mapCtx.fillStyle='#ffd36b';mapCtx.beginPath();mapCtx.moveTo(cx+dx*scale,cy+dz*scale-5);mapCtx.lineTo(cx+dx*scale+5,cy+dz*scale);mapCtx.lineTo(cx+dx*scale,cy+dz*scale+5);mapCtx.lineTo(cx+dx*scale-5,cy+dz*scale);mapCtx.closePath();mapCtx.fill();}
+ for(const a of enemyActors){if(a.health<=0||!a.root.visible)continue;const dx=a.root.position.x-player.position.x,dz=a.root.position.z-player.position.z;if(Math.abs(dx)>range||Math.abs(dz)>range)continue;mapCtx.fillStyle=a.id==='enemy-bee'?'#ffbf35':a===aimTarget?.actor?'#ffd36b':'#ff536d';mapCtx.beginPath();mapCtx.arc(cx+dx*scale,cy+dz*scale,a.id==='enemy-bee'?4.5:3.2,0,Math.PI*2);mapCtx.fill();}
  mapCtx.translate(cx,cy);mapCtx.rotate(-yaw);mapCtx.fillStyle='#69e5ff';mapCtx.beginPath();mapCtx.moveTo(0,-8);mapCtx.lineTo(-5,6);mapCtx.lineTo(5,6);mapCtx.closePath();mapCtx.fill();mapCtx.restore();
  mapCtx.fillStyle='#bdefff';mapCtx.font='bold 10px system-ui';mapCtx.fillText('N',cx-3,13);mapCtx.fillText(String(enemyActors.filter(a=>a.health>0&&a.root.visible).length)+' HOSTILES',8,h-8);
 }
 function animate(){
  requestAnimationFrame(animate);
+ if(gameOver){renderer.render(scene,camera);return;}
  const dt=Math.min(clock.getDelta(),.04);
  for(const mixer of mixers)mixer.update(dt);
  for(let i=activeProjectiles.length-1;i>=0;i--){const p=activeProjectiles[i];p.elapsed+=dt;const t=Math.min(1,p.elapsed/p.duration);p.group.position.copy(p.origin).addScaledVector(p.travel,t);if(t>=1){scene.remove(p.group);p.group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});activeProjectiles.splice(i,1);}}
- updatePlayer(dt);updateEnemy(dt);spawnClock-=dt;if(spawnClock<=0){reinforcementSpawner?.();spawnClock=4.5+Math.random()*3.5;}for(const a of enemyActors){if(a.root.userData.isBee){a.root.position.y=terrainHeight(a.root.position.x,a.root.position.z)+1.05+Math.sin(performance.now()*.004+a.root.position.x)*.18;a.root.children.forEach((c,i)=>{if(c.userData.isBeeWing)c.rotation.z=Math.sin(performance.now()*.025+i)*.42;});}}collectPickups(dt);updateEnemyBolts(dt);if(shootHeld)fire();drawMinimap();
+ updatePlayer(dt);updateEnemy(dt);survivalSeconds+=dt;if(activeMission==='survie'&&survivalSeconds>=300)completeMission();updateMissionCard();spawnClock-=dt;if(spawnClock<=0){reinforcementSpawner?.();spawnClock=4.5+Math.random()*3.5;}for(const a of enemyActors){if(a.root.userData.isBee&&a.health>0){a.root.children.forEach((c,i)=>{if(c.userData.isBeeWing)c.rotation.z=Math.sin(performance.now()*.035+i)*.58;});}}collectPickups(dt);updateEnemyBolts(dt);if(shootHeld)fire();drawMinimap();
+ for(const label of objectLabels){const d=label.position.distanceTo(player.position);label.visible=d<38;}
  renderer.render(scene,camera);
 }
 window.addEventListener('keydown',e=>{keys.add(e.code);if(e.code==='Space'){e.preventDefault();jump();}if(e.code==='Escape')document.exitPointerLock?.();});
