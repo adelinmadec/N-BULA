@@ -39,7 +39,7 @@ for(let i=0;i<34;i++){
 const glow=new THREE.PointLight(0x47caff,24,38);glow.position.set(0,5,-12);scene.add(glow);
 const loader=new GLTFLoader();
 const mixers=[];
-let player=null,playerMixer=null,playerActions={},activeAction=null,weapon=null,muzzleFlash=null;
+let player=null,playerMixer=null,playerActions={},activePlayerAction=null,activeEnemyAction=null,weapon=null,muzzleFlash=null;
 let enemy=null,enemyMixer=null,enemyActions={},enemyHealth=100,enemyAttackCooldown=0;
 let yaw=0,pitch=.12,health=100,verticalVelocity=0,onGround=true,lastShotAt=0,shotCooldown=.28;
 const keys=new Set(),move={x:0,y:0},cameraDrag={active:false,x:0,y:0};
@@ -53,9 +53,12 @@ function chooseAction(actions,names){
  for(const n of names){const key=Object.keys(actions).find(k=>k.toLowerCase().includes(n));if(key)return actions[key];}
  return Object.values(actions)[0]||null;
 }
-function playAction(next){
- if(!next||next===activeAction)return;
- next.reset().fadeIn(.18);activeAction?.fadeOut(.18);next.play();activeAction=next;
+function playAction(next,actor='player'){
+ if(!next)return;
+ const active=actor==='enemy'?activeEnemyAction:activePlayerAction;
+ if(next===active)return;
+ next.reset().fadeIn(.18);active?.fadeOut(.18);next.play();
+ if(actor==='enemy')activeEnemyAction=next;else activePlayerAction=next;
 }
 function loadGLB(url){
  return new Promise((resolve,reject)=>{
@@ -148,8 +151,8 @@ function updateEnemy(dt){
  if(!enemy||enemyHealth<=0)return;
  const delta=player.position.clone().sub(enemy.position);delta.y=0;
  const dist=delta.length();
- if(dist>3.2){delta.normalize();enemy.position.addScaledVector(delta,dt*1.05);enemy.rotation.y=Math.atan2(delta.x,delta.z);playAction(chooseAction(enemyActions,['run','walk']));}
- else {playAction(chooseAction(enemyActions,['attack','idle']));enemyAttackCooldown-=dt;if(enemyAttackCooldown<=0){health=Math.max(0,health-5);enemyAttackCooldown=1.25;document.querySelector('#health-fill').style.width=health+'%';document.querySelector('#health-text').textContent=health+'%';message.textContent='Vous êtes attaqué !';}}
+ if(dist>3.2){delta.normalize();enemy.position.addScaledVector(delta,dt*1.05);enemy.rotation.y=Math.atan2(delta.x,delta.z);playAction(chooseAction(enemyActions,['run','walk']),'enemy');}
+ else {playAction(chooseAction(enemyActions,['attack','idle']),'enemy');enemyAttackCooldown-=dt;if(enemyAttackCooldown<=0){health=Math.max(0,health-5);enemyAttackCooldown=1.25;document.querySelector('#health-fill').style.width=health+'%';document.querySelector('#health-text').textContent=health+'%';message.textContent='Vous êtes attaqué !';}}
 }
 function animate(){
  requestAnimationFrame(animate);
