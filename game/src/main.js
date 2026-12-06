@@ -112,8 +112,9 @@ async function loadWorld(){
  const templates=new Map();
  await Promise.all(selected.map(async([id,pos,scale])=>{
   try{
-   let template=templates.get(id);
-   if(!template){template=(await loadGLB('./assets/world/'+id+'.glb')).scene;templates.set(id,template);}
+   let templatePromise=templates.get(id);
+   if(!templatePromise){templatePromise=loadGLB('./assets/world/'+id+'.glb').then(g=>g.scene);templates.set(id,templatePromise);}
+   const template=await templatePromise;
    const model=template.clone(true);
    const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
    const max=Math.max(size.x,size.y,size.z)||1;
