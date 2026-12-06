@@ -17,7 +17,7 @@ test('le jeu charge le soldat Quaternius et les modèles GLB',async()=>{
  assert.match(s,/assets\/weapons\/blaster\.glb/);
  assert.match(s,/function resetInputs/);
  assert.match(s,/lostpointercapture/);
- assert.match(s,/function playAction\(next,actor='player'\)/);
+ assert.match(s,/function playAction\(next,actor='player',owner=null\)/);
  assert.match(s,/animations/);
  assert.doesNotMatch(s,/BoxGeometry|CapsuleGeometry|CylinderGeometry/);
 });
