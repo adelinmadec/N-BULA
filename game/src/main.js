@@ -126,7 +126,7 @@ async function loadWorld(){
    const max=Math.max(size.x,size.y,size.z)||1;
    model.scale.setScalar(scale*1.7/max);
    model.position.set(pos[0],pos[1],pos[2]);
-   model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;const mats=Array.isArray(o.material)?o.material:[o.material];for(const mat of mats){if(mat){for(const key of ['map','emissiveMap','lightMap','aoMap'])if(mat[key])mat[key].colorSpace=THREE.SRGBColorSpace;mat.needsUpdate=true;}}}});
+   model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;const mats=Array.isArray(o.material)?o.material:[o.material];for(const mat of mats){if(mat){for(const key of ['map','emissiveMap'])if(mat[key])mat[key].colorSpace=THREE.SRGBColorSpace;mat.needsUpdate=true;}}}});
    scene.add(model);
    if(!/(tree|bush|grass|palm|cactus|meteor|bat|alien|astronaut|spaceship|craft|monorail|robot-arm|waterfall)/i.test(id)){
     model.traverse(o=>{if(o.isMesh)worldOccluders.push(o);});
@@ -405,7 +405,7 @@ function fire(){
  const assistedTarget=findAimTarget(.78,420);aimTarget=assistedTarget;
  const liveEnemies=enemyActors.filter(a=>a.health>0&&a.root.visible);
  const aim=new THREE.Vector3();camera.getWorldDirection(aim);
- if(assistedTarget)aim.copy(assistedTarget.center.clone().sub(camera.position).normalize());
+ if(assistedTarget){aim.copy(assistedTarget.center.clone().sub(camera.position).normalize());player.rotation.y=Math.atan2(assistedTarget.center.x-player.position.x,assistedTarget.center.z-player.position.z);}
  triggerShootAnimation(direction.lengthSq()>.02);
  const shotForward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
  const shotRight=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
