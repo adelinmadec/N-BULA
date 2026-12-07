@@ -13,8 +13,8 @@ const isTouch=matchMedia('(pointer: coarse)').matches;
 const clock=new THREE.Clock();
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x91b8d0);
-scene.fog=new THREE.Fog(0x91b8d0,90,430);
-const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,760);
+scene.fog=new THREE.Fog(0x91b8d0,120,620);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,1400);
 const renderer=new THREE.WebGLRenderer({canvas,antialias:!isTouch,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,isTouch?1.35:1.8));
 renderer.setSize(innerWidth,innerHeight);
@@ -41,26 +41,50 @@ function terrainHeight(x,z){
  const seaBasin=-5.8*Math.exp(-(((x-155)/92)**2+((z-75)/62)**2));
  return (broad+rolling)*(1-plainBlend*.88)+forest+canyon+plains+highlands+dunes+seaBasin;
 }
-const terrainGeometry=new THREE.PlaneGeometry(640,640,160,160);
-const terrainPositions=terrainGeometry.attributes.position;
-const terrainColors=[];
-for(let i=0;i<terrainPositions.count;i++){
- const x=terrainPositions.getX(i),z=-terrainPositions.getY(i),h=terrainHeight(x,z);
- terrainPositions.setZ(i,h);
- const shade=THREE.MathUtils.clamp(.86+h*.018,.72,1.12);
- terrainColors.push(.30*shade,.39*shade,.29*shade);
+// Monde procédural infini : terrain et végétation chargés par zones autour du joueur.
+const CHUNK_SIZE=160,terrainChunks=new Map();
+const terrainMaterial=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1});
+const chunkCoord=v=>Math.floor(v/CHUNK_SIZE);
+function seededRandom(seed){let x=seed|0;return()=>{x=(x+0x6D2B79F5)|0;let t=Math.imul(x^(x>>>15),1|x);t^=t+Math.imul(t^(t>>>7),61|t);return((t^(t>>>14))>>>0)/4294967296;};}
+function buildTerrainChunk(cx,cz){
+ const key=cx+','+cz;if(terrainChunks.has(key))return;
+ const group=new THREE.Group(),segments=isTouch?20:30;
+ const geo=new THREE.PlaneGeometry(CHUNK_SIZE,CHUNK_SIZE,segments,segments),p=geo.attributes.position,colors=[];
+ for(let i=0;i<p.count;i++){
+  const wx=cx*CHUNK_SIZE+p.getX(i),wz=cz*CHUNK_SIZE-p.getY(i),h=terrainHeight(wx,wz);
+  p.setZ(i,h);const rock=THREE.MathUtils.clamp((h-5)/16,0,.55),shade=THREE.MathUtils.clamp(.92+h*.012,.72,1.12);
+  colors.push((.28+rock*.20)*shade,(.36-rock*.08)*shade,(.25-rock*.12)*shade);
+ }
+ geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
+ const floor=new THREE.Mesh(geo,terrainMaterial);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;group.add(floor);
+ const rand=seededRandom((cx*73856093)^(cz*19349663)^0x51f15e),dummy=new THREE.Object3D();
+ const trunks=[],crowns=[],grass=[],colliders=[];
+ const trunkGeo=new THREE.CylinderGeometry(.16,.27,2.8,6),crownGeo=new THREE.ConeGeometry(1.65,4.4,7);
+ for(let i=0;i<(isTouch?4:7);i++){
+  const x=cx*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE,z=cz*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE;
+  const scale=.65+rand()*.8,y=terrainHeight(x,z);
+  dummy.position.set(x,y+1.35*scale,z);dummy.rotation.set(0,rand()*Math.PI*2,0);dummy.scale.setScalar(scale);dummy.updateMatrix();trunks.push(dummy.matrix.clone());
+  dummy.position.set(x,y+3.5*scale,z);dummy.updateMatrix();crowns.push(dummy.matrix.clone());
+  const radius=.42*scale;colliders.push({minX:x-radius,maxX:x+radius,minZ:z-radius,maxZ:z+radius,id:'chunk-tree-'+key});
+ }
+ for(let i=0;i<(isTouch?65:130);i++){
+  const x=cx*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE,z=cz*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE,y=terrainHeight(x,z);
+  dummy.position.set(x,y+.16,z);dummy.rotation.set(0,rand()*Math.PI,0);dummy.scale.set(.7+rand()*.8,.6+rand()*1.4,.7+rand()*.8);dummy.updateMatrix();grass.push(dummy.matrix.clone());
+ }
+ const trunkMesh=new THREE.InstancedMesh(trunkGeo,new THREE.MeshStandardMaterial({color:0x60452f,roughness:1}),trunks.length);
+ trunks.forEach((m,i)=>trunkMesh.setMatrixAt(i,m));trunkMesh.instanceMatrix.needsUpdate=true;group.add(trunkMesh);
+ const crownMesh=new THREE.InstancedMesh(crownGeo,new THREE.MeshStandardMaterial({color:0x356344,roughness:1}),crowns.length);
+ crowns.forEach((m,i)=>crownMesh.setMatrixAt(i,m));crownMesh.instanceMatrix.needsUpdate=true;group.add(crownMesh);
+ const grassMesh=new THREE.InstancedMesh(new THREE.ConeGeometry(.075,.42,3),new THREE.MeshStandardMaterial({color:0x658c43,roughness:1}),grass.length);
+ grass.forEach((m,i)=>grassMesh.setMatrixAt(i,m));grassMesh.instanceMatrix.needsUpdate=true;group.add(grassMesh);
+ scene.add(group);worldColliders.push(...colliders);terrainChunks.set(key,{group,geo,colliders});
 }
-terrainGeometry.setAttribute('color',new THREE.Float32BufferAttribute(terrainColors,3));
-terrainGeometry.computeVertexNormals();
-const ground=new THREE.Mesh(terrainGeometry,new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1}));
-ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+function updateInfiniteWorld(){
+ if(!player)return;const cx=chunkCoord(player.position.x),cz=chunkCoord(player.position.z),radius=isTouch?1:2,keep=new Set();
+ for(let x=cx-radius;x<=cx+radius;x++)for(let z=cz-radius;z<=cz+radius;z++){const key=x+','+z;keep.add(key);buildTerrainChunk(x,z);}
+ for(const [key,chunk] of terrainChunks){if(keep.has(key))continue;scene.remove(chunk.group);chunk.geo.dispose();for(const c of chunk.colliders){const i=worldColliders.indexOf(c);if(i>=0)worldColliders.splice(i,1);}chunk.group.traverse(o=>{if(o.isInstancedMesh){o.geometry.dispose();o.material.dispose();}});terrainChunks.delete(key);}
+}
 const arena=new THREE.Group();scene.add(arena);
-for(let i=0;i<88;i++){
- const angle=i/88*Math.PI*2,r=286+(i%4)*4;
- const h=8+(i*17%19),w=5+(i*7%8);
- const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:i%3===0?0x586b72:0x687a70,roughness:1}));
- rock.position.set(Math.cos(angle)*r,h/2-1,Math.sin(angle)*r);rock.scale.set(w,h,w);rock.rotation.set(i*.31,i*.71,i*.19);rock.castShadow=true;arena.add(rock);
-}
 const glow=new THREE.PointLight(0x47caff,24,38);glow.position.set(0,5,-12);scene.add(glow);
 const loader=new GLTFLoader();
 const mixers=[];
