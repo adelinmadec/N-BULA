@@ -119,7 +119,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/ATTAQUE — /);
  assert.match(s,/distance\/88/,'les projectiles doivent être visibles et ralentis');
  assert.match(s,/function terrainHeight/,'le relief doit être généré avec des hauteurs variables');
- assert.match(s,/PlaneGeometry\(640,640,160,160\)/,'le terrain doit avoir assez de subdivisions pour les collines');
+ assert.match(s,/const CHUNK_SIZE=160/,'le terrain est découpé en zones infinies');
  assert.match(s,/templates=new Map/);
  assert.match(s,/index%7!==0/);
  assert.match(s,/enemy-yeti/);
@@ -154,7 +154,7 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
  assert.match(s,/0x7c39ff/,'projectiles neon');
  assert.match(s,/function buildTerrainChunk/,'chunks terrain infini');
  assert.match(s,/weapon.getWorldQuaternion\\(weaponAimWorldQ\\)/,'tir axe canon');
- assert.doesNotMatch(s,/findAimTarget\\(15\\)/,'viseur 30 metres');
+ assert.doesNotMatch(s,/findAimTarget\(15\)/,'viseur 30 metres');
  assert.doesNotMatch(await read('../game/index.html'),/id="crosshair"/,'plus retire');
 
  assert.match(s,/playSfx\('walk'\)/,'la marche doit avoir un son');
