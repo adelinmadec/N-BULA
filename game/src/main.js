@@ -767,7 +767,7 @@ function updateEnemy(dt){
     const search=last.clone().sub(actor.root.position);search.y=0;
     if(search.length()<1.35){actor.aiState='idle';}
     else{
-     search.normalize();
+     search.normalize();actor.footstepClock=(actor.footstepClock||0)-dt;if(actor.footstepClock<=0){playSfx('monsterStep',actor.root.position);actor.footstepClock=.46;}
      moveWithCollision(actor.root.position,search.clone().multiplyScalar(dt*actor.speed*1.25),.52);
      actor.root.rotation.y=Math.atan2(search.x,search.z);
      setActorMotion(actor.actions,true,'enemy',actor);continue;
