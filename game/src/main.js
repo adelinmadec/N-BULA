@@ -65,25 +65,25 @@ function buildTerrainChunk(cx,cz){
   const scale=.65+rand()*.8,y=terrainHeight(x,z);
   dummy.position.set(x,y+1.35*scale,z);dummy.rotation.set(0,rand()*Math.PI*2,0);dummy.scale.setScalar(scale);dummy.updateMatrix();trunks.push(dummy.matrix.clone());
   for(let tier=0;tier<3;tier++){dummy.position.set(x,y+(2.55+tier*.78)*scale,z);dummy.rotation.y=rand()*Math.PI*2;dummy.scale.setScalar(scale*(1.18-tier*.2));dummy.updateMatrix();crowns.push(dummy.matrix.clone());}
-  const radius=.42*scale;
+  const radius=.42*scale;colliders.push({x,z,radius,id:'chunk-tree-'+key});
  }
  for(let i=0;i<(isTouch?65:130);i++){
   const x=cx*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE,z=cz*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE,y=terrainHeight(x,z);
   dummy.position.set(x,y+.16,z);dummy.rotation.set(0,rand()*Math.PI,0);dummy.scale.set(.7+rand()*.8,.6+rand()*1.4,.7+rand()*.8);dummy.updateMatrix();grass.push(dummy.matrix.clone());
  }
  const trunkMesh=new THREE.InstancedMesh(trunkGeo,new THREE.MeshStandardMaterial({color:0x60452f,roughness:1}),trunks.length);
- trunks.forEach((m,i)=>trunkMesh.setMatrixAt(i,m));trunkMesh.instanceMatrix.needsUpdate=true;trunkMesh.computeBoundingBox();group.add(trunkMesh);registerWorldCollisionMesh(trunkMesh);
+ trunks.forEach((m,i)=>trunkMesh.setMatrixAt(i,m));trunkMesh.instanceMatrix.needsUpdate=true;trunkMesh.computeBoundingBox();group.add(trunkMesh);
  const crownMesh=new THREE.InstancedMesh(crownGeo,new THREE.MeshStandardMaterial({color:0x356344,roughness:1}),crowns.length);
  crowns.forEach((m,i)=>crownMesh.setMatrixAt(i,m));crownMesh.instanceMatrix.needsUpdate=true;group.add(crownMesh);
  const bladeGeo=new THREE.BufferGeometry();bladeGeo.setAttribute('position',new THREE.Float32BufferAttribute([-.07,0,0,.07,0,0,.015,.72,0,0,0,-.07,0,0,.07,-.02,.68,.01],3));bladeGeo.setIndex([0,1,2,3,4,5]);bladeGeo.computeVertexNormals();
  const grassMesh=new THREE.InstancedMesh(bladeGeo,new THREE.MeshStandardMaterial({color:0x658c43,roughness:1,side:THREE.DoubleSide}),grass.length);
  grass.forEach((m,i)=>grassMesh.setMatrixAt(i,m));grassMesh.instanceMatrix.needsUpdate=true;group.add(grassMesh);
- scene.add(group);worldColliders.push(...colliders);terrainChunks.set(key,{group,geo,colliders,collisionMeshes:[trunkMesh]});
+ scene.add(group);worldColliders.push(...colliders);terrainChunks.set(key,{group,geo,colliders});
 }
 function updateInfiniteWorld(){
  if(!player)return;const cx=chunkCoord(player.position.x),cz=chunkCoord(player.position.z),radius=2,keep=new Set();
  for(let x=cx-radius;x<=cx+radius;x++)for(let z=cz-radius;z<=cz+radius;z++){const key=x+','+z;keep.add(key);buildTerrainChunk(x,z);}
- for(const [key,chunk] of terrainChunks){if(keep.has(key))continue;scene.remove(chunk.group);for(const mesh of chunk.collisionMeshes||[])unregisterWorldCollisionMesh(mesh);chunk.geo.dispose();for(const c of chunk.colliders){const i=worldColliders.indexOf(c);if(i>=0)worldColliders.splice(i,1);}chunk.group.traverse(o=>{if(o.isInstancedMesh){o.geometry.dispose();o.material.dispose();}});terrainChunks.delete(key);}
+ for(const [key,chunk] of terrainChunks){if(keep.has(key))continue;scene.remove(chunk.group);chunk.geo.dispose();for(const c of chunk.colliders){const i=worldColliders.indexOf(c);if(i>=0)worldColliders.splice(i,1);}chunk.group.traverse(o=>{if(o.isInstancedMesh){o.geometry.dispose();o.material.dispose();}});terrainChunks.delete(key);}
 }
 const arena=new THREE.Group();scene.add(arena);
 const glow=new THREE.PointLight(0x47caff,24,38);glow.position.set(0,5,-12);scene.add(glow);
@@ -238,7 +238,7 @@ function buildProceduralNature(){
  const dummy=new THREE.Object3D();
  function tree(x,z,size,broad=false){
   const y=terrainHeight(x,z),rot=Math.random()*Math.PI*2;
-  const treeNumber=worldAssets.length+(++proceduralObjectCount);objectRegistry.push({number:treeNumber,id:broad?'chêne procédural':'pin procédural',position:new THREE.Vector3(x,y,z),size:new THREE.Vector3(size*2,size*7,size*2)});makeObjectLabel(treeNumber,broad?'ARBRE — FEUILLU':'ARBRE — CONIFÈRE',new THREE.Vector3(x,y+7*size,z));
+  worldColliders.push({x,z,radius:.42*size,id:'tree-procedural'});const treeNumber=worldAssets.length+(++proceduralObjectCount);objectRegistry.push({number:treeNumber,id:broad?'chêne procédural':'pin procédural',position:new THREE.Vector3(x,y,z),size:new THREE.Vector3(size*2,size*7,size*2)});makeObjectLabel(treeNumber,broad?'ARBRE — FEUILLU':'ARBRE — CONIFÈRE',new THREE.Vector3(x,y+7*size,z));
   dummy.position.set(x,y+1.55*size,z);dummy.rotation.set(0,rot,0);dummy.scale.set(size,size,size);dummy.updateMatrix();trunkMatrices.push(dummy.matrix.clone());
   if(broad){for(let l=0;l<4;l++){dummy.position.set(x+(Math.random()-.5)*.75*size,y+(3.45+Math.floor(l/2)*.65)*size,z+(Math.random()-.5)*.75*size);dummy.rotation.set(0,rot+l*.7,0);dummy.scale.set(size*(1.05-l*.08),size*(1.0-l*.09),size*(1.05-l*.08));dummy.updateMatrix();oakMatrices.push(dummy.matrix.clone());}}
   else{for(let l=0;l<3;l++){dummy.position.set(x,y+(2.55+l*.82)*size,z);dummy.rotation.set(0,rot,0);dummy.scale.set(size*(1.18-l*.2),size*(1.08-l*.12),size*(1.18-l*.2));dummy.updateMatrix();pineMatrices.push(dummy.matrix.clone());}}
@@ -252,7 +252,7 @@ function buildProceduralNature(){
   const mesh=new THREE.InstancedMesh(geo,mat,matrices.length);
   matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=!isTouch;mesh.receiveShadow=true;mesh.computeBoundingBox();scene.add(mesh);if(solid)registerWorldCollisionMesh(mesh);return mesh;
  }
- addInstances(trunkGeo,trunkMat,trunkMatrices,true);addInstances(pineGeo,pineMat,pineMatrices);addInstances(oakGeo,oakMat,oakMatrices);
+ addInstances(trunkGeo,trunkMat,trunkMatrices);addInstances(pineGeo,pineMat,pineMatrices);addInstances(oakGeo,oakMat,oakMatrices);
  // Rochers et cactus stylisés pour casser les grandes surfaces nues du canyon.
  const rockGeo=new THREE.DodecahedronGeometry(1,0),rockMat=new THREE.MeshStandardMaterial({color:0x92704d,roughness:1});
  const rocks=new THREE.InstancedMesh(rockGeo,rockMat,52);
@@ -829,7 +829,7 @@ const radiusForSupport=.8;
 function resolveWorldCollision(position,radius=.58){
  for(let pass=0;pass<2;pass++){
   let changed=false;
-  for(const c of worldColliders){const closestX=THREE.MathUtils.clamp(position.x,c.minX,c.maxX),closestZ=THREE.MathUtils.clamp(position.z,c.minZ,c.maxZ);let dx=position.x-closestX,dz=position.z-closestZ,distSq=dx*dx+dz*dz;if(distSq>=radius*radius)continue;if(distSq<1e-8){const left=Math.abs(position.x-c.minX),right=Math.abs(c.maxX-position.x),front=Math.abs(position.z-c.minZ),back=Math.abs(c.maxZ-position.z),m=Math.min(left,right,front,back);if(m===left)position.x=c.minX-radius;else if(m===right)position.x=c.maxX+radius;else if(m===front)position.z=c.minZ-radius;else position.z=c.maxZ+radius;}else{const dist=Math.sqrt(distSq),push=(radius-dist)/dist;position.x+=dx*push;position.z+=dz*push;}changed=true;}
+  for(const c of worldColliders){if(Number.isFinite(c.radius)){let dx=position.x-c.x,dz=position.z-c.z,distSq=dx*dx+dz*dz,minDist=radius+c.radius;if(distSq>=minDist*minDist)continue;if(distSq<1e-8){dx=1;dz=0;distSq=1;}const dist=Math.sqrt(distSq),push=(minDist-dist)/dist;position.x+=dx*push;position.z+=dz*push;changed=true;continue;}const closestX=THREE.MathUtils.clamp(position.x,c.minX,c.maxX),closestZ=THREE.MathUtils.clamp(position.z,c.minZ,c.maxZ);let dx=position.x-closestX,dz=position.z-closestZ,distSq=dx*dx+dz*dz;if(distSq>=radius*radius)continue;if(distSq<1e-8){const left=Math.abs(position.x-c.minX),right=Math.abs(c.maxX-position.x),front=Math.abs(position.z-c.minZ),back=Math.abs(c.maxZ-position.z),m=Math.min(left,right,front,back);if(m===left)position.x=c.minX-radius;else if(m===right)position.x=c.maxX+radius;else if(m===front)position.z=c.minZ-radius;else position.z=c.maxZ+radius;}else{const dist=Math.sqrt(distSq),push=(radius-dist)/dist;position.x+=dx*push;position.z+=dz*push;}changed=true;}
   const heights=[.35,.95,1.55],directions=Array.from({length:12},(_,i)=>new THREE.Vector3(Math.cos(i*Math.PI/6),0,Math.sin(i*Math.PI/6))),nearbyEntries=nearbyWorldCollisionMeshes(position.x,position.z,radius+1);
   for(const y of heights){const nearby=nearbyEntries.filter(entry=>entry.box.min.y<position.y+y+1&&entry.box.max.y>position.y+y-.2).map(entry=>entry.mesh);if(!nearby.length)continue;
    for(const dir of directions){raycaster.set(new THREE.Vector3(position.x,position.y+y,position.z),dir);raycaster.far=radius+.08;const hit=raycaster.intersectObjects(nearby,false)[0];if(hit&&hit.distance<radius){const push=radius-hit.distance+.025;position.x-=dir.x*push;position.z-=dir.z*push;changed=true;}}
