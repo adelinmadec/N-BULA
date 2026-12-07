@@ -786,7 +786,7 @@ function updateEnemy(dt){
   if(dist>1.85){
    actor.footstepClock=(actor.footstepClock||0)-dt;if(actor.footstepClock<=0){playSfx('monsterStep',actor.root.position);actor.footstepClock=.42+Math.random()*.12;}
 
-   delta.normalize();const aggressiveSpeed=*(dist<16?2.65:1.65);
+   delta.normalize();const aggressiveSpeed=actor.speed*(dist<16?2.65:1.65);
    moveWithCollision(actor.root.position,delta.clone().multiplyScalar(dt*aggressiveSpeed),.52);
    actor.root.rotation.y=Math.atan2(delta.x,delta.z);setActorMotion(actor.actions,true,'enemy',actor);
   }else if(actor.attackCooldown<=0){
