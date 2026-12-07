@@ -56,7 +56,7 @@ function buildTerrainChunk(cx,cz){
   colors.push((.28+rock*.20)*shade,(.36-rock*.08)*shade,(.25-rock*.12)*shade);
  }
  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
- const floor=new THREE.Mesh(geo,terrainMaterial);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;group.add(floor);
+ const floor=new THREE.Mesh(geo,terrainMaterial);floor.rotation.x=-Math.PI/2;floor.position.set(cx*CHUNK_SIZE,0,cz*CHUNK_SIZE);floor.receiveShadow=true;group.add(floor);
  const rand=seededRandom((cx*73856093)^(cz*19349663)^0x51f15e),dummy=new THREE.Object3D();
  const trunks=[],crowns=[],grass=[],colliders=[];
  const trunkGeo=new THREE.CylinderGeometry(.16,.27,2.8,6),crownGeo=new THREE.ConeGeometry(1.65,4.4,7);
