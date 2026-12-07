@@ -292,9 +292,6 @@ function updateAmmoHud(){
 }
 async function spawnPickups(){
  const defs=[
-  {id:'weapon-rifle',type:'weapon',weapon:'rifle',pos:[3,0,-5]},
-  {id:'weapon-shotgun',type:'weapon',weapon:'shotgun',pos:[-4,0,-13]},
-  {id:'weapon-pistol',type:'weapon',weapon:'pistol',pos:[5,0,-25]},
   {id:'crate',type:'ammo',pos:[-5,0,-7]},
   {id:'survival-barrel',type:'med',pos:[7,0,-11]},
   {id:'sci-crate',type:'ammo',pos:[-2,0,-20]}
@@ -476,14 +473,14 @@ async function start(){
   await spawnPickups();
   setStatus('Déploiement des adversaires…');
   const enemySeeds=[
-   {id:'enemy-alien',pos:[-9,0,-17],height:1.9,speed:1.55,hp:100},
-   {id:'enemy-demon',pos:[9,0,-22],height:2.15,speed:1.45,hp:120},
-   {id:'enemy-orc',pos:[0,0,-31],height:2.05,speed:1.35,hp:140},
-   {id:'enemy-alien',pos:[-205,0,-190],height:1.9,speed:1.55,hp:110},
-   {id:'enemy-demon',pos:[220,0,210],height:2.15,speed:1.5,hp:145},
-   {id:'enemy-orc',pos:[-215,0,205],height:2.05,speed:1.4,hp:155},
-   {id:'enemy-yeti',pos:[230,0,-205],height:2.35,speed:1.35,hp:180},
-   {id:'enemy-skeleton',pos:[20,0,260],height:1.95,speed:1.65,hp:95}
+   {id:'enemy-alien',pos:[-9,0,-17],height:1.9,speed:1.55,hp:160},
+   {id:'enemy-demon',pos:[9,0,-22],height:2.15,speed:1.45,hp:190},
+   {id:'enemy-orc',pos:[0,0,-31],height:2.05,speed:1.35,hp:220},
+   {id:'enemy-alien',pos:[-205,0,-190],height:1.9,speed:1.55,hp:175},
+   {id:'enemy-demon',pos:[220,0,210],height:2.15,speed:1.5,hp:220},
+   {id:'enemy-orc',pos:[-215,0,205],height:2.05,speed:1.4,hp:235},
+   {id:'enemy-yeti',pos:[230,0,-205],height:2.35,speed:1.35,hp:270},
+   {id:'enemy-skeleton',pos:[20,0,260],height:1.95,speed:1.65,hp:150}
   ];
   // La première vague est volontairement légère ; les renforts arrivent ensuite.
   const enemyRoster=enemySeeds.flatMap((seed,index)=>Array.from({length:1},(_,n)=>{
