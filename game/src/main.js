@@ -12,8 +12,8 @@ const message=document.querySelector('#message');
 const isTouch=matchMedia('(pointer: coarse)').matches;
 const clock=new THREE.Clock();
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x91b8d0);
-scene.fog=new THREE.Fog(0x91b8d0,120,620);
+scene.background=new THREE.Color(0x344653);
+scene.fog=new THREE.Fog(0x344653,78,470);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,1400);
 const renderer=new THREE.WebGLRenderer({canvas,antialias:!isTouch,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,isTouch?1.35:1.8));
@@ -22,9 +22,9 @@ renderer.shadowMap.enabled=!isTouch;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.18;
-scene.add(new THREE.HemisphereLight(0xc9eaff,0x34404b,2.1));
-const sun=new THREE.DirectionalLight(0xffe4c1,3.0);
+renderer.toneMappingExposure=.92;
+scene.add(new THREE.HemisphereLight(0xa9c3d0,0x26352f,1.35));
+const sun=new THREE.DirectionalLight(0xc5d5e0,1.65);
 sun.position.set(-35,65,25);sun.castShadow=!isTouch;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
 
 // Relief procédural : plaines, collines, dunes, vallons et sous-bois.
@@ -59,8 +59,8 @@ function buildTerrainChunk(cx,cz){
  const floor=new THREE.Mesh(geo,terrainMaterial);floor.rotation.x=-Math.PI/2;floor.position.set(cx*CHUNK_SIZE,0,cz*CHUNK_SIZE);floor.receiveShadow=true;group.add(floor);
  const rand=seededRandom((cx*73856093)^(cz*19349663)^0x51f15e),dummy=new THREE.Object3D();
  const trunks=[],crowns=[],grass=[],colliders=[];
- const trunkGeo=new THREE.CylinderGeometry(.16,.27,2.8,6),crownGeo=new THREE.ConeGeometry(1.65,4.4,7);
- for(let i=0;i<(isTouch?4:7);i++){
+ const trunkGeo=new THREE.CylinderGeometry(.16,.27,2.8,7),crownGeo=new THREE.ConeGeometry(1.55,3.4,9);
+ for(let i=0;i<(isTouch?6:10);i++){
   const x=cx*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE,z=cz*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE;
   const scale=.65+rand()*.8,y=terrainHeight(x,z);
   dummy.position.set(x,y+1.35*scale,z);dummy.rotation.set(0,rand()*Math.PI*2,0);dummy.scale.setScalar(scale);dummy.updateMatrix();trunks.push(dummy.matrix.clone());
@@ -75,7 +75,8 @@ function buildTerrainChunk(cx,cz){
  trunks.forEach((m,i)=>trunkMesh.setMatrixAt(i,m));trunkMesh.instanceMatrix.needsUpdate=true;group.add(trunkMesh);
  const crownMesh=new THREE.InstancedMesh(crownGeo,new THREE.MeshStandardMaterial({color:0x356344,roughness:1}),crowns.length);
  crowns.forEach((m,i)=>crownMesh.setMatrixAt(i,m));crownMesh.instanceMatrix.needsUpdate=true;group.add(crownMesh);
- const grassMesh=new THREE.InstancedMesh(new THREE.ConeGeometry(.075,.42,3),new THREE.MeshStandardMaterial({color:0x658c43,roughness:1}),grass.length);
+ const bladeGeo=new THREE.BufferGeometry();bladeGeo.setAttribute('position',new THREE.Float32BufferAttribute([-.07,0,0,.07,0,0,.015,.72,0,0,0,-.07,0,0,.07,-.02,.68,.01],3));bladeGeo.setIndex([0,1,2,3,4,5]);bladeGeo.computeVertexNormals();
+ const grassMesh=new THREE.InstancedMesh(bladeGeo,new THREE.MeshStandardMaterial({color:0x658c43,roughness:1,side:THREE.DoubleSide}),grass.length);
  grass.forEach((m,i)=>grassMesh.setMatrixAt(i,m));grassMesh.instanceMatrix.needsUpdate=true;group.add(grassMesh);
  scene.add(group);worldColliders.push(...colliders);terrainChunks.set(key,{group,geo,colliders});
 }
@@ -90,6 +91,7 @@ const loader=new GLTFLoader();
 const mixers=[];
 const worldColliders=[];
 const worldOccluders=[];
+const worldCollisionMeshes=[];
 const objectLabels=[];
 const objectRegistry=[];
 let proceduralObjectCount=0;
@@ -214,9 +216,9 @@ function buildBiomes(){
 function buildProceduralNature(){
  const trunkGeo=new THREE.CylinderGeometry(.16,.28,3.1,7);
  const trunkMat=new THREE.MeshStandardMaterial({color:0x60452f,roughness:1});
- const pineGeo=new THREE.ConeGeometry(2.05,5.1,7);
+ const pineGeo=new THREE.ConeGeometry(1.65,3.25,9);
  const pineMat=new THREE.MeshStandardMaterial({color:0x244b37,roughness:1});
- const oakGeo=new THREE.SphereGeometry(1.8,8,7);
+ const oakGeo=new THREE.SphereGeometry(1.15,10,8);
  const oakMat=new THREE.MeshStandardMaterial({color:0x477448,roughness:1});
  const trunkMatrices=[],pineMatrices=[],oakMatrices=[];
  const dummy=new THREE.Object3D();
@@ -224,8 +226,8 @@ function buildProceduralNature(){
   const y=terrainHeight(x,z),rot=Math.random()*Math.PI*2;
   const trunkRadius=.42*size;worldColliders.push({minX:x-trunkRadius,maxX:x+trunkRadius,minZ:z-trunkRadius,maxZ:z+trunkRadius,id:'tree-procedural'});const treeNumber=worldAssets.length+(++proceduralObjectCount);objectRegistry.push({number:treeNumber,id:broad?'chêne procédural':'pin procédural',position:new THREE.Vector3(x,y,z),size:new THREE.Vector3(size*2,size*7,size*2)});makeObjectLabel(treeNumber,broad?'ARBRE — FEUILLU':'ARBRE — CONIFÈRE',new THREE.Vector3(x,y+7*size,z));
   dummy.position.set(x,y+1.55*size,z);dummy.rotation.set(0,rot,0);dummy.scale.set(size,size,size);dummy.updateMatrix();trunkMatrices.push(dummy.matrix.clone());
-  dummy.position.set(x,y+4.05*size,z);dummy.rotation.set(0,rot,0);dummy.scale.set(size,size,size);dummy.updateMatrix();
-  (broad?oakMatrices:pineMatrices).push(dummy.matrix.clone());
+  if(broad){for(let l=0;l<4;l++){dummy.position.set(x+(Math.random()-.5)*.75*size,y+(3.45+Math.floor(l/2)*.65)*size,z+(Math.random()-.5)*.75*size);dummy.rotation.set(0,rot+l*.7,0);dummy.scale.set(size*(1.05-l*.08),size*(1.0-l*.09),size*(1.05-l*.08));dummy.updateMatrix();oakMatrices.push(dummy.matrix.clone());}}
+  else{for(let l=0;l<3;l++){dummy.position.set(x,y+(2.55+l*.82)*size,z);dummy.rotation.set(0,rot,0);dummy.scale.set(size*(1.18-l*.2),size*(1.08-l*.12),size*(1.18-l*.2));dummy.updateMatrix();pineMatrices.push(dummy.matrix.clone());}}
  }
  // Sous-bois épais, clairières et bosquets épars dans les plaines.
  for(let i=0;i<125;i++){const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*92;tree(-205+Math.cos(a)*r,-205+Math.sin(a)*r,.72+Math.random()*.72,Math.random()<.58);}
@@ -266,8 +268,9 @@ async function loadWorld(){
    const worldBox=new THREE.Box3().setFromObject(model),worldSize=worldBox.getSize(new THREE.Vector3());
    objectRegistry.push({number:index+1,id,position:model.position.clone(),size:worldSize.clone()});
    makeObjectLabel(index+1,id,new THREE.Vector3(pos[0],worldBox.getCenter(new THREE.Vector3()).y+Math.min(1.6,worldSize.y*.22),pos[2]));
-   model.traverse(o=>{if(o.isMesh)worldOccluders.push(o);});
-   if(worldSize.x>.65&&worldSize.z>.65&&worldSize.x<55&&worldSize.z<55&&!/(grass|small-bush|decal)/i.test(id)){
+   model.updateMatrixWorld(true);
+   model.traverse(o=>{if(o.isMesh){worldOccluders.push(o);if(!/(grass|small-bush|decal|leaf|foliage)/i.test(id)){worldCollisionMeshes.push({mesh:o,box:new THREE.Box3().setFromObject(o)});}}});
+   if(false&&worldSize.x>.65&&worldSize.z>.65&&worldSize.x<55&&worldSize.z<55&&!/(grass|small-bush|decal)/i.test(id)){
     if(/building|factory|hangar|room-large|tower|industrial/i.test(id)&&worldSize.x>4&&worldSize.z>4){
      const t=Math.min(.9,Math.min(worldSize.x,worldSize.z)*.12),door=Math.min(2.8,worldSize.x*.28),mid=(worldBox.min.x+worldBox.max.x)/2;
      worldColliders.push({minX:worldBox.min.x,maxX:worldBox.min.x+t,minZ:worldBox.min.z,maxZ:worldBox.max.z,id});
@@ -284,11 +287,12 @@ async function loadWorld(){
 let player=null,playerMixer=null,playerActions={},activePlayerAction=null,activeEnemyAction=null,weapon=null,muzzleFlash=null,weaponSocket=null;
 const weaponModels=new Map();
 const enemyActors=[];const activeProjectiles=[];let defeatedEnemies=0;let spawnClock=5.5,reinforcementSpawner=null;
-let yaw=0,pitch=.12,health=100,verticalVelocity=0,onGround=true,lastShotAt=0,shotCooldown=.28,shootTimer=0;
+const MAX_HEALTH=100;
+let yaw=0,pitch=.12,health=85,verticalVelocity=0,onGround=true,lastShotAt=0,shotCooldown=.28,shootTimer=0;
 let gameOver=false,missionCompleted=false,activeMission='survie',missionKills=0,beeKills=0,survivalSeconds=0;
 let spawnRamp=0;
 const SAVE_KEY='nebula-reborn-save-v2';
-function updateHealthHud(){const fill=document.querySelector('#health-fill'),label=document.querySelector('#health-text');if(fill)fill.style.width=health+'%';if(label)label.textContent=Math.ceil(health)+'%';}
+function updateHealthHud(){const fill=document.querySelector('#health-fill'),label=document.querySelector('#health-text');if(fill)fill.style.width=(health/MAX_HEALTH*100)+'%';if(label)label.textContent=Math.ceil(health)+'%';}
 function saveGame(){if(!player)return;try{localStorage.setItem(SAVE_KEY,JSON.stringify({version:2,player:[player.position.x,player.position.y,player.position.z],health,mission:activeMission,missionKills,beeKills,defeatedEnemies,survivalSeconds,missionCompleted,currentWeapon,unlockedWeapons:[...unlockedWeapons],enemies:enemyActors.map(a=>({id:a.id,x:a.root.position.x,y:a.root.position.y,z:a.root.position.z,health:a.health,maxHealth:a.maxHealth,visible:a.root.visible,isBee:a.id==='enemy-bee'}))}));}catch(e){console.warn('Sauvegarde indisponible',e);}}
 function showGameOver(){if(gameOver)return;gameOver=true;playSfx('gameOver');saveGame();shootHeld=false;const panel=document.createElement('section');panel.id='game-over-panel';Object.assign(panel.style,{position:'fixed',inset:'0',zIndex:'100',display:'grid',placeContent:'center',gap:'14px',padding:'24px',background:'rgba(3,5,12,.94)',color:'#fff',textAlign:'center',fontFamily:'system-ui'});panel.innerHTML='<h1 style="color:#ff526d;font-size:clamp(32px,8vw,64px);margin:0">GAME OVER</h1><p>Votre santé est tombée à zéro.<br>Votre progression a été sauvegardée.</p><button id="restart-game" style="padding:14px 24px;border-radius:10px;border:1px solid #65dfff;background:#12344b;color:white;font-weight:800">RECOMMENCER</button>';panel.querySelector('#restart-game').addEventListener('click',()=>{playSfx('menuSelect');localStorage.removeItem(SAVE_KEY);location.reload();});document.body.append(panel);}
 function updateMissionCard(){const el=document.querySelector('#mission-objective');if(!el)return;const data={survie:['SURVIE','Survivre 5 minutes',Math.min(300,Math.floor(survivalSeconds)),300],reconquete:['RECONQUÊTE','Éliminer 25 ennemis',Math.min(25,missionKills),25],essaim:['ESSAIM','Éliminer 12 abeilles géantes',Math.min(12,beeKills),12]}[activeMission]||['SURVIE','Survivre 5 minutes',0,300];el.innerHTML='<b>'+data[0]+'</b><span>'+data[1]+'</span><strong>'+data[2]+' / '+data[3]+'</strong><small>SANTÉ : '+Math.ceil(health)+'%</small>'+(missionCompleted?'<b style="color:#53e6a6">OBJECTIF ATTEINT !</b>':'');if(missionCompleted)el.style.borderColor='#53e6a6';}
@@ -331,7 +335,7 @@ async function spawnPickups(){
  }
 }
 function spawnEnemyDrop(position){
- const med=Math.random()<.28;
+ const med=Math.random()<.38;
  const model=new THREE.Group();
  const orb=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),new THREE.MeshBasicMaterial({color:med?0x39ff9a:0xffc45b}));
  const ring=new THREE.Mesh(new THREE.TorusGeometry(.34,.025,6,20),new THREE.MeshBasicMaterial({color:med?0x39ff9a:0xffc45b}));
@@ -352,8 +356,8 @@ function collectPickups(dt){
   }else if(p.type==='ammo'){
    reserveAmmo+=currentWeapon==='shotgun'?12:48;message.textContent='MUNITIONS RÉCUPÉRÉES : +'+(currentWeapon==='shotgun'?12:48);
   }else{
-   health=Math.min(100,health+35);message.textContent='KIT MÉDICAL : santé restaurée';
-   document.querySelector('#health-fill').style.width=health+'%';document.querySelector('#health-text').textContent=health+'%';
+   health=Math.min(MAX_HEALTH,health+25);message.textContent='KIT MÉDICAL : +25 PV';
+   updateHealthHud();
   }
   playSfx('pickup',player.position);scene.remove(p.model);scene.remove(p.marker);pickups.splice(i,1);pickupCount++;
   updateAmmoHud();
@@ -401,6 +405,12 @@ function fail(error){boot.hidden=true;fatal.hidden=false;fatalText.textContent=S
 function chooseAction(actions,names){
  for(const n of names){const key=Object.keys(actions).find(k=>k.toLowerCase().includes(n));if(key)return actions[key];}
  return null;
+}
+function getEnemyDamage(id){return id==='enemy-orc'?17:id==='enemy-demon'?15:id==='enemy-yeti'?16:id==='monster-dragon'?22:id==='monster-slime'?12:id==='monster-bat'?9:id==='enemy-skeleton'?11:13;}
+function chooseAttackAction(actor){
+ const names=actor.id==='monster-dragon'?['bite','attack','claw','strike']:actor.id==='monster-slime'?['slam','attack','jump','strike']:actor.id==='monster-bat'?['attack','bite','swoop','claw']:['attack','bite','claw','slash','punch','strike','swipe','lunge','cast','spit'];
+ const direct=chooseAction(actor.actions,names);if(direct)return direct;
+ const fallback=Object.entries(actor.actions).find(([name])=>!/(idle|stand|walk|run|move|death|die|hit|hurt|jump)/i.test(name));return fallback?.[1]||null;
 }
 function setActorMotion(actions,moving,actor='player',owner=null){
  const idle=chooseAction(actions,['idle','stand','breath']);
@@ -501,7 +511,10 @@ async function start(){
    {id:'enemy-demon',pos:[220,0,210],height:2.15,speed:1.5,hp:220},
    {id:'enemy-orc',pos:[-215,0,205],height:2.05,speed:1.4,hp:235},
    {id:'enemy-yeti',pos:[230,0,-205],height:2.35,speed:1.35,hp:270},
-   {id:'enemy-skeleton',pos:[20,0,260],height:1.95,speed:1.65,hp:150}
+   {id:'enemy-skeleton',pos:[20,0,260],height:1.95,speed:1.65,hp:150},
+   {id:'monster-dragon',pos:[-75,0,260],height:3.1,speed:1.25,hp:320},
+   {id:'monster-slime',pos:[5,0,290],height:1.65,speed:1.15,hp:185},
+   {id:'monster-bat',pos:[-115,0,220],height:1.35,speed:2.0,hp:135}
   ];
   // La première vague est volontairement légère ; les renforts arrivent ensuite.
   const enemyRoster=enemySeeds.flatMap((seed,index)=>Array.from({length:1},(_,n)=>{
@@ -552,10 +565,10 @@ async function start(){
    const maxLive=isTouch?48:72;if(live>=maxLive)return;
    const ramp=Math.min(1,(survivalSeconds/240)+(spawnRamp/34));const batch=Math.min(maxLive-live,2+Math.floor(ramp*3)+(defeatedEnemies>=8?1:0));
    if(waveSpawnCount%2===0){for(let n=0;n<batch;n++)createBeeEnemy(x+(n%2)*5,z-Math.floor(n/2)*4);message.textContent='ESSAIM HOSTILE : '+batch+' abeille(s) géante(s) repérée(s) !';return;}
-   const types=['enemy-alien','enemy-demon','enemy-orc','enemy-skeleton','enemy-yeti'];
+   const types=['enemy-alien','enemy-demon','enemy-orc','enemy-skeleton','enemy-yeti','monster-dragon','monster-slime','monster-bat'];
    for(let n=0;n<batch;n++){const id=types[Math.floor(Math.random()*types.length)],sx=THREE.MathUtils.clamp(x+(Math.random()-.5)*12,-285,285),sz=THREE.MathUtils.clamp(z+(Math.random()-.5)*12,-285,285);
-   loadActor('./assets/world/'+id+'.glb',new THREE.Vector3(sx,terrainHeight(sx,sz),sz),id==='enemy-yeti'?2.35:2.0).then(actor=>{
-    const spec={ 'enemy-alien':[1.55,165],'enemy-demon':[1.5,205],'enemy-orc':[1.4,235],'enemy-skeleton':[1.7,150],'enemy-yeti':[1.3,260]}[id];
+   loadActor('./assets/world/'+id+'.glb',new THREE.Vector3(sx,terrainHeight(sx,sz),sz),id==='enemy-yeti'?2.35:id==='monster-dragon'?3.1:id==='monster-slime'?1.65:id==='monster-bat'?1.35:2.0).then(actor=>{
+    const spec={ 'enemy-alien':[1.55,165],'enemy-demon':[1.5,205],'enemy-orc':[1.4,235],'enemy-skeleton':[1.7,150],'enemy-yeti':[1.3,260],'monster-dragon':[1.25,320],'monster-slime':[1.15,185],'monster-bat':[2.0,135]}[id];
     const enemy={...actor,id,health:spec[1],maxHealth:spec[1],speed:spec[0],sightRange:30,sightFov:115,proximityRadius:4,investigationDuration:4,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1+Math.random(),activeAction:null};
     enemyActors.push(enemy);setActorMotion(actor.actions,false,'enemy',enemy);
    }).catch(err=>console.warn('Renfort non chargé',id,err));}
@@ -711,11 +724,11 @@ function updatePlayer(dt){
  if(dodgeCooldown>0)dodgeCooldown=Math.max(0,dodgeCooldown-dt);
  if(dodgeTimer>0)dodgeTimer=Math.max(0,dodgeTimer-dt);
  if(reloading){reloadTimer-=dt;if(reloadTimer<=0){const need=weaponSpecs[currentWeapon].mag-ammo,take=Math.min(need,reserveAmmo);ammo+=take;reserveAmmo-=take;reloading=false;updateAmmoHud();message.textContent='RECHARGÉ';}}
- if(!onGround){verticalVelocity-=18*dt;player.position.y+=verticalVelocity*dt;const floor=terrainHeight(player.position.x,player.position.z);if(player.position.y<=floor){player.position.y=floor;verticalVelocity=0;onGround=true;playSfx('land');}}else player.position.y=terrainHeight(player.position.x,player.position.z);
+ if(!onGround){verticalVelocity-=18*dt;player.position.y+=verticalVelocity*dt;const floor=getSupportHeight(player.position.x,player.position.z,player.position.y);if(player.position.y<=floor){player.position.y=floor;verticalVelocity=0;onGround=true;playSfx('land');}}else player.position.y=getSupportHeight(player.position.x,player.position.z,player.position.y);
  const jumpClip=chooseAction(playerActions,['jump']);
  if(!onGround&&jumpClip)playAction(jumpClip);else if(shootTimer>0){const shoot=chooseAction(playerActions,moving?['run_shoot','walk_shoot','idle_shoot']:['idle_shoot']);if(shoot)playAction(shoot,'player');else setActorMotion(playerActions,moving,'player');}else setActorMotion(playerActions,moving,'player');
  temp.copy(player.position).add(new THREE.Vector3(0,2.4,0));
- const cameraOffset=new THREE.Vector3(Math.sin(yaw)*7,3.2+pitch*4,Math.cos(yaw)*7);
+ const cameraOffset=new THREE.Vector3(Math.sin(yaw)*6.35,2.95+pitch*3.7,Math.cos(yaw)*6.35);
  const desired=temp.clone().add(cameraOffset);
  camera.position.lerp(desired,1-Math.exp(-dt*5));
  camera.lookAt(temp);updateAimAssist(dt);
@@ -782,6 +795,7 @@ function updateEnemy(dt){
    else if(actor.attackCooldown<=0){playSfx('beeAttack',actor.root.position);damagePlayer(19,'PIQÛRE DE L’ABEILLE GÉANTE');const away=actor.root.position.clone().sub(player.position);away.y=0;if(away.lengthSq()>.01){away.normalize();actor.root.position.x+=away.x*4.5;actor.root.position.z+=away.z*4.5;}actor.root.position.y=terrainHeight(actor.root.position.x,actor.root.position.z)+4.2;actor.attackCooldown=2.25;}
    actor.root.children.forEach((c,i)=>{if(c.userData.isBeeWing)c.rotation.z=Math.sin(performance.now()*.035+i)*.58;});continue;
   }
+  if(actor.attackLock>0){actor.attackLock=Math.max(0,actor.attackLock-dt);if(actor.attackWindup>0){actor.attackWindup-=dt;if(actor.attackWindup<=0&&actor.root.position.distanceTo(player.position)<2.6)damagePlayer(actor.attackDamage||12,'ATTAQUE — '+actor.id.toUpperCase());}continue;}
   actor.attackCooldown-=dt;
   if(dist>1.85){
    actor.footstepClock=(actor.footstepClock||0)-dt;if(actor.footstepClock<=0){playSfx('monsterStep',actor.root.position);actor.footstepClock=.42+Math.random()*.12;}
@@ -790,30 +804,29 @@ function updateEnemy(dt){
    moveWithCollision(actor.root.position,delta.clone().multiplyScalar(dt*aggressiveSpeed),.52);
    actor.root.rotation.y=Math.atan2(delta.x,delta.z);setActorMotion(actor.actions,true,'enemy',actor);
   }else if(actor.attackCooldown<=0){
-   const attack=chooseAction(actor.actions,['attack','punch','slash','hit','bite','claw']);
-   if(attack){playSfx('monsterAttack',actor.root.position);playAction(attack,'enemy',actor);damagePlayer(actor.id==='enemy-orc'?16:actor.id==='enemy-demon'?14:actor.id==='enemy-bee'?9:10,'ATTAQUE — '+actor.id.toUpperCase());}
-   else{
-    playSfx('monsterAttack',actor.root.position);const rush=player.position.clone().sub(actor.root.position);rush.y=0;
-    if(rush.lengthSq()>.001){rush.normalize();moveWithCollision(actor.root.position,rush.clone().multiplyScalar(Math.min(1.45,Math.max(.35,dist-.45))),.52);actor.root.rotation.y=Math.atan2(rush.x,rush.z);}
-    if(actor.root.position.distanceTo(player.position)<2.25)damagePlayer(actor.id==='enemy-orc'?17:actor.id==='enemy-bee'?11:13,'CHARGE AGRESSIVE — '+actor.id.toUpperCase());
-    spawnEnemyImpact(actor.root.position,0xff6b2f);
-   }
-   actor.attackCooldown=actor.id==='enemy-orc'?1.15:.95;
+   const attack=chooseAttackAction(actor);
+   playSfx('monsterAttack',actor.root.position);
+   if(attack){attack.reset();attack.setLoop(THREE.LoopOnce,1);attack.clampWhenFinished=true;playAction(attack,'enemy',actor);actor.attackLock=Math.max(.48,Math.min(1.15,attack.getClip().duration*.78));actor.attackWindup=Math.min(.38,actor.attackLock*.42);actor.attackDamage=getEnemyDamage(actor.id);}
+   else{const rush=player.position.clone().sub(actor.root.position);rush.y=0;if(rush.lengthSq()>.001){rush.normalize();moveWithCollision(actor.root.position,rush.clone().multiplyScalar(Math.min(1.25,Math.max(.3,dist-.5))),.52);actor.root.rotation.y=Math.atan2(rush.x,rush.z);}if(actor.root.position.distanceTo(player.position)<2.25)damagePlayer(getEnemyDamage(actor.id),'CHARGE — '+actor.id.toUpperCase());spawnEnemyImpact(actor.root.position,0xff6b2f);actor.attackLock=.38;}
+   actor.attackCooldown=actor.id==='enemy-orc'?1.35:1.1;
   }else setActorMotion(actor.actions,false,'enemy',actor);
  }
 }
+function getSupportHeight(x,z,feetY){
+ const base=terrainHeight(x,z),origin=new THREE.Vector3(x,feetY+1.55,z);
+ const candidates=worldCollisionMeshes.filter(entry=>entry.box.min.x-radiusForSupport<=x&&entry.box.max.x+radiusForSupport>=x&&entry.box.min.z-radiusForSupport<=z&&entry.box.max.z+radiusForSupport>=z&&entry.box.min.y<=feetY+1.5);
+ raycaster.set(origin,new THREE.Vector3(0,-1,0));raycaster.far=Math.max(2,origin.y-(base-.35));
+ let support=base;for(const hit of raycaster.intersectObjects(candidates.map(entry=>entry.mesh),false)){if(hit.point.y<=feetY+1.35&&hit.point.y>=base-.35){support=Math.max(support,hit.point.y);break;}}
+ return support;
+}
+const radiusForSupport=.8;
 function resolveWorldCollision(position,radius=.58){
- for(let pass=0;pass<3;pass++){
+ for(let pass=0;pass<2;pass++){
   let changed=false;
-  for(const c of worldColliders){
-   const closestX=THREE.MathUtils.clamp(position.x,c.minX,c.maxX),closestZ=THREE.MathUtils.clamp(position.z,c.minZ,c.maxZ);
-   let dx=position.x-closestX,dz=position.z-closestZ,distSq=dx*dx+dz*dz;
-   if(distSq>=radius*radius)continue;
-   if(distSq<1e-8){
-    const left=Math.abs(position.x-c.minX),right=Math.abs(c.maxX-position.x),front=Math.abs(position.z-c.minZ),back=Math.abs(c.maxZ-position.z),m=Math.min(left,right,front,back);
-    if(m===left)position.x=c.minX-radius;else if(m===right)position.x=c.maxX+radius;else if(m===front)position.z=c.minZ-radius;else position.z=c.maxZ+radius;
-   }else{const dist=Math.sqrt(distSq),push=(radius-dist)/dist;position.x+=dx*push;position.z+=dz*push;}
-   changed=true;
+  for(const c of worldColliders){const closestX=THREE.MathUtils.clamp(position.x,c.minX,c.maxX),closestZ=THREE.MathUtils.clamp(position.z,c.minZ,c.maxZ);let dx=position.x-closestX,dz=position.z-closestZ,distSq=dx*dx+dz*dz;if(distSq>=radius*radius)continue;if(distSq<1e-8){const left=Math.abs(position.x-c.minX),right=Math.abs(c.maxX-position.x),front=Math.abs(position.z-c.minZ),back=Math.abs(c.maxZ-position.z),m=Math.min(left,right,front,back);if(m===left)position.x=c.minX-radius;else if(m===right)position.x=c.maxX+radius;else if(m===front)position.z=c.minZ-radius;else position.z=c.maxZ+radius;}else{const dist=Math.sqrt(distSq),push=(radius-dist)/dist;position.x+=dx*push;position.z+=dz*push;}changed=true;}
+  const heights=[.35,.95,1.55],directions=Array.from({length:12},(_,i)=>new THREE.Vector3(Math.cos(i*Math.PI/6),0,Math.sin(i*Math.PI/6)));
+  for(const y of heights){const nearby=worldCollisionMeshes.filter(entry=>entry.box.min.x<position.x+radius+1&&entry.box.max.x>position.x-radius-1&&entry.box.min.z<position.z+radius+1&&entry.box.max.z>position.z-radius-1&&entry.box.min.y<position.y+y+1&&entry.box.max.y>position.y+y-.2).map(entry=>entry.mesh);if(!nearby.length)continue;
+   for(const dir of directions){raycaster.set(new THREE.Vector3(position.x,position.y+y,position.z),dir);raycaster.far=radius+.08;const hit=raycaster.intersectObjects(nearby,false)[0];if(hit&&hit.distance<radius){const push=radius-hit.distance+.025;position.x-=dir.x*push;position.z-=dir.z*push;changed=true;}}
   }
   if(!changed)break;
  }
@@ -822,7 +835,7 @@ function moveWithCollision(position,delta,radius=.58){
  const steps=Math.max(1,Math.ceil(Math.max(Math.abs(delta.x),Math.abs(delta.z))/.18));
  const sx=delta.x/steps,sz=delta.z/steps;
  for(let i=0;i<steps;i++){position.x+=sx;resolveWorldCollision(position,radius);position.z+=sz;resolveWorldCollision(position,radius);}
- if(position.y<terrainHeight(position.x,position.z)+.2)position.y=terrainHeight(position.x,position.z);
+ const support=getSupportHeight(position.x,position.z,position.y);if(position.y<support+.08)position.y=support;
 }
 const mapCanvas=document.querySelector('#minimap'),mapCtx=mapCanvas?.getContext('2d');
 function drawMinimap(){
