@@ -156,7 +156,7 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
  assert.match(s,/playSfx\('monsterAttack',actor\.root\.position\)/,'les attaques des monstres doivent être sonorisées');
  assert.match(s,/playSfx\('beeAttack',actor\.root\.position\)/,'les piqûres des abeilles doivent avoir un son dédié');
  assert.match(s,/playSfx\('monsterStep',actor\.root\.position\)/,'les déplacements des monstres doivent être sonorisés');
- assert.match(s,/playSfx\('menuOpen'/,'l’ouverture des menus doit avoir un son');
+ assert.match(s,/playSfx\(menuPanel\.hidden\?'menuClose':'menuOpen'\)/,'l’ouverture et la fermeture des menus doivent avoir un son');
  assert.match(s,/playSfx\('missionComplete'/,'la réussite d’une mission doit avoir un son');
  assert.match(s,/playSfx\('playerHurt'/,'les dégâts reçus doivent avoir un son');
 
