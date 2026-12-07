@@ -113,7 +113,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/colorSpace=THREE\.SRGBColorSpace/,'les textures GLB doivent conserver leurs couleurs originales');
  assert.match(s,/\['car-sedan',\[14,0,-25\],3\.1\]/,'la petite voiture doit être agrandie');
  assert.match(s,/worldColliders\.push/,'les obstacles du monde doivent être enregistrés');
- assert.match(s,/aggressiveSpeed=actor\.speed\*\(dist<16\?2\.65:1\.65\)/,'les monstres doivent foncer vers le joueur');
+ assert.match(s,/aggressiveSpeed=actor\.speed\*\(dist<16\?2\.45:1\.5\)/,'les monstres doivent foncer vers le joueur sans devenir trop rapides');
  assert.match(s,/spawnEnemyBolt\(actor\)/);
  assert.match(s,/CHARGE AGRESSIVE/);
  assert.match(s,/ATTAQUE — /);
@@ -162,6 +162,20 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
 
  assert.match(s,/0x7c39ff/,'projectiles neon');
  assert.match(s,/function buildTerrainChunk/,'chunks terrain infini');
+ assert.match(s,/function chooseAttackAction\(actor\)/,'les monstres doivent choisir une vraie animation d’attaque du modèle');
+ assert.match(s,/attack\.setLoop\(THREE\.LoopOnce,1\)/,'les attaques animées doivent jouer une seule fois');
+ assert.match(s,/actor\.attackWindup/,'les dégâts doivent suivre le temps de préparation de l’animation');
+ assert.match(s,/monster-dragon/,'un dragon animé doit rejoindre les ennemis');
+ assert.match(s,/monster-slime/,'un monstre visqueux doit rejoindre les ennemis');
+ assert.match(s,/monster-bat/,'une chauve-souris géante doit rejoindre les ennemis');
+ assert.match(s,/const MAX_HEALTH=100/,'la santé maximale doit rester limitée');
+ assert.match(s,/health=85/,'la partie commence avec une santé plus modérée');
+ assert.match(s,/health\+25/,'les kits médicaux restaurent une quantité raisonnable de santé');
+ assert.match(s,/Math\.random\(\)<\.38/,'les ennemis peuvent laisser tomber des kits médicaux');
+ assert.match(s,/function getSupportHeight/,'le joueur peut prendre appui sur les surfaces 3D');
+ assert.match(s,/worldCollisionMeshes/,'les collisions utilisent les maillages réels');
+ assert.match(s,/toneMappingExposure=\.92/,'la lumière doit être moins agressive');
+ assert.match(s,/Math\.sin\(yaw\)\*6\.35/,'la caméra doit être légèrement rapprochée');
  assert.match(s,/weapon.getWorldQuaternion\(weaponAimWorldQ\)/,'tir axe canon');
  assert.doesNotMatch(s,/findAimTarget\(15\)/,'viseur 30 metres');
  assert.doesNotMatch(await read('../game/index.html'),/id="crosshair"/,'plus retire');
