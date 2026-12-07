@@ -64,7 +64,7 @@ function buildTerrainChunk(cx,cz){
   const x=cx*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE,z=cz*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE;
   const scale=.65+rand()*.8,y=terrainHeight(x,z);
   dummy.position.set(x,y+1.35*scale,z);dummy.rotation.set(0,rand()*Math.PI*2,0);dummy.scale.setScalar(scale);dummy.updateMatrix();trunks.push(dummy.matrix.clone());
-  dummy.position.set(x,y+3.5*scale,z);dummy.updateMatrix();crowns.push(dummy.matrix.clone());
+  for(let tier=0;tier<3;tier++){dummy.position.set(x,y+(2.55+tier*.78)*scale,z);dummy.rotation.y=rand()*Math.PI*2;dummy.scale.setScalar(scale*(1.18-tier*.2));dummy.updateMatrix();crowns.push(dummy.matrix.clone());}
   const radius=.42*scale;colliders.push({minX:x-radius,maxX:x+radius,minZ:z-radius,maxZ:z+radius,id:'chunk-tree-'+key});
  }
  for(let i=0;i<(isTouch?65:130);i++){
@@ -280,16 +280,7 @@ async function loadWorld(){
    makeObjectLabel(index+1,id,new THREE.Vector3(pos[0],worldBox.getCenter(new THREE.Vector3()).y+Math.min(1.6,worldSize.y*.22),pos[2]));
    model.updateMatrixWorld(true);
    model.traverse(o=>{if(o.isMesh){worldOccluders.push(o);if(!/(grass|small-bush|decal|leaf|foliage)/i.test(id)){registerWorldCollisionMesh(o);}}});
-   if(false&&worldSize.x>.65&&worldSize.z>.65&&worldSize.x<55&&worldSize.z<55&&!/(grass|small-bush|decal)/i.test(id)){
-    if(/building|factory|hangar|room-large|tower|industrial/i.test(id)&&worldSize.x>4&&worldSize.z>4){
-     const t=Math.min(.9,Math.min(worldSize.x,worldSize.z)*.12),door=Math.min(2.8,worldSize.x*.28),mid=(worldBox.min.x+worldBox.max.x)/2;
-     worldColliders.push({minX:worldBox.min.x,maxX:worldBox.min.x+t,minZ:worldBox.min.z,maxZ:worldBox.max.z,id});
-     worldColliders.push({minX:worldBox.max.x-t,maxX:worldBox.max.x,minZ:worldBox.min.z,maxZ:worldBox.max.z,id});
-     worldColliders.push({minX:worldBox.min.x+t,maxX:worldBox.max.x-t,minZ:worldBox.min.z,maxZ:worldBox.min.z+t,id});
-     worldColliders.push({minX:worldBox.min.x+t,maxX:mid-door/2,minZ:worldBox.max.z-t,maxZ:worldBox.max.z,id});
-     worldColliders.push({minX:mid+door/2,maxX:worldBox.max.x-t,minZ:worldBox.max.z-t,maxZ:worldBox.max.z,id});
-    }else worldColliders.push({minX:worldBox.min.x,maxX:worldBox.max.x,minZ:worldBox.min.z,maxZ:worldBox.max.z,id});
-   }
+
   }catch(error){console.warn('Asset décor ignoré :',id,error);}
  }));
 }
