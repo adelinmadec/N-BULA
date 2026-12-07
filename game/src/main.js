@@ -504,15 +504,23 @@ async function start(){
    const bodyMat=new THREE.MeshStandardMaterial({color:0xf3bd25,roughness:.62});
    const darkMat=new THREE.MeshStandardMaterial({color:0x24252b,roughness:.75});
    const wingMat=new THREE.MeshStandardMaterial({color:0xb9e9ff,transparent:true,opacity:.68,side:THREE.DoubleSide});
-   const body=new THREE.Mesh(new THREE.SphereGeometry(.62,20,16),bodyMat);body.scale.set(1.45,1.02,1.05);root.add(body);
-   const head=new THREE.Mesh(new THREE.SphereGeometry(.38,16,12),darkMat);head.position.set(0,.12,.78);root.add(head);
-   for(let i=0;i<3;i++){const stripe=new THREE.Mesh(new THREE.TorusGeometry(.53,.075,8,22),darkMat);stripe.rotation.y=Math.PI/2;stripe.position.z=-.36+i*.31;root.add(stripe);}
+   const thorax=new THREE.Mesh(new THREE.SphereGeometry(.48,18,14),darkMat);thorax.scale.set(1.05,.92,1.05);thorax.position.z=.02;root.add(thorax);
+   const abdomen=new THREE.Mesh(new THREE.SphereGeometry(.58,24,18),bodyMat);abdomen.scale.set(1.08,.92,1.55);abdomen.position.set(0,-.04,-.62);root.add(abdomen);
+   for(let i=0;i<4;i++){const stripe=new THREE.Mesh(new THREE.TorusGeometry(.49-i*.035,.065,8,28),darkMat);stripe.rotation.x=Math.PI/2;stripe.position.set(0,-.035,-1.12+i*.31);stripe.scale.set(1,.68,1);root.add(stripe);}
+   const head=new THREE.Mesh(new THREE.SphereGeometry(.34,20,16),darkMat);head.position.set(0,.1,.62);root.add(head);
+   const eyeMat=new THREE.MeshStandardMaterial({color:0x11131a,roughness:.2,metalness:.15});
    for(const side of [-1,1]){
-    const eye=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),new THREE.MeshBasicMaterial({color:0xff3b28}));eye.position.set(side*.23,.2,1.02);root.add(eye);
-    const wing=new THREE.Mesh(new THREE.SphereGeometry(.46,14,10),wingMat);wing.scale.set(1.9,.13,.82);wing.position.set(side*.72,.72,-.05);root.add(wing);
-    wing.userData.side=side;wing.userData.isBeeWing=true;
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(.115,14,12),eyeMat);eye.position.set(side*.27,.2,.78);root.add(eye);
+    const mandible=new THREE.Mesh(new THREE.ConeGeometry(.075,.22,8),darkMat);mandible.position.set(side*.12,-.13,.88);mandible.rotation.x=Math.PI/2;root.add(mandible);
+    const antennaCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(side*.1,.36,.75),new THREE.Vector3(side*.18,.63,.86),new THREE.Vector3(side*.3,.68,1.02)]);
+    root.add(new THREE.Mesh(new THREE.TubeGeometry(antennaCurve,8,.025,5,false),darkMat));
+    for(let leg=0;leg<3;leg++){const offset=(leg-1)*.35;const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(side*.22,-.25,offset),new THREE.Vector3(side*.38,-.48,offset-.1),new THREE.Vector3(side*.43,-.68,offset-.2)]);root.add(new THREE.Mesh(new THREE.TubeGeometry(curve,7,.035,5,false),darkMat));}
+    for(let wingIndex=0;wingIndex<2;wingIndex++){
+     const wing=new THREE.Mesh(new THREE.SphereGeometry(.42,16,12),wingMat);wing.scale.set(1.75,.10,.58);wing.position.set(side*(.52+wingIndex*.12),.62,wingIndex===0?.18:-.35);wing.rotation.z=side*(wingIndex?.22:-.18);root.add(wing);
+     wing.userData.side=side;wing.userData.isBeeWing=true;
+    }
    }
-   const stinger=new THREE.Mesh(new THREE.ConeGeometry(.17,.62,10),darkMat);stinger.rotation.x=-Math.PI/2;stinger.position.z=-.92;root.add(stinger);
+   const stinger=new THREE.Mesh(new THREE.ConeGeometry(.12,.48,10),darkMat);stinger.rotation.x=-Math.PI/2;stinger.position.z=-1.48;root.add(stinger);
    root.scale.setScalar(2.25);root.position.set(x,terrainHeight(x,z)+2.8,z);root.userData.isBee=true;scene.add(root);
    const actor={root,id:'enemy-bee',health:260,maxHealth:260,speed:3.0,sightRange:30,sightFov:165,proximityRadius:4.2,investigationDuration:3.5,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1.1+Math.random(),activeAction:null,actions:{},beePhase:Math.random()*6.28};
    enemyActors.push(actor);return actor;
