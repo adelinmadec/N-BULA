@@ -71,12 +71,12 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/unlockedWeapons\.add\(p\.weapon\)/,'une arme ramassée doit être déverrouillée');
  assert.match(s,/async function selectWeaponVisual/,'chaque arme débloquée doit avoir son modèle 3D visible');
  assert.ok(s.includes("defeatedEnemies+'/'+enemyActors.length"),'le compteur de mission doit utiliser le nombre réel d’ennemis');
- assert.match(s,/PlaneGeometry\(640,640/);
+ assert.match(s,/const CHUNK_SIZE=160/);
  assert.match(s,/function buildBiomes/);
  assert.match(s,/Forêt boréale/);
  assert.match(s,/Canyon rouge/);
  assert.match(s,/Complexe orbital/);
- assert.match(s,/r=286/);
+ assert.match(s,/function updateInfiniteWorld/);
  assert.match(s,/const idle=chooseAction\(actions,\['idle','stand','breath'\]\)/);
  assert.match(s,/function spawnEnemyImpact/);
  assert.match(s,/idle_shoot/,'le joueur doit utiliser l’animation de tir à l’arrêt');
@@ -93,7 +93,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.doesNotMatch(aimBlock,/camera\.quaternion\.slerp|aimHelper\.lookAt/,'l’assistance de visée ne doit jamais faire pivoter brutalement la caméra');
  assert.match(aimBlock,/crosshair\.style\.left=sx\+'px'/,'le viseur doit continuer à suivre visuellement la cible');
  assert.match(s,/camera\.position\.lerp\(desired/,'la caméra doit conserver son suivi doux derrière le joueur');
- assert.match(s,/findAimTarget\(15\)/,'la visée automatique doit rester limitée à 15 mètres');
+ assert.match(s,/findAimTarget\(30\)/,'la visée automatique doit atteindre 30 mètres');
  assert.match(s,/raycaster\.far=420/,'le tir manuel conserve sa portée longue');
  assert.match(s,/∞ MUNITIONS/,'les munitions doivent être illimitées');
  assert.match(s,/enemySeeds\.flatMap/,'les créatures initiales sont déployées par biome');
@@ -117,7 +117,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/spawnEnemyBolt\(actor\)/);
  assert.match(s,/CHARGE AGRESSIVE/);
  assert.match(s,/ATTAQUE — /);
- assert.match(s,/new THREE\.SphereGeometry\(\.25/);
+ assert.match(s,/distance\/88/,'les projectiles doivent être visibles et ralentis');
  assert.match(s,/function terrainHeight/,'le relief doit être généré avec des hauteurs variables');
  assert.match(s,/PlaneGeometry\(640,640,160,160\)/,'le terrain doit avoir assez de subdivisions pour les collines');
  assert.match(s,/templates=new Map/);
@@ -125,7 +125,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/enemy-yeti/);
  assert.match(s,/enemy-skeleton/);
  assert.match(s,/function enemyCanSeePlayer/,'chaque ennemi doit utiliser son propre champ de vision');
- assert.match(s,/sightRange:34/,'la vision frontale doit avoir une portée définie');
+ assert.match(s,/sightRange:30/,'la vision frontale doit atteindre 30 mètres');
  assert.match(s,/sightFov:110/,'la vision frontale doit être limitée par un angle');
  assert.match(s,/proximityRadius:4\.2/,'une petite zone de proximité doit détecter les joueurs proches');
  assert.match(s,/investigationDuration:4\.5/,'un ennemi doit rechercher brièvement la dernière position connue');
@@ -151,13 +151,19 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
  assert.match(s,/function resolveWorldCollision/,'les déplacements doivent vérifier les collisions du monde');
  assert.match(s,/mapCtx\.fillText\('PV '/,'la mini-carte doit afficher les points de vie');
  assert.match(s,/function ensureAudio\(/,'les effets sonores doivent initialiser Web Audio après une interaction');
+ assert.match(s,/0x7c39ff/,'projectiles neon');
+ assert.match(s,/function buildTerrainChunk/,'chunks terrain infini');
+ assert.match(s,/weapon.getWorldQuaternion\\(weaponAimWorldQ\\)/,'tir axe canon');
+ assert.doesNotMatch(s,/findAimTarget\\(15\\)/,'viseur 30 metres');
+ assert.doesNotMatch(await read('../game/index.html'),/id="crosshair"/,'plus retire');
+
  assert.match(s,/playSfx\('walk'\)/,'la marche doit avoir un son');
  assert.match(s,/playSfx\('jump'\)/,'le saut doit avoir un son');
  assert.match(s,/playSfx\('shoot'\)/,'le tir doit avoir un son');
  assert.match(s,/playSfx\('dodge'\)/,'l’esquive doit avoir un son');
  assert.match(s,/function spawnDodgeWind\(/,'l’esquive doit générer un effet de vent qui suit le déplacement');
  assert.match(s,/const materialPalette=/,'les modèles sans texture ni couleur doivent recevoir une palette de secours');
- assert.match(s,/const maxLive=isTouch\?38:58/,'le nombre maximal d’ennemis doit augmenter selon les capacités de l’appareil');
+ assert.match(s,/const maxLive=isTouch\?48:72/,'le nombre maximal d’ennemis doit augmenter selon les capacités de l’appareil');
  assert.match(s,/const batch=Math\.min\(maxLive-live/,'les vagues doivent grossir progressivement');
  assert.match(s,/spawnRamp=Math\.min\(30,spawnRamp\+1\)/,'chaque ennemi éliminé doit accélérer les renforts');
  assert.match(s,/reinforcementSpawner\?\.\(\)/,'le chronomètre doit déclencher les vagues');
