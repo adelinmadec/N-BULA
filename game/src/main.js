@@ -701,7 +701,7 @@ function fire(){
  const core=new THREE.Mesh(new THREE.SphereGeometry(.105,14,12),new THREE.MeshBasicMaterial({color:0xffffff}));
  const halo=new THREE.Mesh(new THREE.SphereGeometry(.22,14,12),new THREE.MeshBasicMaterial({color:0x25dfff,transparent:true,opacity:.82}));
  const shell=new THREE.Mesh(new THREE.SphereGeometry(.29,12,10),new THREE.MeshBasicMaterial({color:0x7c39ff,transparent:true,opacity:.34}));
- group.add(core,halo,shell);group.position.copy(origin);scene.add(group);
+ const trail=new THREE.Mesh(new THREE.CylinderGeometry(.025,.09,.82,8),new THREE.MeshBasicMaterial({color:0x39eaff,transparent:true,opacity:.42}));trail.position.y=-.43;group.add(trail,core,halo,shell);group.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),travel.clone().normalize());group.position.copy(origin);scene.add(group);
  activeProjectiles.push({group,origin:origin.clone(),travel,duration:Math.max(.16,Math.min(2.8,distance/88)),elapsed:0});
  playSfx('shoot');
  if(hit){playSfx('monsterHit',hit.root.position);const damage=spec.damage*(currentWeapon==='shotgun'?spec.pellets:1);
@@ -858,7 +858,7 @@ function animate(){
  if(gameOver){renderer.render(scene,camera);return;}
  const dt=Math.min(clock.getDelta(),.04);
  for(const mixer of mixers)mixer.update(dt);updateWindEffects(dt);
- for(let i=activeProjectiles.length-1;i>=0;i--){const p=activeProjectiles[i];p.elapsed+=dt;const t=Math.min(1,p.elapsed/p.duration);p.group.position.copy(p.origin).addScaledVector(p.travel,t);if(t>=1){scene.remove(p.group);p.group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});activeProjectiles.splice(i,1);}}
+ for(let i=activeProjectiles.length-1;i>=0;i--){const p=activeProjectiles[i];p.elapsed+=dt;const t=Math.min(1,p.elapsed/p.duration);p.group.position.copy(p.origin).addScaledVector(p.travel,t);p.group.scale.setScalar(1+Math.sin(p.elapsed*38)*.12);if(p.group.children[2]?.material)p.group.children[2].material.opacity=.66+Math.sin(p.elapsed*34)*.16;if(t>=1){scene.remove(p.group);p.group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});activeProjectiles.splice(i,1);}}
  updatePlayer(dt);updateInfiniteWorld();updateEnemy(dt);survivalSeconds+=dt;if(activeMission==='survie'&&survivalSeconds>=300)completeMission();updateMissionCard();spawnClock-=dt;if(spawnClock<=0){reinforcementSpawner?.();const ramp=Math.min(1,(survivalSeconds/240)+(spawnRamp/34));const interval=THREE.MathUtils.lerp(5.4,1.8,ramp);spawnClock=interval+Math.random()*Math.max(.45,2.2-ramp*1.5);}for(const a of enemyActors){if(a.root.userData.isBee&&a.health>0){a.root.children.forEach((c,i)=>{if(c.userData.isBeeWing)c.rotation.z=Math.sin(performance.now()*.035+i)*.58;});}}collectPickups(dt);updateEnemyBolts(dt);if(shootHeld)fire();drawMinimap();
  for(const label of objectLabels){const d=label.position.distanceTo(player.position);label.visible=d<38;}
  renderer.render(scene,camera);
