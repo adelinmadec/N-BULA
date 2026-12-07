@@ -295,6 +295,8 @@ const MAX_HEALTH=100;
 let yaw=0,pitch=.12,health=85,verticalVelocity=0,onGround=true,lastShotAt=0,shotCooldown=.28,shootTimer=0;
 let gameOver=false,missionCompleted=false,activeMission='survie',missionKills=0,beeKills=0,survivalSeconds=0;
 let spawnRamp=0;
+let bossClock=92,bossSpawnPending=false,bossActive=false,killCombo=0,comboClock=0,score=0,combatRank=1;
+let bossHud=null,combatHud=null;
 const SAVE_KEY='nebula-reborn-save-v2';
 function updateHealthHud(){const fill=document.querySelector('#health-fill'),label=document.querySelector('#health-text');if(fill)fill.style.width=(health/MAX_HEALTH*100)+'%';if(label)label.textContent=Math.ceil(health)+'%';}
 function saveGame(){if(!player)return;try{localStorage.setItem(SAVE_KEY,JSON.stringify({version:2,player:[player.position.x,player.position.y,player.position.z],health,mission:activeMission,missionKills,beeKills,defeatedEnemies,survivalSeconds,missionCompleted,currentWeapon,unlockedWeapons:[...unlockedWeapons],enemies:enemyActors.map(a=>({id:a.id,x:a.root.position.x,y:a.root.position.y,z:a.root.position.z,health:a.health,maxHealth:a.maxHealth,visible:a.root.visible,isBee:a.id==='enemy-bee'}))}));}catch(e){console.warn('Sauvegarde indisponible',e);}}
@@ -474,6 +476,28 @@ function loadActor(url,position,targetHeight){
   for(const clip of g.animations){actions[clip.name]=mixer.clipAction(clip);}
   mixers.push(mixer);return {root,mixer,actions,clips:g.animations.map(c=>c.name)};
  });
+}
+function updateCombatHud(){
+ if(!hud||hud.hidden)return;
+ if(!combatHud){combatHud=document.createElement('div');combatHud.id='combat-rank-hud';Object.assign(combatHud.style,{position:'fixed',left:'50%',bottom:'max(18px,env(safe-area-inset-bottom))',transform:'translateX(-50%)',zIndex:'20',padding:'8px 14px',border:'1px solid rgba(83,220,255,.42)',borderRadius:'12px',background:'rgba(3,10,22,.78)',color:'#dffaff',font:'800 12px system-ui',letterSpacing:'.08em',textAlign:'center',pointerEvents:'none',whiteSpace:'nowrap',boxShadow:'0 0 22px rgba(36,180,255,.16)'});hud.append(combatHud);}
+ const multiplier=killCombo>=10?'x3':killCombo>=5?'x2':'x1';combatHud.textContent='RANG '+combatRank+'  ·  '+score.toLocaleString('fr-FR')+' XP  ·  COMBO '+killCombo+' '+multiplier;
+ if(bossActive){
+  if(!bossHud){bossHud=document.createElement('div');bossHud.id='rift-boss-hud';Object.assign(bossHud.style,{position:'fixed',top:'max(64px,env(safe-area-inset-top))',left:'50%',transform:'translateX(-50%)',width:'min(78vw,460px)',padding:'9px 13px',border:'1px solid rgba(255,90,120,.72)',borderRadius:'12px',background:'rgba(16,4,13,.88)',color:'#fff',font:'800 12px system-ui',textAlign:'center',zIndex:'30',boxShadow:'0 0 26px rgba(255,35,80,.28)',pointerEvents:'none'});bossHud.innerHTML='<div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:6px"><span>⚠ TITAN DE LA FAILLE</span><span id="rift-boss-value">100%</span></div><div style="height:9px;border-radius:8px;background:#35101e;overflow:hidden"><div id="rift-boss-fill" style="height:100%;width:100%;background:linear-gradient(90deg,#ff315d,#ff9a46);box-shadow:0 0 12px #ff315d"></div></div>';hud.append(bossHud);}
+  const boss=enemyActors.find(a=>a.isBoss&&a.health>0);if(boss){const pct=THREE.MathUtils.clamp(boss.health/boss.maxHealth*100,0,100);bossHud.querySelector('#rift-boss-fill').style.width=pct+'%';bossHud.querySelector('#rift-boss-value').textContent=Math.ceil(pct)+'%';}
+ }else if(bossHud){bossHud.remove();bossHud=null;}
+}
+async function spawnRiftBoss(){
+ if(bossSpawnPending||bossActive||!player||gameOver)return;bossSpawnPending=true;
+ const angle=Math.random()*Math.PI*2,dist=42+Math.random()*12;
+ const x=THREE.MathUtils.clamp(player.position.x+Math.cos(angle)*dist,-285,285),z=THREE.MathUtils.clamp(player.position.z+Math.sin(angle)*dist,-285,285);
+ message.textContent='ALERTE DE FAILLE — un TITAN approche !';playSfx('monsterGrowl',player.position);
+ try{
+  const actor=await loadActor('./assets/world/monster-dragon.glb',new THREE.Vector3(x,terrainHeight(x,z),z),8.5);
+  actor.root.scale.multiplyScalar(1.32);actor.root.updateMatrixWorld(true);
+  const boss={...actor,id:'rift-titan',isBoss:true,health:1800,maxHealth:1800,speed:1.18,sightRange:160,sightFov:360,proximityRadius:150,investigationDuration:8,aiState:'chase',lastKnownPlayerPosition:player.position.clone(),investigationTimer:8,attackCooldown:2.2,activeAction:null,attackDamage:27};
+  enemyActors.push(boss);bossActive=true;bossClock=0;setActorMotion(boss.actions,false,'enemy',boss);message.textContent='TITAN DE LA FAILLE — VISEZ SES POINTS FAIBLES !';spawnEnemyImpact(new THREE.Vector3(x,terrainHeight(x,z),z),0xff315d);updateCombatHud();
+ }catch(error){console.warn('Titan indisponible',error);message.textContent='Faille instable — nouvelle tentative imminente';bossClock=35;}
+ finally{bossSpawnPending=false;}
 }
 async function start(){
  try{
@@ -711,7 +735,7 @@ function fire(){
   impact.add(flash);
   for(let i=0;i<8;i++){const spark=new THREE.Mesh(new THREE.SphereGeometry(.025,5,5),new THREE.MeshBasicMaterial({color:0xffe4a1}));spark.position.set((Math.random()-.5)*.42,(Math.random()-.5)*.42,(Math.random()-.5)*.42);impact.add(spark);}
   setTimeout(()=>{scene.remove(impact);impact.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});},450);
-  if(hit.health<=0){playSfx('monsterDeath',hit.root.position);hit.root.visible=false;defeatedEnemies++;spawnRamp=Math.min(30,spawnRamp+1);missionKills++;if(hit.id==='enemy-bee')beeKills++;spawnEnemyDrop(hit.root.position);message.textContent='CRÉATURE ÉLIMINÉE — '+defeatedEnemies+'/'+enemyActors.length;updateMissionCard();if((activeMission==='reconquete'&&missionKills>=25)||(activeMission==='essaim'&&beeKills>=12)||(activeMission==='survie'&&survivalSeconds>=300))completeMission();saveGame();}
+  if(hit.health<=0){playSfx('monsterDeath',hit.root.position);hit.root.visible=false;defeatedEnemies++;spawnRamp=Math.min(30,spawnRamp+1);missionKills++;if(hit.id==='enemy-bee')beeKills++;comboClock=8;killCombo++;const points=hit.isBoss?1200:hit.id==='enemy-bee'?180:100;score+=points*(killCombo>=10?3:killCombo>=5?2:1);combatRank=1+Math.floor(score/1000);spawnEnemyDrop(hit.root.position);if(hit.isBoss){bossActive=false;bossClock=125;health=Math.min(MAX_HEALTH,health+35);updateHealthHud();unlockedWeapons.add('rifle');equip('rifle');score+=500;combatRank=1+Math.floor(score/1000);message.textContent='TITAN ABATTU ! +35 PV · FUSIL DÉBLOQUÉ · BONUS +500 XP';spawnEnemyDrop(hit.root.position.clone().add(new THREE.Vector3(2,0,0)));}else message.textContent='CRÉATURE ÉLIMINÉE — '+defeatedEnemies+'/'+enemyActors.length;updateMissionCard();updateCombatHud();if((activeMission==='reconquete'&&missionKills>=25)||(activeMission==='essaim'&&beeKills>=12)||(activeMission==='survie'&&survivalSeconds>=300))completeMission();saveGame();}
   else message.textContent=hit.id.toUpperCase()+' — '+hit.health+'/'+hit.maxHealth+' PV';
   if(defeatedEnemies>0&&defeatedEnemies%10===0)message.textContent='SÉRIE DE '+defeatedEnemies+' CRÉATURES ÉLIMINÉES — les renforts continuent !';
  }else message.textContent='Tir manqué';
@@ -800,9 +824,9 @@ function updateEnemy(dt){
    actor.stingTimer=Math.max(0,(actor.stingTimer||0)-dt);if(actor.stinger&&actor.stingTimer<=0)actor.stinger.rotation.x=THREE.MathUtils.damp(actor.stinger.rotation.x,-Math.PI/2,8,dt);
    actor.root.children.forEach((c,i)=>{if(c.userData.isBeeWing)c.rotation.z=Math.sin(performance.now()*.035+i)*.58;});continue;
   }
-  if(actor.attackLock>0){actor.attackLock=Math.max(0,actor.attackLock-dt);if(actor.attackWindup>0){actor.attackWindup-=dt;if(actor.attackWindup<=0&&actor.root.position.distanceTo(player.position)<2.6)damagePlayer(actor.attackDamage||12,'ATTAQUE — '+actor.id.toUpperCase());}continue;}
+  if(actor.attackLock>0){actor.attackLock=Math.max(0,actor.attackLock-dt);if(actor.attackWindup>0){actor.attackWindup-=dt;if(actor.attackWindup<=0&&actor.root.position.distanceTo(player.position)<(actor.isBoss?5.2:2.6))damagePlayer(actor.attackDamage||12,actor.isBoss?'FRAPPE DU TITAN — IMPACT !':'ATTAQUE — '+actor.id.toUpperCase());}continue;}
   actor.attackCooldown-=dt;
-  if(dist>1.85){
+  if(dist>(actor.isBoss?4.5:1.85)){
    actor.footstepClock=(actor.footstepClock||0)-dt;if(actor.footstepClock<=0){playSfx('monsterStep',actor.root.position);actor.footstepClock=.42+Math.random()*.12;}
 
    delta.normalize();const aggressiveSpeed=actor.speed*(dist<16?2.45:1.5);
@@ -811,9 +835,9 @@ function updateEnemy(dt){
   }else if(actor.attackCooldown<=0){
    const attack=chooseAttackAction(actor);
    playSfx('monsterAttack',actor.root.position);
-   if(attack){attack.reset();attack.setLoop(THREE.LoopOnce,1);attack.clampWhenFinished=true;playAction(attack,'enemy',actor);actor.attackLock=Math.max(.48,Math.min(1.15,attack.getClip().duration*.78));actor.attackWindup=Math.min(.38,actor.attackLock*.42);actor.attackDamage=getEnemyDamage(actor.id);}
+   if(attack){attack.reset();attack.setLoop(THREE.LoopOnce,1);attack.clampWhenFinished=true;playAction(attack,'enemy',actor);actor.attackLock=Math.max(.48,Math.min(1.15,attack.getClip().duration*.78));actor.attackWindup=Math.min(.38,actor.attackLock*.42);actor.attackDamage=actor.isBoss?27:getEnemyDamage(actor.id);}
    else{const rush=player.position.clone().sub(actor.root.position);rush.y=0;if(rush.lengthSq()>.001){rush.normalize();moveWithCollision(actor.root.position,rush.clone().multiplyScalar(Math.min(1.25,Math.max(.3,dist-.5))),.52);actor.root.rotation.y=Math.atan2(rush.x,rush.z);}if(actor.root.position.distanceTo(player.position)<2.25)damagePlayer(getEnemyDamage(actor.id),'CHARGE — '+actor.id.toUpperCase());spawnEnemyImpact(actor.root.position,0xff6b2f);actor.attackLock=.38;}
-   actor.attackCooldown=actor.id==='enemy-orc'?1.35:1.1;
+   actor.attackCooldown=actor.isBoss?2.15:actor.id==='enemy-orc'?1.35:1.1;
   }else setActorMotion(actor.actions,false,'enemy',actor);
  }
 }
@@ -859,8 +883,8 @@ function animate(){
  const dt=Math.min(clock.getDelta(),.04);
  for(const mixer of mixers)mixer.update(dt);updateWindEffects(dt);
  for(let i=activeProjectiles.length-1;i>=0;i--){const p=activeProjectiles[i];p.elapsed+=dt;const t=Math.min(1,p.elapsed/p.duration);p.group.position.copy(p.origin).addScaledVector(p.travel,t);p.group.scale.setScalar(1+Math.sin(p.elapsed*38)*.12);if(p.group.children[2]?.material)p.group.children[2].material.opacity=.66+Math.sin(p.elapsed*34)*.16;if(t>=1){scene.remove(p.group);p.group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});activeProjectiles.splice(i,1);}}
- updatePlayer(dt);updateInfiniteWorld();updateEnemy(dt);survivalSeconds+=dt;if(activeMission==='survie'&&survivalSeconds>=300)completeMission();updateMissionCard();spawnClock-=dt;if(spawnClock<=0){reinforcementSpawner?.();const ramp=Math.min(1,(survivalSeconds/240)+(spawnRamp/34));const interval=THREE.MathUtils.lerp(5.4,1.8,ramp);spawnClock=interval+Math.random()*Math.max(.45,2.2-ramp*1.5);}for(const a of enemyActors){if(a.root.userData.isBee&&a.health>0){a.root.children.forEach((c,i)=>{if(c.userData.isBeeWing)c.rotation.z=Math.sin(performance.now()*.035+i)*.58;});}}collectPickups(dt);updateEnemyBolts(dt);if(shootHeld)fire();drawMinimap();
- for(const label of objectLabels){const d=label.position.distanceTo(player.position);label.visible=d<38;}
+ updatePlayer(dt);updateInfiniteWorld();updateEnemy(dt);if(comboClock>0){comboClock=Math.max(0,comboClock-dt);if(comboClock===0&&killCombo){killCombo=0;updateCombatHud();}}bossClock-=dt;if(bossClock<=0&&!bossActive&&!bossSpawnPending)void spawnRiftBoss();survivalSeconds+=dt;if(activeMission==='survie'&&survivalSeconds>=300)completeMission();updateMissionCard();spawnClock-=dt;if(spawnClock<=0){reinforcementSpawner?.();const ramp=Math.min(1,(survivalSeconds/240)+(spawnRamp/34));const interval=THREE.MathUtils.lerp(5.4,1.8,ramp);spawnClock=interval+Math.random()*Math.max(.45,2.2-ramp*1.5);}for(const a of enemyActors){if(a.root.userData.isBee&&a.health>0){a.root.children.forEach((c,i)=>{if(c.userData.isBeeWing)c.rotation.z=Math.sin(performance.now()*.035+i)*.58;});}}collectPickups(dt);updateEnemyBolts(dt);if(shootHeld)fire();drawMinimap();
+ for(const label of objectLabels){const d=label.position.distanceTo(player.position);label.visible=d<38;}updateCombatHud();
  renderer.render(scene,camera);
 }
 window.addEventListener('keydown',e=>{keys.add(e.code);if(e.code==='Space'){e.preventDefault();jump();}if(e.code==='Escape')document.exitPointerLock?.();});
