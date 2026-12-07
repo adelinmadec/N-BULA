@@ -177,6 +177,10 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
  assert.match(s,/toneMappingExposure=\.92/,'la lumière doit être moins agressive');
  assert.match(s,/Math\.sin\(yaw\)\*6\.35/,'la caméra doit être légèrement rapprochée');
  assert.match(s,/weapon.getWorldQuaternion\(weaponAimWorldQ\)/,'tir axe canon');
+ assert.match(s,/new THREE\.CylinderGeometry\(\.025,\.09,\.82,8\)/,'les projectiles doivent laisser une traînée plasma lumineuse');
+ assert.match(s,/p\.group\.scale\.setScalar/,'les projectiles doivent pulser pendant leur trajet');
+ assert.match(s,/registerWorldCollisionMesh\(rocks\)/,'les rochers doivent utiliser leur maillage réel pour les collisions');
+ assert.match(s,/Number\.isFinite\(c\.radius\)/,'les troncs doivent avoir une collision circulaire');
  assert.doesNotMatch(s,/findAimTarget\(15\)/,'viseur 30 metres');
  assert.doesNotMatch(await read('../game/index.html'),/id="crosshair"/,'plus retire');
 
