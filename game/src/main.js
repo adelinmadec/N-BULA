@@ -70,6 +70,28 @@ const objectLabels=[];
 const objectRegistry=[];
 let proceduralObjectCount=0;
 const actorAssetCache=new Map();
+let audioContext=null,masterGain=null,footstepClock=0,dodgeWind=null;
+function ensureAudio(){
+ const AudioCtor=window.AudioContext||window.webkitAudioContext;if(!AudioCtor)return null;
+ if(!audioContext){audioContext=new AudioCtor();masterGain=audioContext.createGain();masterGain.gain.value=.32;masterGain.connect(audioContext.destination);}
+ if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});return audioContext;
+}
+function tone(freq,duration,type='sine',volume=.12,endFreq=freq){
+ const ctx=ensureAudio();if(!ctx)return;const now=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=type;osc.frequency.setValueAtTime(freq,now);osc.frequency.exponentialRampToValueAtTime(Math.max(20,endFreq),now+duration);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,volume),now+.012);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);osc.connect(gain);gain.connect(masterGain);osc.start(now);osc.stop(now+duration+.025);
+}
+function noiseBurst(duration=.2,volume=.12,filterFreq=900){
+ const ctx=ensureAudio();if(!ctx)return;const length=Math.max(1,Math.floor(ctx.sampleRate*duration)),buffer=ctx.createBuffer(1,length,ctx.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*(1-i/length);
+ const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();src.buffer=buffer;filter.type='lowpass';filter.frequency.value=filterFreq;gain.gain.setValueAtTime(volume,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+duration);src.connect(filter);filter.connect(gain);gain.connect(masterGain);src.start();
+}
+function playSfx(kind){
+ if(kind==='walk'){tone(92,.055,'triangle',.035,58);noiseBurst(.045,.025,420);}
+ else if(kind==='jump'){tone(170,.16,'sine',.12,420);noiseBurst(.12,.07,1100);}
+ else if(kind==='land'){tone(72,.12,'triangle',.1,38);noiseBurst(.08,.06,300);}
+ else if(kind==='shoot'){tone(115,.09,'sawtooth',.16,48);noiseBurst(.12,.12,1800);}
+ else if(kind==='dodge'){tone(420,.22,'sine',.09,95);noiseBurst(.32,.2,2400);}
+}
+function unlockAudio(){ensureAudio();window.removeEventListener('pointerdown',unlockAudio);window.removeEventListener('keydown',unlockAudio);}
+window.addEventListener('pointerdown',unlockAudio,{passive:true});window.addEventListener('keydown',unlockAudio);
 let aimTarget=null,shootHeld=false;
 const aimHelper=new THREE.Object3D();
 const weaponAimAxis=new THREE.Vector3(0,0,-1);
@@ -193,7 +215,9 @@ async function loadWorld(){
    const max=Math.max(size.x,size.y,size.z)||1;
    model.scale.setScalar(scale*1.7/max);
    model.position.set(pos[0],terrainHeight(pos[0],pos[2])+pos[1],pos[2]);
-   model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;const mats=Array.isArray(o.material)?o.material:[o.material];for(const mat of mats){if(mat){for(const key of ['map','emissiveMap'])if(mat[key])mat[key].colorSpace=THREE.SRGBColorSpace;if(/^car-/.test(id))mat.toneMapped=false;mat.needsUpdate=true;}}}});
+   const materialPalette={tree:[0x426b43,0x557b46,0x6b7542],rock:[0x77766d,0x8b7966,0x625f59],building:[0x9a9a91,0x777f86,0xb3a58e],car:[0x2e6f9d,0x9d3030,0xc4a63e],sci:[0x477b91,0x667b9d,0x8b9da8],plant:[0x477c48,0x6c8b43,0x8a9a4c],default:[0x7d8987,0x9a8b75,0x667b83]};
+   const palette=/tree|palm|cactus|bush/i.test(id)?materialPalette.tree:/rock|cliff|meteor|waterfall/i.test(id)?materialPalette.rock:/building|factory|hangar|room|tower|wall|bridge/i.test(id)?materialPalette.building:/car|truck/i.test(id)?materialPalette.car:/sci|space|turret|generator|computer/i.test(id)?materialPalette.sci:/grass|plant/i.test(id)?materialPalette.plant:materialPalette.default;
+   let meshIndex=0;model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;const mats=Array.isArray(o.material)?o.material:[o.material];const fixed=mats.map(mat=>{if(!mat)return mat;const m=mat.clone();for(const key of ['map','emissiveMap'])if(m[key])m[key].colorSpace=THREE.SRGBColorSpace;const c=m.color;if(!m.map&&c&&c.r>.88&&c.g>.88&&c.b>.88){const hex=palette[meshIndex++%palette.length];m.color.setHex(hex);m.needsUpdate=true;}if(/^car-/.test(id))m.toneMapped=false;return m;});o.material=Array.isArray(o.material)?fixed:fixed[0];}}});
    scene.add(model);
    const worldBox=new THREE.Box3().setFromObject(model),worldSize=worldBox.getSize(new THREE.Vector3());
    objectRegistry.push({number:index+1,id,position:model.position.clone(),size:worldSize.clone()});
@@ -218,6 +242,7 @@ const weaponModels=new Map();
 const enemyActors=[];const activeProjectiles=[];let defeatedEnemies=0;let spawnClock=5.5,reinforcementSpawner=null;
 let yaw=0,pitch=.12,health=100,verticalVelocity=0,onGround=true,lastShotAt=0,shotCooldown=.28,shootTimer=0;
 let gameOver=false,missionCompleted=false,activeMission='survie',missionKills=0,beeKills=0,survivalSeconds=0;
+let spawnRamp=0;
 const SAVE_KEY='nebula-reborn-save-v2';
 function updateHealthHud(){const fill=document.querySelector('#health-fill'),label=document.querySelector('#health-text');if(fill)fill.style.width=health+'%';if(label)label.textContent=Math.ceil(health)+'%';}
 function saveGame(){if(!player)return;try{localStorage.setItem(SAVE_KEY,JSON.stringify({version:2,player:[player.position.x,player.position.y,player.position.z],health,mission:activeMission,missionKills,beeKills,defeatedEnemies,survivalSeconds,missionCompleted,currentWeapon,unlockedWeapons:[...unlockedWeapons],enemies:enemyActors.map(a=>({id:a.id,x:a.root.position.x,y:a.root.position.y,z:a.root.position.z,health:a.health,maxHealth:a.maxHealth,visible:a.root.visible,isBee:a.id==='enemy-bee'}))}));}catch(e){console.warn('Sauvegarde indisponible',e);}}
@@ -300,8 +325,14 @@ function dodge(){
  if(dodgeCooldown>0||!player||!onGround)return;
  const v=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
  if(direction.lengthSq()>.01)v.copy(direction).normalize();
- moveWithCollision(player.position,v.clone().multiplyScalar(3.2),.58);dodgeTimer=.32;dodgeCooldown=1.15;
+ moveWithCollision(player.position,v.clone().multiplyScalar(3.2),.58);dodgeTimer=.32;dodgeCooldown=1.15;playSfx('dodge');spawnDodgeWind(v);
 }
+function spawnDodgeWind(v){
+ const origin=player.position.clone().add(new THREE.Vector3(0,.9,0));
+ for(let i=0;i<9;i++){const material=new THREE.MeshBasicMaterial({color:i%2?0x9deaff:0xffffff,transparent:true,opacity:.48,depthWrite:false});const streak=new THREE.Mesh(new THREE.CylinderGeometry(.018,.075,1.35,5),material);streak.position.copy(origin).add(new THREE.Vector3((Math.random()-.5)*.9,(Math.random()-.5)*1.2,(Math.random()-.5)*.9));streak.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.clone().negate().add(new THREE.Vector3((Math.random()-.5)*.4,0,(Math.random()-.5)*.4)).normalize());scene.add(streak);activeWindEffects.push({mesh:streak,life:.42,initial:.42});}
+}
+const activeWindEffects=[];
+function updateWindEffects(dt){for(let i=activeWindEffects.length-1;i>=0;i--){const fx=activeWindEffects[i];fx.life-=dt;fx.mesh.position.y+=dt*.7;fx.mesh.material.opacity=Math.max(0,.48*fx.life/fx.initial);fx.mesh.scale.y=Math.max(.05,fx.life/fx.initial);if(fx.life<=0){scene.remove(fx.mesh);fx.mesh.geometry.dispose();fx.mesh.material.dispose();activeWindEffects.splice(i,1);}}}
 function spawnEnemyBolt(actor){
  const start=actor.root.position.clone().add(new THREE.Vector3(0,1.05,0));
  const target=player.position.clone().add(new THREE.Vector3(0,.9,0));
@@ -469,17 +500,19 @@ async function start(){
    const angle=Math.random()*Math.PI*2,dist=28+Math.random()*25;
    const x=THREE.MathUtils.clamp(site[0]+Math.cos(angle)*dist,-285,285);
    const z=THREE.MathUtils.clamp(site[1]+Math.sin(angle)*dist,-285,285);
-   if(waveSpawnCount%2===0){createBeeEnemy(x,z);if(waveSpawnCount%4===0)createBeeEnemy(x+5,z-4);message.textContent='ESSAIM HOSTILE : abeilles géantes repérées !';return;}
+   const maxLive=isTouch?38:58;if(live>=maxLive)return;
+   const ramp=Math.min(1,(survivalSeconds/240)+(spawnRamp/34));const batch=Math.min(maxLive-live,1+Math.floor(ramp*2)+(defeatedEnemies>=12?1:0));
+   if(waveSpawnCount%2===0){for(let n=0;n<batch;n++)createBeeEnemy(x+(n%2)*5,z-Math.floor(n/2)*4);message.textContent='ESSAIM HOSTILE : '+batch+' abeille(s) géante(s) repérée(s) !';return;}
    const types=['enemy-alien','enemy-demon','enemy-orc','enemy-skeleton','enemy-yeti'];
-   const id=types[Math.floor(Math.random()*types.length)];
-   loadActor('./assets/world/'+id+'.glb',new THREE.Vector3(x,terrainHeight(x,z),z),id==='enemy-yeti'?2.35:2.0).then(actor=>{
+   for(let n=0;n<batch;n++){const id=types[Math.floor(Math.random()*types.length)],sx=THREE.MathUtils.clamp(x+(Math.random()-.5)*12,-285,285),sz=THREE.MathUtils.clamp(z+(Math.random()-.5)*12,-285,285);
+   loadActor('./assets/world/'+id+'.glb',new THREE.Vector3(sx,terrainHeight(sx,sz),sz),id==='enemy-yeti'?2.35:2.0).then(actor=>{
     const spec={ 'enemy-alien':[1.55,105],'enemy-demon':[1.5,135],'enemy-orc':[1.4,150],'enemy-skeleton':[1.7,95],'enemy-yeti':[1.3,175]}[id];
     const enemy={...actor,id,health:spec[1],maxHealth:spec[1],speed:spec[0],sightRange:36,sightFov:115,proximityRadius:4,investigationDuration:4,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1+Math.random(),activeAction:null};
     enemyActors.push(enemy);setActorMotion(actor.actions,false,'enemy',enemy);
-   }).catch(err=>console.warn('Renfort non chargé',id,err));
+   }).catch(err=>console.warn('Renfort non chargé',id,err));}
   }
   reinforcementSpawner=spawnReinforcement;
-  createBeeEnemy(-6,-26);createBeeEnemy(7,-34);createBeeEnemy(-205,-180);
+  createBeeEnemy(-6,-26);createBeeEnemy(7,-34);createBeeEnemy(-205,-180);spawnClock=2.2;
   // Restauration de la dernière sauvegarde locale après le chargement des acteurs initiaux.
   try{const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(saved?.version===2){if(Array.isArray(saved.player))player.position.set(...saved.player);health=THREE.MathUtils.clamp(Number(saved.health??100),0,100);activeMission=['survie','reconquete','essaim'].includes(saved.mission)?saved.mission:'survie';missionCompleted=!!saved.missionCompleted;missionKills=Number(saved.missionKills)||0;beeKills=Number(saved.beeKills)||0;defeatedEnemies=Number(saved.defeatedEnemies)||0;survivalSeconds=Number(saved.survivalSeconds)||0;for(const id of saved.unlockedWeapons||[])if(weaponSpecs[id])unlockedWeapons.add(id);if(weaponSpecs[saved.currentWeapon]&&unlockedWeapons.has(saved.currentWeapon)){currentWeapon=saved.currentWeapon;void selectWeaponVisual(currentWeapon);}if(Array.isArray(saved.enemies)){for(let i=0;i<saved.enemies.length;i++){const e=saved.enemies[i];let actor=enemyActors[i];if(!actor&&e.isBee)actor=createBeeEnemy(e.x,e.z);if(!actor&&!e.isBee){try{const loaded=await loadActor('./assets/world/'+e.id+'.glb',new THREE.Vector3(e.x,e.y,e.z),e.id==='enemy-yeti'?2.35:2);actor={...loaded,id:e.id,health:e.health,maxHealth:e.maxHealth,speed:1.5,sightRange:36,sightFov:115,proximityRadius:4,investigationDuration:4,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1,activeAction:null};enemyActors.push(actor);}catch(err){console.warn('Acteur sauvegardé non restauré',e.id,err);}}if(!actor)continue;actor.root.position.set(e.x,e.y,e.z);actor.health=Number(e.health)||0;actor.maxHealth=Number(e.maxHealth)||actor.maxHealth;actor.root.visible=e.visible!==false&&actor.health>0;}}updateHealthHud();}}catch(e){console.warn('Sauvegarde ignorée',e);}
   camera.position.set(0,4.5,8);camera.lookAt(0,1.2,0);
@@ -605,6 +638,7 @@ function fire(){
  const beamGeometry=new THREE.BufferGeometry().setFromPoints([origin,end]);
  const beam=new THREE.Line(beamGeometry,new THREE.LineBasicMaterial({color:0x70dfff,transparent:true,opacity:1}));
  scene.add(beam);setTimeout(()=>{scene.remove(beam);beam.geometry.dispose();beam.material.dispose();},220);
+ playSfx('shoot');
  if(hit){
   const damage=spec.damage*(currentWeapon==='shotgun'?spec.pellets:1);
   hit.health=Math.max(0,hit.health-damage);
@@ -613,7 +647,7 @@ function fire(){
   impact.add(flash);
   for(let i=0;i<8;i++){const spark=new THREE.Mesh(new THREE.SphereGeometry(.025,5,5),new THREE.MeshBasicMaterial({color:0xffe4a1}));spark.position.set((Math.random()-.5)*.42,(Math.random()-.5)*.42,(Math.random()-.5)*.42);impact.add(spark);}
   setTimeout(()=>{scene.remove(impact);impact.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});},450);
-  if(hit.health<=0){hit.root.visible=false;defeatedEnemies++;missionKills++;if(hit.id==='enemy-bee')beeKills++;spawnEnemyDrop(hit.root.position);message.textContent='CRÉATURE ÉLIMINÉE — '+defeatedEnemies+'/'+enemyActors.length;updateMissionCard();if((activeMission==='reconquete'&&missionKills>=25)||(activeMission==='essaim'&&beeKills>=12)||(activeMission==='survie'&&survivalSeconds>=300))completeMission();saveGame();}
+  if(hit.health<=0){hit.root.visible=false;defeatedEnemies++;spawnRamp=Math.min(30,spawnRamp+1);missionKills++;if(hit.id==='enemy-bee')beeKills++;spawnEnemyDrop(hit.root.position);message.textContent='CRÉATURE ÉLIMINÉE — '+defeatedEnemies+'/'+enemyActors.length;updateMissionCard();if((activeMission==='reconquete'&&missionKills>=25)||(activeMission==='essaim'&&beeKills>=12)||(activeMission==='survie'&&survivalSeconds>=300))completeMission();saveGame();}
   else message.textContent=hit.id.toUpperCase()+' — '+hit.health+'/'+hit.maxHealth+' PV';
   if(defeatedEnemies>0&&defeatedEnemies%10===0)message.textContent='SÉRIE DE '+defeatedEnemies+' CRÉATURES ÉLIMINÉES — les renforts continuent !';
  }else message.textContent='Tir manqué';
@@ -625,12 +659,12 @@ function updatePlayer(dt){
  forward.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));
  direction.set(0,0,0).addScaledVector(forward,y).addScaledVector(right,x);
  const moving=direction.lengthSq()>.02;
- if(moving){direction.normalize();moveWithCollision(player.position,direction.clone().multiplyScalar(dt*4.4),.58);player.rotation.y=Math.atan2(direction.x,direction.z);}
+ if(moving){direction.normalize();moveWithCollision(player.position,direction.clone().multiplyScalar(dt*4.4),.58);player.rotation.y=Math.atan2(direction.x,direction.z);footstepClock-=dt;if(footstepClock<=0){playSfx('walk');footstepClock=.36;}}else footstepClock=0;
  shootTimer=Math.max(0,shootTimer-dt);
  if(dodgeCooldown>0)dodgeCooldown=Math.max(0,dodgeCooldown-dt);
  if(dodgeTimer>0)dodgeTimer=Math.max(0,dodgeTimer-dt);
  if(reloading){reloadTimer-=dt;if(reloadTimer<=0){const need=weaponSpecs[currentWeapon].mag-ammo,take=Math.min(need,reserveAmmo);ammo+=take;reserveAmmo-=take;reloading=false;updateAmmoHud();message.textContent='RECHARGÉ';}}
- if(!onGround){verticalVelocity-=18*dt;player.position.y+=verticalVelocity*dt;const floor=terrainHeight(player.position.x,player.position.z);if(player.position.y<=floor){player.position.y=floor;verticalVelocity=0;onGround=true;}}else player.position.y=terrainHeight(player.position.x,player.position.z);
+ if(!onGround){verticalVelocity-=18*dt;player.position.y+=verticalVelocity*dt;const floor=terrainHeight(player.position.x,player.position.z);if(player.position.y<=floor){player.position.y=floor;verticalVelocity=0;onGround=true;playSfx('land');}}else player.position.y=terrainHeight(player.position.x,player.position.z);
  const jumpClip=chooseAction(playerActions,['jump']);
  if(!onGround&&jumpClip)playAction(jumpClip);else if(shootTimer>0){const shoot=chooseAction(playerActions,moving?['run_shoot','walk_shoot','idle_shoot']:['idle_shoot']);if(shoot)playAction(shoot,'player');else setActorMotion(playerActions,moving,'player');}else setActorMotion(playerActions,moving,'player');
  temp.copy(player.position).add(new THREE.Vector3(0,2.4,0));
@@ -755,9 +789,9 @@ function animate(){
  requestAnimationFrame(animate);
  if(gameOver){renderer.render(scene,camera);return;}
  const dt=Math.min(clock.getDelta(),.04);
- for(const mixer of mixers)mixer.update(dt);
+ for(const mixer of mixers)mixer.update(dt);updateWindEffects(dt);
  for(let i=activeProjectiles.length-1;i>=0;i--){const p=activeProjectiles[i];p.elapsed+=dt;const t=Math.min(1,p.elapsed/p.duration);p.group.position.copy(p.origin).addScaledVector(p.travel,t);if(t>=1){scene.remove(p.group);p.group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});activeProjectiles.splice(i,1);}}
- updatePlayer(dt);updateEnemy(dt);survivalSeconds+=dt;if(activeMission==='survie'&&survivalSeconds>=300)completeMission();updateMissionCard();spawnClock-=dt;if(spawnClock<=0){reinforcementSpawner?.();spawnClock=4.5+Math.random()*3.5;}for(const a of enemyActors){if(a.root.userData.isBee&&a.health>0){a.root.children.forEach((c,i)=>{if(c.userData.isBeeWing)c.rotation.z=Math.sin(performance.now()*.035+i)*.58;});}}collectPickups(dt);updateEnemyBolts(dt);if(shootHeld)fire();drawMinimap();
+ updatePlayer(dt);updateEnemy(dt);survivalSeconds+=dt;if(activeMission==='survie'&&survivalSeconds>=300)completeMission();updateMissionCard();spawnClock-=dt;if(spawnClock<=0){const ramp=Math.min(1,(survivalSeconds/240)+(spawnRamp/34));const interval=THREE.MathUtils.lerp(5.4,1.8,ramp);spawnClock=interval+Math.random()*Math.max(.45,2.2-ramp*1.5);}for(const a of enemyActors){if(a.root.userData.isBee&&a.health>0){a.root.children.forEach((c,i)=>{if(c.userData.isBeeWing)c.rotation.z=Math.sin(performance.now()*.035+i)*.58;});}}collectPickups(dt);updateEnemyBolts(dt);if(shootHeld)fire();drawMinimap();
  for(const label of objectLabels){const d=label.position.distanceTo(player.position);label.visible=d<38;}
  renderer.render(scene,camera);
 }
@@ -796,7 +830,7 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
 window.addEventListener('mousedown',e=>{if(e.button===0&&document.pointerLockElement===canvas)shootHeld=true;});
 window.addEventListener('mouseup',e=>{if(e.button===0)shootHeld=false;});
 window.addEventListener('keydown',e=>{if(e.code==='Space'&&document.pointerLockElement===canvas)fire();});
-function jump(){if(onGround&&player){verticalVelocity=7;onGround=false;playAction(chooseAction(playerActions,['jump']));}}
+function jump(){if(onGround&&player){verticalVelocity=7;onGround=false;playSfx('jump');playAction(chooseAction(playerActions,['jump']));}}
 function resetInputs(){keys.clear();move.x=0;move.y=0;shootHeld=false;joyId=null;lookId=null;if(stick)stick.style.transform='translate(0,0)';}
 window.addEventListener('blur',resetInputs);window.addEventListener('pagehide',resetInputs);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInputs();});window.addEventListener('pointercancel',resetInputs);
