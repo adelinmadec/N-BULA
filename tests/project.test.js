@@ -115,7 +115,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/worldColliders\.push/,'les obstacles du monde doivent être enregistrés');
  assert.match(s,/aggressiveSpeed=actor\.speed\*\(dist<16\?2\.45:1\.5\)/,'les monstres doivent foncer vers le joueur sans devenir trop rapides');
  assert.match(s,/spawnEnemyBolt\(actor\)/);
- assert.match(s,/CHARGE AGRESSIVE/);
+ assert.match(s,/CHARGE — /,'la charge ennemie doit afficher son type d’attaque');
  assert.match(s,/ATTAQUE — /);
  assert.match(s,/distance\/88/,'les projectiles doivent être visibles et ralentis');
  assert.match(s,/function terrainHeight/,'le relief doit être généré avec des hauteurs variables');
