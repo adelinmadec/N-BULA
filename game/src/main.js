@@ -80,7 +80,7 @@ function buildTerrainChunk(cx,cz){
  scene.add(group);worldColliders.push(...colliders);terrainChunks.set(key,{group,geo,colliders});
 }
 function updateInfiniteWorld(){
- if(!player)return;const cx=chunkCoord(player.position.x),cz=chunkCoord(player.position.z),radius=isTouch?1:2,keep=new Set();
+ if(!player)return;const cx=chunkCoord(player.position.x),cz=chunkCoord(player.position.z),radius=2,keep=new Set();
  for(let x=cx-radius;x<=cx+radius;x++)for(let z=cz-radius;z<=cz+radius;z++){const key=x+','+z;keep.add(key);buildTerrainChunk(x,z);}
  for(const [key,chunk] of terrainChunks){if(keep.has(key))continue;scene.remove(chunk.group);chunk.geo.dispose();for(const c of chunk.colliders){const i=worldColliders.indexOf(c);if(i>=0)worldColliders.splice(i,1);}chunk.group.traverse(o=>{if(o.isInstancedMesh){o.geometry.dispose();o.material.dispose();}});terrainChunks.delete(key);}
 }
@@ -241,7 +241,7 @@ async function loadWorld(){
    model.position.set(pos[0],terrainHeight(pos[0],pos[2])+pos[1],pos[2]);
    const materialPalette={tree:[0x426b43,0x557b46,0x6b7542],rock:[0x77766d,0x8b7966,0x625f59],building:[0x9a9a91,0x777f86,0xb3a58e],car:[0x2e6f9d,0x9d3030,0xc4a63e],sci:[0x477b91,0x667b9d,0x8b9da8],plant:[0x477c48,0x6c8b43,0x8a9a4c],default:[0x7d8987,0x9a8b75,0x667b83]};
    const palette=/tree|palm|cactus|bush/i.test(id)?materialPalette.tree:/rock|cliff|meteor|waterfall/i.test(id)?materialPalette.rock:/building|factory|hangar|room|tower|wall|bridge/i.test(id)?materialPalette.building:/car|truck/i.test(id)?materialPalette.car:/sci|space|turret|generator|computer/i.test(id)?materialPalette.sci:/grass|plant/i.test(id)?materialPalette.plant:materialPalette.default;
-   let meshIndex=0;model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;const mats=Array.isArray(o.material)?o.material:[o.material];const fixed=mats.map(mat=>{if(!mat)return mat;const m=mat.clone();for(const key of ['map','emissiveMap'])if(m[key])m[key].colorSpace=THREE.SRGBColorSpace;const c=m.color;if(!m.map&&c&&c.r>.88&&c.g>.88&&c.b>.88){const vehicleColors={'car-sedan':0x315f86,'car-suv':0x3f684a,'car-police':0xe0e5eb,'truck':0xb17b3c};const hex=vehicleColors[id]||palette[meshIndex++%palette.length];if(!/^car-/.test(id)||/body|paint|shell|vehicle/i.test(o.name)||!o.name)m.color.setHex(hex);m.needsUpdate=true;}if(/^car-/.test(id)){m.toneMapped=true;m.envMapIntensity=1;}return m;});o.material=Array.isArray(o.material)?fixed:fixed[0];}});
+   let meshIndex=0;model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;const mats=Array.isArray(o.material)?o.material:[o.material];const fixed=mats.map(mat=>{if(!mat)return mat;const m=mat.clone();for(const key of ['map','emissiveMap'])if(m[key])m[key].colorSpace=THREE.SRGBColorSpace;const c=m.color;if(!m.map&&c&&c.r>.88&&c.g>.88&&c.b>.88){const vehicleColors={'car-sedan':0x315f86,'car-suv':0x3f684a,'car-police':0xe0e5eb,'truck':0xb17b3c};const hex=vehicleColors[id]||palette[meshIndex++%palette.length];m.color.setHex(/^car-/.test(id)?(vehicleColors[id]||0x477b91):hex);m.needsUpdate=true;}if(/^car-/.test(id)){m.toneMapped=true;m.envMapIntensity=1;}return m;});o.material=Array.isArray(o.material)?fixed:fixed[0];}});
    scene.add(model);
    const worldBox=new THREE.Box3().setFromObject(model),worldSize=worldBox.getSize(new THREE.Vector3());
    objectRegistry.push({number:index+1,id,position:model.position.clone(),size:worldSize.clone()});
