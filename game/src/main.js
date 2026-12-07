@@ -495,7 +495,6 @@ async function start(){
   }
   function spawnReinforcement(){
    const live=enemyActors.filter(a=>a.health>0&&a.root.visible).length;
-   if(live>=34)return;
    const site=spawnSites[waveSpawnCount%spawnSites.length];waveSpawnCount++;
    const angle=Math.random()*Math.PI*2,dist=28+Math.random()*25;
    const x=THREE.MathUtils.clamp(site[0]+Math.cos(angle)*dist,-285,285);
@@ -791,7 +790,7 @@ function animate(){
  const dt=Math.min(clock.getDelta(),.04);
  for(const mixer of mixers)mixer.update(dt);updateWindEffects(dt);
  for(let i=activeProjectiles.length-1;i>=0;i--){const p=activeProjectiles[i];p.elapsed+=dt;const t=Math.min(1,p.elapsed/p.duration);p.group.position.copy(p.origin).addScaledVector(p.travel,t);if(t>=1){scene.remove(p.group);p.group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});activeProjectiles.splice(i,1);}}
- updatePlayer(dt);updateEnemy(dt);survivalSeconds+=dt;if(activeMission==='survie'&&survivalSeconds>=300)completeMission();updateMissionCard();spawnClock-=dt;if(spawnClock<=0){const ramp=Math.min(1,(survivalSeconds/240)+(spawnRamp/34));const interval=THREE.MathUtils.lerp(5.4,1.8,ramp);spawnClock=interval+Math.random()*Math.max(.45,2.2-ramp*1.5);}for(const a of enemyActors){if(a.root.userData.isBee&&a.health>0){a.root.children.forEach((c,i)=>{if(c.userData.isBeeWing)c.rotation.z=Math.sin(performance.now()*.035+i)*.58;});}}collectPickups(dt);updateEnemyBolts(dt);if(shootHeld)fire();drawMinimap();
+ updatePlayer(dt);updateEnemy(dt);survivalSeconds+=dt;if(activeMission==='survie'&&survivalSeconds>=300)completeMission();updateMissionCard();spawnClock-=dt;if(spawnClock<=0){reinforcementSpawner?.();const ramp=Math.min(1,(survivalSeconds/240)+(spawnRamp/34));const interval=THREE.MathUtils.lerp(5.4,1.8,ramp);spawnClock=interval+Math.random()*Math.max(.45,2.2-ramp*1.5);}for(const a of enemyActors){if(a.root.userData.isBee&&a.health>0){a.root.children.forEach((c,i)=>{if(c.userData.isBeeWing)c.rotation.z=Math.sin(performance.now()*.035+i)*.58;});}}collectPickups(dt);updateEnemyBolts(dt);if(shootHeld)fire();drawMinimap();
  for(const label of objectLabels){const d=label.position.distanceTo(player.position);label.visible=d<38;}
  renderer.render(scene,camera);
 }
