@@ -65,25 +65,25 @@ function buildTerrainChunk(cx,cz){
   const scale=.65+rand()*.8,y=terrainHeight(x,z);
   dummy.position.set(x,y+1.35*scale,z);dummy.rotation.set(0,rand()*Math.PI*2,0);dummy.scale.setScalar(scale);dummy.updateMatrix();trunks.push(dummy.matrix.clone());
   for(let tier=0;tier<3;tier++){dummy.position.set(x,y+(2.55+tier*.78)*scale,z);dummy.rotation.y=rand()*Math.PI*2;dummy.scale.setScalar(scale*(1.18-tier*.2));dummy.updateMatrix();crowns.push(dummy.matrix.clone());}
-  const radius=.42*scale;colliders.push({minX:x-radius,maxX:x+radius,minZ:z-radius,maxZ:z+radius,id:'chunk-tree-'+key});
+  const radius=.42*scale;
  }
  for(let i=0;i<(isTouch?65:130);i++){
   const x=cx*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE,z=cz*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE,y=terrainHeight(x,z);
   dummy.position.set(x,y+.16,z);dummy.rotation.set(0,rand()*Math.PI,0);dummy.scale.set(.7+rand()*.8,.6+rand()*1.4,.7+rand()*.8);dummy.updateMatrix();grass.push(dummy.matrix.clone());
  }
  const trunkMesh=new THREE.InstancedMesh(trunkGeo,new THREE.MeshStandardMaterial({color:0x60452f,roughness:1}),trunks.length);
- trunks.forEach((m,i)=>trunkMesh.setMatrixAt(i,m));trunkMesh.instanceMatrix.needsUpdate=true;group.add(trunkMesh);
+ trunks.forEach((m,i)=>trunkMesh.setMatrixAt(i,m));trunkMesh.instanceMatrix.needsUpdate=true;trunkMesh.computeBoundingBox();group.add(trunkMesh);registerWorldCollisionMesh(trunkMesh);
  const crownMesh=new THREE.InstancedMesh(crownGeo,new THREE.MeshStandardMaterial({color:0x356344,roughness:1}),crowns.length);
  crowns.forEach((m,i)=>crownMesh.setMatrixAt(i,m));crownMesh.instanceMatrix.needsUpdate=true;group.add(crownMesh);
  const bladeGeo=new THREE.BufferGeometry();bladeGeo.setAttribute('position',new THREE.Float32BufferAttribute([-.07,0,0,.07,0,0,.015,.72,0,0,0,-.07,0,0,.07,-.02,.68,.01],3));bladeGeo.setIndex([0,1,2,3,4,5]);bladeGeo.computeVertexNormals();
  const grassMesh=new THREE.InstancedMesh(bladeGeo,new THREE.MeshStandardMaterial({color:0x658c43,roughness:1,side:THREE.DoubleSide}),grass.length);
  grass.forEach((m,i)=>grassMesh.setMatrixAt(i,m));grassMesh.instanceMatrix.needsUpdate=true;group.add(grassMesh);
- scene.add(group);worldColliders.push(...colliders);terrainChunks.set(key,{group,geo,colliders});
+ scene.add(group);worldColliders.push(...colliders);terrainChunks.set(key,{group,geo,colliders,collisionMeshes:[trunkMesh]});
 }
 function updateInfiniteWorld(){
  if(!player)return;const cx=chunkCoord(player.position.x),cz=chunkCoord(player.position.z),radius=2,keep=new Set();
  for(let x=cx-radius;x<=cx+radius;x++)for(let z=cz-radius;z<=cz+radius;z++){const key=x+','+z;keep.add(key);buildTerrainChunk(x,z);}
- for(const [key,chunk] of terrainChunks){if(keep.has(key))continue;scene.remove(chunk.group);chunk.geo.dispose();for(const c of chunk.colliders){const i=worldColliders.indexOf(c);if(i>=0)worldColliders.splice(i,1);}chunk.group.traverse(o=>{if(o.isInstancedMesh){o.geometry.dispose();o.material.dispose();}});terrainChunks.delete(key);}
+ for(const [key,chunk] of terrainChunks){if(keep.has(key))continue;scene.remove(chunk.group);for(const mesh of chunk.collisionMeshes||[])unregisterWorldCollisionMesh(mesh);chunk.geo.dispose();for(const c of chunk.colliders){const i=worldColliders.indexOf(c);if(i>=0)worldColliders.splice(i,1);}chunk.group.traverse(o=>{if(o.isInstancedMesh){o.geometry.dispose();o.material.dispose();}});terrainChunks.delete(key);}
 }
 const arena=new THREE.Group();scene.add(arena);
 const glow=new THREE.PointLight(0x47caff,24,38);glow.position.set(0,5,-12);scene.add(glow);
@@ -101,6 +101,10 @@ function registerWorldCollisionMesh(mesh){
 function nearbyWorldCollisionMeshes(x,z,range=2){
  const found=new Set();for(let cx=Math.floor((x-range)/COLLISION_CELL);cx<=Math.floor((x+range)/COLLISION_CELL);cx++)for(let cz=Math.floor((z-range)/COLLISION_CELL);cz<=Math.floor((z+range)/COLLISION_CELL);cz++){for(const entry of worldCollisionGrid.get(cx+','+cz)||[])found.add(entry);}
  return [...found].filter(e=>e.box.min.x<=x+range&&e.box.max.x>=x-range&&e.box.min.z<=z+range&&e.box.max.z>=z-range);
+}
+function unregisterWorldCollisionMesh(mesh){
+ const index=worldCollisionMeshes.findIndex(entry=>entry.mesh===mesh);if(index<0)return;const [entry]=worldCollisionMeshes.splice(index,1);
+ for(const bucket of worldCollisionGrid.values()){const i=bucket.indexOf(entry);if(i>=0)bucket.splice(i,1);}
 }
 const objectLabels=[];
 const objectRegistry=[];
@@ -234,7 +238,7 @@ function buildProceduralNature(){
  const dummy=new THREE.Object3D();
  function tree(x,z,size,broad=false){
   const y=terrainHeight(x,z),rot=Math.random()*Math.PI*2;
-  const trunkRadius=.42*size;worldColliders.push({minX:x-trunkRadius,maxX:x+trunkRadius,minZ:z-trunkRadius,maxZ:z+trunkRadius,id:'tree-procedural'});const treeNumber=worldAssets.length+(++proceduralObjectCount);objectRegistry.push({number:treeNumber,id:broad?'chêne procédural':'pin procédural',position:new THREE.Vector3(x,y,z),size:new THREE.Vector3(size*2,size*7,size*2)});makeObjectLabel(treeNumber,broad?'ARBRE — FEUILLU':'ARBRE — CONIFÈRE',new THREE.Vector3(x,y+7*size,z));
+  const treeNumber=worldAssets.length+(++proceduralObjectCount);objectRegistry.push({number:treeNumber,id:broad?'chêne procédural':'pin procédural',position:new THREE.Vector3(x,y,z),size:new THREE.Vector3(size*2,size*7,size*2)});makeObjectLabel(treeNumber,broad?'ARBRE — FEUILLU':'ARBRE — CONIFÈRE',new THREE.Vector3(x,y+7*size,z));
   dummy.position.set(x,y+1.55*size,z);dummy.rotation.set(0,rot,0);dummy.scale.set(size,size,size);dummy.updateMatrix();trunkMatrices.push(dummy.matrix.clone());
   if(broad){for(let l=0;l<4;l++){dummy.position.set(x+(Math.random()-.5)*.75*size,y+(3.45+Math.floor(l/2)*.65)*size,z+(Math.random()-.5)*.75*size);dummy.rotation.set(0,rot+l*.7,0);dummy.scale.set(size*(1.05-l*.08),size*(1.0-l*.09),size*(1.05-l*.08));dummy.updateMatrix();oakMatrices.push(dummy.matrix.clone());}}
   else{for(let l=0;l<3;l++){dummy.position.set(x,y+(2.55+l*.82)*size,z);dummy.rotation.set(0,rot,0);dummy.scale.set(size*(1.18-l*.2),size*(1.08-l*.12),size*(1.18-l*.2));dummy.updateMatrix();pineMatrices.push(dummy.matrix.clone());}}
@@ -243,17 +247,17 @@ function buildProceduralNature(){
  for(let i=0;i<125;i++){const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*92;tree(-205+Math.cos(a)*r,-205+Math.sin(a)*r,.72+Math.random()*.72,Math.random()<.58);}
  for(let i=0;i<62;i++){const x=-95+Math.random()*190,z=-55+Math.random()*155;if(Math.hypot(x+205,z+205)>115)tree(x,z,.55+Math.random()*.65,Math.random()<.7);}
  for(let i=0;i<38;i++){const x=-25+Math.random()*155,z=70+Math.random()*115;tree(x,z,.5+Math.random()*.7,Math.random()<.45);}
- function addInstances(geo,mat,matrices){
-  if(!matrices.length)return;
+ function addInstances(geo,mat,matrices,solid=false){
+  if(!matrices.length)return null;
   const mesh=new THREE.InstancedMesh(geo,mat,matrices.length);
-  matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=!isTouch;mesh.receiveShadow=true;scene.add(mesh);
+  matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=!isTouch;mesh.receiveShadow=true;mesh.computeBoundingBox();scene.add(mesh);if(solid)registerWorldCollisionMesh(mesh);return mesh;
  }
- addInstances(trunkGeo,trunkMat,trunkMatrices);addInstances(pineGeo,pineMat,pineMatrices);addInstances(oakGeo,oakMat,oakMatrices);
+ addInstances(trunkGeo,trunkMat,trunkMatrices,true);addInstances(pineGeo,pineMat,pineMatrices);addInstances(oakGeo,oakMat,oakMatrices);
  // Rochers et cactus stylisés pour casser les grandes surfaces nues du canyon.
  const rockGeo=new THREE.DodecahedronGeometry(1,0),rockMat=new THREE.MeshStandardMaterial({color:0x92704d,roughness:1});
  const rocks=new THREE.InstancedMesh(rockGeo,rockMat,52);
- for(let i=0;i<52;i++){const a=Math.random()*Math.PI*2,r=25+Math.random()*90,x=220+Math.cos(a)*r,z=215+Math.sin(a)*r,y=terrainHeight(x,z)+.7;dummy.position.set(x,y,z);dummy.rotation.set(Math.random(),Math.random()*3,Math.random());const q=.7+Math.random()*2.1;dummy.scale.set(q,q*.65,q);dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);worldColliders.push({minX:x-q,maxX:x+q,minZ:z-q,maxZ:z+q,id:'rock-procedural'});const n=worldAssets.length+(++proceduralObjectCount);objectRegistry.push({number:n,id:'rocher canyon',position:new THREE.Vector3(x,y,z),size:new THREE.Vector3(q*2,q*1.3,q*2)});makeObjectLabel(n,'ROCHER — CANYON',new THREE.Vector3(x,y+q+1,z));}
- rocks.instanceMatrix.needsUpdate=true;scene.add(rocks);
+ for(let i=0;i<52;i++){const a=Math.random()*Math.PI*2,r=25+Math.random()*90,x=220+Math.cos(a)*r,z=215+Math.sin(a)*r,y=terrainHeight(x,z)+.7;dummy.position.set(x,y,z);dummy.rotation.set(Math.random(),Math.random()*3,Math.random());const q=.7+Math.random()*2.1;dummy.scale.set(q,q*.65,q);dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);const n=worldAssets.length+(++proceduralObjectCount);objectRegistry.push({number:n,id:'rocher canyon',position:new THREE.Vector3(x,y,z),size:new THREE.Vector3(q*2,q*1.3,q*2)});makeObjectLabel(n,'ROCHER — CANYON',new THREE.Vector3(x,y+q+1,z));}
+ rocks.instanceMatrix.needsUpdate=true;rocks.computeBoundingBox();scene.add(rocks);registerWorldCollisionMesh(rocks);
 }
 function makeObjectLabel(number,name,position){
  const c=document.createElement('canvas');c.width=128;c.height=80;const ctx=c.getContext('2d');ctx.fillStyle='rgba(4,15,28,.88)';ctx.strokeStyle='#72e5ff';ctx.lineWidth=5;ctx.fillRect(5,5,118,70);ctx.strokeRect(5,5,118,70);ctx.fillStyle='#e9fbff';ctx.font='bold 42px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(number),64,40);const tex=new THREE.CanvasTexture(c);const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));sprite.position.copy(position);sprite.scale.set(2.4,1.5,1);sprite.userData.objectNumber=number;sprite.userData.objectName=name;scene.add(sprite);objectLabels.push(sprite);return sprite;
