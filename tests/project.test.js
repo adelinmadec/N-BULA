@@ -138,7 +138,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
 test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés',async()=>{
  const s=await read('../game/src/main.js');
  assert.match(s,/root\.scale\.setScalar\(2\.25\)/,'les abeilles doivent être nettement plus grandes');
- assert.match(s,/health:190,maxHealth:190/,'une abeille doit résister à plus de quatre tirs de blaster');
+ assert.match(s,/health:260,maxHealth:260/,'une abeille doit résister à de nombreux tirs de blaster');
  assert.match(s,/waveSpawnCount%2===0/,'les essaims doivent apparaître plus fréquemment');
  assert.match(s,/PIQÛRE DE L’ABEILLE GÉANTE/,'les abeilles doivent effectuer une attaque de piqûre');
  assert.match(s,/function makeObjectLabel/,'les objets du monde doivent recevoir un numéro visible');
@@ -153,7 +153,7 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
  assert.match(s,/function ensureAudio\(/,'les effets sonores doivent initialiser Web Audio après une interaction');
  assert.match(s,/0x7c39ff/,'projectiles neon');
  assert.match(s,/function buildTerrainChunk/,'chunks terrain infini');
- assert.match(s,/weapon.getWorldQuaternion\\(weaponAimWorldQ\\)/,'tir axe canon');
+ assert.match(s,/weapon.getWorldQuaternion\(weaponAimWorldQ\)/,'tir axe canon');
  assert.doesNotMatch(s,/findAimTarget\(15\)/,'viseur 30 metres');
  assert.doesNotMatch(await read('../game/index.html'),/id="crosshair"/,'plus retire');
 
