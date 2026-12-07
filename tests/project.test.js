@@ -151,6 +151,15 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
  assert.match(s,/function resolveWorldCollision/,'les déplacements doivent vérifier les collisions du monde');
  assert.match(s,/mapCtx\.fillText\('PV '/,'la mini-carte doit afficher les points de vie');
  assert.match(s,/function ensureAudio\(/,'les effets sonores doivent initialiser Web Audio après une interaction');
+ assert.match(s,/function playSfx\(kind,position=null\)/,'le moteur audio doit gérer des effets localisés');
+ for(const sound of ['menuOpen','menuClose','menuSelect','uiClick','monsterGrowl','monsterStep','monsterAttack','monsterHit','monsterDeath','beeBuzz','beeAttack','enemyProjectile','playerHurt','pickup','missionComplete','gameOver'])assert.ok(s.includes("kind==='"+sound+"'"),'effet sonore manquant : '+sound);
+ assert.match(s,/playSfx\('monsterAttack',actor\.root\.position\)/,'les attaques des monstres doivent être sonorisées');
+ assert.match(s,/playSfx\('beeAttack',actor\.root\.position\)/,'les piqûres des abeilles doivent avoir un son dédié');
+ assert.match(s,/playSfx\('monsterStep',actor\.root\.position\)/,'les déplacements des monstres doivent être sonorisés');
+ assert.match(s,/playSfx\('menuOpen'/,'l’ouverture des menus doit avoir un son');
+ assert.match(s,/playSfx\('missionComplete'/,'la réussite d’une mission doit avoir un son');
+ assert.match(s,/playSfx\('playerHurt'/,'les dégâts reçus doivent avoir un son');
+
  assert.match(s,/0x7c39ff/,'projectiles neon');
  assert.match(s,/function buildTerrainChunk/,'chunks terrain infini');
  assert.match(s,/weapon.getWorldQuaternion\(weaponAimWorldQ\)/,'tir axe canon');
