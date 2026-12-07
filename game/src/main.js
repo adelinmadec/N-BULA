@@ -92,6 +92,16 @@ const mixers=[];
 const worldColliders=[];
 const worldOccluders=[];
 const worldCollisionMeshes=[];
+const worldCollisionGrid=new Map();
+const COLLISION_CELL=24;
+function registerWorldCollisionMesh(mesh){
+ const entry={mesh,box:new THREE.Box3().setFromObject(mesh)};worldCollisionMeshes.push(entry);
+ for(let x=Math.floor(entry.box.min.x/COLLISION_CELL);x<=Math.floor(entry.box.max.x/COLLISION_CELL);x++)for(let z=Math.floor(entry.box.min.z/COLLISION_CELL);z<=Math.floor(entry.box.max.z/COLLISION_CELL);z++){const key=x+','+z;let bucket=worldCollisionGrid.get(key);if(!bucket){bucket=[];worldCollisionGrid.set(key,bucket);}bucket.push(entry);}
+}
+function nearbyWorldCollisionMeshes(x,z,range=2){
+ const found=new Set();for(let cx=Math.floor((x-range)/COLLISION_CELL);cx<=Math.floor((x+range)/COLLISION_CELL);cx++)for(let cz=Math.floor((z-range)/COLLISION_CELL);cz<=Math.floor((z+range)/COLLISION_CELL);cz++){for(const entry of worldCollisionGrid.get(cx+','+cz)||[])found.add(entry);}
+ return [...found].filter(e=>e.box.min.x<=x+range&&e.box.max.x>=x-range&&e.box.min.z<=z+range&&e.box.max.z>=z-range);
+}
 const objectLabels=[];
 const objectRegistry=[];
 let proceduralObjectCount=0;
@@ -269,7 +279,7 @@ async function loadWorld(){
    objectRegistry.push({number:index+1,id,position:model.position.clone(),size:worldSize.clone()});
    makeObjectLabel(index+1,id,new THREE.Vector3(pos[0],worldBox.getCenter(new THREE.Vector3()).y+Math.min(1.6,worldSize.y*.22),pos[2]));
    model.updateMatrixWorld(true);
-   model.traverse(o=>{if(o.isMesh){worldOccluders.push(o);if(!/(grass|small-bush|decal|leaf|foliage)/i.test(id)){worldCollisionMeshes.push({mesh:o,box:new THREE.Box3().setFromObject(o)});}}});
+   model.traverse(o=>{if(o.isMesh){worldOccluders.push(o);if(!/(grass|small-bush|decal|leaf|foliage)/i.test(id)){registerWorldCollisionMesh(o);}}});
    if(false&&worldSize.x>.65&&worldSize.z>.65&&worldSize.x<55&&worldSize.z<55&&!/(grass|small-bush|decal)/i.test(id)){
     if(/building|factory|hangar|room-large|tower|industrial/i.test(id)&&worldSize.x>4&&worldSize.z>4){
      const t=Math.min(.9,Math.min(worldSize.x,worldSize.z)*.12),door=Math.min(2.8,worldSize.x*.28),mid=(worldBox.min.x+worldBox.max.x)/2;
@@ -551,9 +561,9 @@ async function start(){
      wing.userData.side=side;wing.userData.isBeeWing=true;
     }
    }
-   const stinger=new THREE.Mesh(new THREE.ConeGeometry(.12,.48,10),darkMat);stinger.rotation.x=-Math.PI/2;stinger.position.z=-1.48;root.add(stinger);
+   const stinger=new THREE.Mesh(new THREE.ConeGeometry(.12,.48,10),darkMat);stinger.rotation.x=-Math.PI/2;stinger.position.z=-1.48;stinger.userData.isBeeStinger=true;root.add(stinger);
    root.scale.setScalar(2.25);root.position.set(x,terrainHeight(x,z)+2.8,z);root.userData.isBee=true;scene.add(root);
-   const actor={root,id:'enemy-bee',health:260,maxHealth:260,speed:3.0,sightRange:30,sightFov:165,proximityRadius:4.2,investigationDuration:3.5,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1.1+Math.random(),activeAction:null,actions:{},beePhase:Math.random()*6.28};
+   const actor={root,id:'enemy-bee',health:260,maxHealth:260,speed:3.0,sightRange:30,sightFov:165,proximityRadius:4.2,investigationDuration:3.5,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1.1+Math.random(),activeAction:null,actions:{},beePhase:Math.random()*6.28,stinger,stingTimer:0};
    enemyActors.push(actor);return actor;
   }
   function spawnReinforcement(){
@@ -792,7 +802,8 @@ function updateEnemy(dt){
    actor.beePhase=(actor.beePhase||0)+dt;actor.attackCooldown-=dt;
    const target=player.position.clone().sub(actor.root.position);target.y=0;const d=target.length();
    if(d>2.7){actor.buzzClock=(actor.buzzClock||0)-dt;if(actor.buzzClock<=0){playSfx('beeBuzz',actor.root.position);actor.buzzClock=.48;}target.normalize();const strafe=new THREE.Vector3(-target.z,0,target.x).multiplyScalar(Math.sin(actor.beePhase*2.1)*.48);const speed=actor.speed*(d<12?1.35:1);actor.root.position.x+=(target.x*speed+strafe.x)*dt;actor.root.position.z+=(target.z*speed+strafe.z)*dt;const floor=terrainHeight(actor.root.position.x,actor.root.position.z);const dive=d<10?Math.max(1.45,3.1-(10-d)*.22):3.1;actor.root.position.y=THREE.MathUtils.damp(actor.root.position.y,floor+dive+Math.sin(actor.beePhase*4)*.22,4,dt);actor.root.rotation.y=Math.atan2(target.x,target.z);}
-   else if(actor.attackCooldown<=0){playSfx('beeAttack',actor.root.position);damagePlayer(19,'PIQÛRE DE L’ABEILLE GÉANTE');const away=actor.root.position.clone().sub(player.position);away.y=0;if(away.lengthSq()>.01){away.normalize();actor.root.position.x+=away.x*4.5;actor.root.position.z+=away.z*4.5;}actor.root.position.y=terrainHeight(actor.root.position.x,actor.root.position.z)+4.2;actor.attackCooldown=2.25;}
+   else if(actor.attackCooldown<=0){playSfx('beeAttack',actor.root.position);actor.stingTimer=.42;actor.stinger.rotation.x=-Math.PI/2-.85;actor.root.position.y-=.45;damagePlayer(19,'PIQÛRE DE L’ABEILLE GÉANTE');const away=actor.root.position.clone().sub(player.position);away.y=0;if(away.lengthSq()>.01){away.normalize();actor.root.position.x+=away.x*4.5;actor.root.position.z+=away.z*4.5;}actor.root.position.y=terrainHeight(actor.root.position.x,actor.root.position.z)+4.2;actor.attackCooldown=2.25;}
+   actor.stingTimer=Math.max(0,(actor.stingTimer||0)-dt);if(actor.stinger&&actor.stingTimer<=0)actor.stinger.rotation.x=THREE.MathUtils.damp(actor.stinger.rotation.x,-Math.PI/2,8,dt);
    actor.root.children.forEach((c,i)=>{if(c.userData.isBeeWing)c.rotation.z=Math.sin(performance.now()*.035+i)*.58;});continue;
   }
   if(actor.attackLock>0){actor.attackLock=Math.max(0,actor.attackLock-dt);if(actor.attackWindup>0){actor.attackWindup-=dt;if(actor.attackWindup<=0&&actor.root.position.distanceTo(player.position)<2.6)damagePlayer(actor.attackDamage||12,'ATTAQUE — '+actor.id.toUpperCase());}continue;}
@@ -814,7 +825,7 @@ function updateEnemy(dt){
 }
 function getSupportHeight(x,z,feetY){
  const base=terrainHeight(x,z),origin=new THREE.Vector3(x,feetY+1.55,z);
- const candidates=worldCollisionMeshes.filter(entry=>entry.box.min.x-radiusForSupport<=x&&entry.box.max.x+radiusForSupport>=x&&entry.box.min.z-radiusForSupport<=z&&entry.box.max.z+radiusForSupport>=z&&entry.box.min.y<=feetY+1.5);
+ const candidates=nearbyWorldCollisionMeshes(x,z,radiusForSupport+0.15).filter(entry=>entry.box.min.y<=feetY+1.5);
  raycaster.set(origin,new THREE.Vector3(0,-1,0));raycaster.far=Math.max(2,origin.y-(base-.35));
  let support=base;for(const hit of raycaster.intersectObjects(candidates.map(entry=>entry.mesh),false)){if(hit.point.y<=feetY+1.35&&hit.point.y>=base-.35){support=Math.max(support,hit.point.y);break;}}
  return support;
@@ -824,8 +835,8 @@ function resolveWorldCollision(position,radius=.58){
  for(let pass=0;pass<2;pass++){
   let changed=false;
   for(const c of worldColliders){const closestX=THREE.MathUtils.clamp(position.x,c.minX,c.maxX),closestZ=THREE.MathUtils.clamp(position.z,c.minZ,c.maxZ);let dx=position.x-closestX,dz=position.z-closestZ,distSq=dx*dx+dz*dz;if(distSq>=radius*radius)continue;if(distSq<1e-8){const left=Math.abs(position.x-c.minX),right=Math.abs(c.maxX-position.x),front=Math.abs(position.z-c.minZ),back=Math.abs(c.maxZ-position.z),m=Math.min(left,right,front,back);if(m===left)position.x=c.minX-radius;else if(m===right)position.x=c.maxX+radius;else if(m===front)position.z=c.minZ-radius;else position.z=c.maxZ+radius;}else{const dist=Math.sqrt(distSq),push=(radius-dist)/dist;position.x+=dx*push;position.z+=dz*push;}changed=true;}
-  const heights=[.35,.95,1.55],directions=Array.from({length:12},(_,i)=>new THREE.Vector3(Math.cos(i*Math.PI/6),0,Math.sin(i*Math.PI/6)));
-  for(const y of heights){const nearby=worldCollisionMeshes.filter(entry=>entry.box.min.x<position.x+radius+1&&entry.box.max.x>position.x-radius-1&&entry.box.min.z<position.z+radius+1&&entry.box.max.z>position.z-radius-1&&entry.box.min.y<position.y+y+1&&entry.box.max.y>position.y+y-.2).map(entry=>entry.mesh);if(!nearby.length)continue;
+  const heights=[.35,.95,1.55],directions=Array.from({length:12},(_,i)=>new THREE.Vector3(Math.cos(i*Math.PI/6),0,Math.sin(i*Math.PI/6))),nearbyEntries=nearbyWorldCollisionMeshes(position.x,position.z,radius+1);
+  for(const y of heights){const nearby=nearbyEntries.filter(entry=>entry.box.min.y<position.y+y+1&&entry.box.max.y>position.y+y-.2).map(entry=>entry.mesh);if(!nearby.length)continue;
    for(const dir of directions){raycaster.set(new THREE.Vector3(position.x,position.y+y,position.z),dir);raycaster.far=radius+.08;const hit=raycaster.intersectObjects(nearby,false)[0];if(hit&&hit.distance<radius){const push=radius-hit.distance+.025;position.x-=dir.x*push;position.z-=dir.z*push;changed=true;}}
   }
   if(!changed)break;
