@@ -150,4 +150,15 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
  assert.match(s,/tree-procedural/,'les arbres générés doivent aussi bloquer le joueur');
  assert.match(s,/function resolveWorldCollision/,'les déplacements doivent vérifier les collisions du monde');
  assert.match(s,/mapCtx\.fillText\('PV '/,'la mini-carte doit afficher les points de vie');
+ assert.match(s,/function ensureAudio\(/,'les effets sonores doivent initialiser Web Audio après une interaction');
+ assert.match(s,/playSfx\('walk'\)/,'la marche doit avoir un son');
+ assert.match(s,/playSfx\('jump'\)/,'le saut doit avoir un son');
+ assert.match(s,/playSfx\('shoot'\)/,'le tir doit avoir un son');
+ assert.match(s,/playSfx\('dodge'\)/,'l’esquive doit avoir un son');
+ assert.match(s,/function spawnDodgeWind\(/,'l’esquive doit générer un effet de vent qui suit le déplacement');
+ assert.match(s,/const materialPalette=/,'les modèles sans texture ni couleur doivent recevoir une palette de secours');
+ assert.match(s,/const maxLive=isTouch\?38:58/,'le nombre maximal d’ennemis doit augmenter selon les capacités de l’appareil');
+ assert.match(s,/const batch=Math\.min\(maxLive-live/,'les vagues doivent grossir progressivement');
+ assert.match(s,/spawnRamp=Math\.min\(30,spawnRamp\+1\)/,'chaque ennemi éliminé doit accélérer les renforts');
+ assert.match(s,/reinforcementSpawner\?\.\(\)/,'le chronomètre doit déclencher les vagues');
 });
