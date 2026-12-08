@@ -177,7 +177,7 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
  assert.match(s,/Math\.random\(\)<\.38/,'les ennemis peuvent laisser tomber des kits médicaux');
  assert.match(s,/function getSupportHeight/,'le joueur peut prendre appui sur les surfaces 3D');
  assert.match(s,/worldCollisionMeshes/,'les collisions utilisent les maillages réels');
- assert.match(s,/toneMappingExposure=\.92/,'la lumière doit être moins agressive');
+ assert.match(s,/toneMappingExposure=\.96/,'la lumière doit être légèrement renforcée');
  assert.match(s,/Math\.sin\(yaw\)\*cameraDistance/,'la caméra doit être réglable depuis le menu');
  assert.match(s,/player\.rotation\.y=yaw\+Math\.PI/,'le tir manuel doit toujours partir devant le personnage');
  assert.match(s,/new THREE\.CylinderGeometry\(\.025,\.09,\.82,8\)/,'les projectiles doivent laisser une traînée plasma lumineuse');
@@ -231,7 +231,7 @@ test('la carte forêt infinie est procédurale et le moteur Three.js est embarqu
  assert.ok(source.includes('function perlin2('),'le relief doit utiliser un bruit continu de type Perlin');
  assert.ok(source.includes('function fbm('),'le terrain doit combiner plusieurs échelles de relief');
  assert.ok(source.includes('const treeCount=isTouch?10:18'),'les chunks doivent générer des arbres adaptés au mobile et au PC');
- assert.ok(source.includes('const fernCount=isTouch?28:52'),'le sous-bois doit contenir des fougères');
+ assert.ok(source.includes('fernCount=isTouch?28:52'),'le sous-bois doit contenir des fougères');
  assert.ok(source.includes('new THREE.FogExp2'),'la forêt doit conserver une atmosphère sombre et brumeuse');
  assert.ok(p.includes('bundle:true'),'Three.js doit être intégré dans le bundle final');
 });
