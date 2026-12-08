@@ -216,7 +216,7 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
  assert.match(s,/crosshair\.style\.display='block'/,'le viseur automatique doit apparaître près des ennemis');
  assert.match(s,/player-runner-female\.glb/,'une deuxième apparence alternative doit être incluse');
  assert.match(s,/player-hazmat\.glb/,'un personnage alternatif doit être inclus');
- assert.match(s,/length:2/,'plusieurs ennemis 3D doivent être déployés par zone');
+ assert.match(s,/const enemyRoster=\[\s*\{id:'enemy-alien',pos:\[0,0,-27\]/,'un seul ennemi 3D doit apparaître au démarrage');
  assert.match(s,/sightFov:250/,'les ennemis doivent avoir un large champ de vision directionnel');
  assert.match(s,/inventoryPanel/,'un sac à dos doit être accessible à côté du menu');
  assert.match(s,/function useInventory/,'le sac doit permettre d’utiliser les objets ramassés');
@@ -244,7 +244,7 @@ test('la carte forêt infinie est procédurale et le moteur Three.js est embarqu
 test('l’éclairage, les lucioles et les optimisations de la forêt sont actifs',async()=>{
  const source=await read('../game/src/main.js');
  assert.ok(source.includes('new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw))'),'la lampe du joueur doit éclairer devant lui');
- assert.ok(source.includes('new THREE.FogExp2(0x1b2a2b,isTouch ? 0.0030 : 0.0026)'),'la forêt doit être légèrement plus claire');
+ assert.ok(source.includes('new THREE.FogExp2(0x202d2c,isTouch ? 0.00225 : 0.00195)'),'la forêt doit être légèrement plus claire');
  assert.ok(source.includes('new THREE.Points(fireflyGeo'),'des lucioles néon doivent être réparties dans les chunks');
  assert.ok(source.includes('worldColliderGrid=new Map'),'les collisions doivent être réparties dans une grille spatiale');
  assert.ok(source.includes('nearbyWorldColliders(position.x,position.z,radius+1)'),'le joueur et les ennemis ne doivent tester que les collisions proches');
@@ -280,5 +280,5 @@ test('le Titan de la faille apparaît devant le joueur avec un portail lumineux'
  assert.ok(source.includes('new THREE.HemisphereLight(0xb9d7ed,0x354a32,1.08)'),'la lumière ambiante doit éclaircir la forêt');
  assert.match(s,/new THREE.SpotLight\(0xffedcf,isTouch\?76:88,43/,'la lampe du joueur doit éclairer plus loin et plus fort');
  assert.match(s,/hand\?-.055:1.12/,'le modèle 3D doit être décalé de la paume pour éviter de se confondre avec la main');
- assert.ok(source.includes('renderer.toneMappingExposure=1.02'),'l’exposition générale doit être renforcée');
+ assert.ok(source.includes('renderer.toneMappingExposure=1.16'),'l’exposition générale doit être renforcée');
 });
