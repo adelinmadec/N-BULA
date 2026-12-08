@@ -137,6 +137,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
 
 test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés',async()=>{
  const s=await read('../game/src/main.js');
+ const a=await read('../scripts/fetch-assets.mjs');
  assert.match(s,/root\.scale\.setScalar\(2\.25\)/,'les abeilles doivent être nettement plus grandes');
  assert.match(s,/health:360,maxHealth:360/,'une abeille doit résister à de nombreux tirs de blaster');
  assert.match(s,/waveSpawnCount%2===0/,'les essaims doivent apparaître plus fréquemment');
