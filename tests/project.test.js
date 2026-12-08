@@ -208,7 +208,7 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
  assert.match(s,/playerTorch/,'un éclairage directionnel doit suivre le joueur');
  assert.match(s,/for\(let i=0;i<375;i\+\+\)/,'la densité des arbres doit être fortement augmentée');
  assert.match(s,/materialVariants=new Map/,'les matériaux des modèles doivent être partagés pour limiter la RAM');
- assert.match(s,/id!=='sci-room-large'\|\|major>1\.35/,'les collisions intérieures du modèle 79 doivent être optimisées');
+ assert.match(s,/major>\(isTouch\?1\.45:\.65\)/,'les collisions des petits maillages sont filtrées pour réduire les ralentissements');
  assert.match(s,/crosshair\.style\.display='block'/,'le viseur automatique doit apparaître près des ennemis');
  assert.match(s,/player-runner-female\.glb/,'une deuxième apparence alternative doit être incluse');
  assert.match(s,/player-hazmat\.glb/,'un personnage alternatif doit être inclus');
