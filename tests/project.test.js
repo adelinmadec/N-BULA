@@ -97,7 +97,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/raycaster\.far=420/,'le tir manuel conserve sa portée longue');
  assert.match(s,/∞ MUNITIONS/,'les munitions doivent être illimitées');
  assert.match(s,/enemySeeds\.flatMap/,'les créatures initiales sont déployées par biome');
- assert.match(s,/length:1/,'le déploiement initial reste léger avant les renforts progressifs');
+ assert.match(s,/length:2/,'chaque zone commence avec plusieurs ennemis séparés');
  assert.match(s,/function spawnReinforcement/,'les renforts doivent apparaître progressivement');
  assert.match(s,/function createBeeEnemy/,'les abeilles géantes doivent être générées en 3D sans fichier externe');
  assert.match(s,/enemy-bee/,'les abeilles géantes doivent être des ennemis actifs');
@@ -113,7 +113,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/colorSpace=THREE\.SRGBColorSpace/,'les textures GLB doivent conserver leurs couleurs originales');
  assert.match(s,/\['car-sedan',\[14,0,-25\],3\.1\]/,'la petite voiture doit être agrandie');
  assert.match(s,/worldColliders\.push/,'les obstacles du monde doivent être enregistrés');
- assert.match(s,/aggressiveSpeed=actor\.speed\*\(dist<16\?2\.45:1\.5\)/,'les monstres doivent foncer vers le joueur sans devenir trop rapides');
+ assert.match(s,/aggressiveSpeed=actor\.speed\*\(dist<16\?3\.05:2\.15\)/,'les monstres doivent foncer plus agressivement vers le joueur');
  assert.match(s,/spawnEnemyBolt\(actor\)/);
  assert.match(s,/CHARGE — /,'la charge ennemie doit afficher son type d’attaque');
  assert.match(s,/ATTAQUE — /);
@@ -125,9 +125,9 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/enemy-yeti/);
  assert.match(s,/enemy-skeleton/);
  assert.match(s,/function enemyCanSeePlayer/,'chaque ennemi doit utiliser son propre champ de vision');
- assert.match(s,/sightRange:30/,'la vision frontale doit atteindre 30 mètres');
- assert.match(s,/sightFov:110/,'la vision frontale doit être limitée par un angle');
- assert.match(s,/proximityRadius:4\.2/,'une petite zone de proximité doit détecter les joueurs proches');
+ assert.match(s,/sightRange:105/,'les ennemis doivent détecter le joueur à grande distance');
+ assert.match(s,/sightFov:360/,'les ennemis doivent détecter le joueur dans toutes les directions');
+ assert.match(s,/proximityRadius:105/,'les ennemis doivent poursuivre même quand ils approchent de loin');
  assert.match(s,/investigationDuration:4\.5/,'un ennemi doit rechercher brièvement la dernière position connue');
  assert.match(s,/actor\.aiState==='investigate'/,'un ennemi perdant le joueur doit enquêter puis se calmer');
  assert.match(s,/raycaster\.far=length/,'les murs et bâtiments doivent bloquer la vision');
@@ -138,7 +138,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
 test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés',async()=>{
  const s=await read('../game/src/main.js');
  assert.match(s,/root\.scale\.setScalar\(2\.25\)/,'les abeilles doivent être nettement plus grandes');
- assert.match(s,/health:260,maxHealth:260/,'une abeille doit résister à de nombreux tirs de blaster');
+ assert.match(s,/health:360,maxHealth:360/,'une abeille doit résister à de nombreux tirs de blaster');
  assert.match(s,/waveSpawnCount%2===0/,'les essaims doivent apparaître plus fréquemment');
  assert.match(s,/PIQÛRE DE L’ABEILLE GÉANTE/,'les abeilles doivent effectuer une attaque de piqûre');
  assert.match(s,/function makeObjectLabel/,'les objets du monde doivent recevoir un numéro visible');
@@ -175,14 +175,14 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
  assert.match(s,/function getSupportHeight/,'le joueur peut prendre appui sur les surfaces 3D');
  assert.match(s,/worldCollisionMeshes/,'les collisions utilisent les maillages réels');
  assert.match(s,/toneMappingExposure=\.92/,'la lumière doit être moins agressive');
- assert.match(s,/Math\.sin\(yaw\)\*6\.35/,'la caméra doit être légèrement rapprochée');
+ assert.match(s,/Math\.sin\(yaw\)\*cameraDistance/,'la caméra doit être réglable depuis le menu');
  assert.match(s,/weapon.getWorldQuaternion\(weaponAimWorldQ\)/,'tir axe canon');
  assert.match(s,/new THREE\.CylinderGeometry\(\.025,\.09,\.82,8\)/,'les projectiles doivent laisser une traînée plasma lumineuse');
  assert.match(s,/p\.group\.scale\.setScalar/,'les projectiles doivent pulser pendant leur trajet');
  assert.match(s,/registerWorldCollisionMesh\(rocks\)/,'les rochers doivent utiliser leur maillage réel pour les collisions');
  assert.match(s,/Number\.isFinite\(c\.radius\)/,'les troncs doivent avoir une collision circulaire');
  assert.doesNotMatch(s,/findAimTarget\(15\)/,'viseur 30 metres');
- assert.doesNotMatch(await read('../game/index.html'),/id="crosshair"/,'plus retire');
+ assert.match(await read('../game/index.html'),/id="crosshair"/,'le viseur doit apparaître automatiquement près des ennemis');
 
  assert.match(s,/playSfx\('walk'\)/,'la marche doit avoir un son');
  assert.match(s,/playSfx\('jump'\)/,'le saut doit avoir un son');
@@ -190,7 +190,7 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
  assert.match(s,/playSfx\('dodge'\)/,'l’esquive doit avoir un son');
  assert.match(s,/function spawnDodgeWind\(/,'l’esquive doit générer un effet de vent qui suit le déplacement');
  assert.match(s,/const materialPalette=/,'les modèles sans texture ni couleur doivent recevoir une palette de secours');
- assert.match(s,/const maxLive=isTouch\?48:72/,'le nombre maximal d’ennemis doit augmenter selon les capacités de l’appareil');
+ assert.match(s,/const maxLive=isTouch\?40:90/,'le nombre maximal d’ennemis doit augmenter selon les capacités de l’appareil');
  assert.match(s,/const batch=Math\.min\(maxLive-live/,'les vagues doivent grossir progressivement');
  assert.match(s,/spawnRamp=Math\.min\(30,spawnRamp\+1\)/,'chaque ennemi éliminé doit accélérer les renforts');
  assert.match(s,/reinforcementSpawner\?\.\(\)/,'le chronomètre doit déclencher les vagues');
