@@ -600,7 +600,7 @@ async function start(){
    const stinger=new THREE.Mesh(new THREE.ConeGeometry(.12,.48,10),darkMat);stinger.rotation.x=-Math.PI/2;stinger.position.z=-1.48;stinger.userData.isBeeStinger=true;root.add(stinger);
    root.scale.setScalar(2.25);root.position.set(x,terrainHeight(x,z)+2.8,z);root.userData.isBee=true;scene.add(root);
    const actor={root,id:'enemy-bee',health:360,maxHealth:360,speed:3.35,sightRange:105,sightFov:360,proximityRadius:105,investigationDuration:18,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1.1+Math.random(),activeAction:null,actions:{},beePhase:Math.random()*6.28,stinger,stingTimer:0};
-   enemyActors.push(actor);return actor;
+   addEnemyFireflies(root);enemyActors.push(actor);return actor;
   }
   function spawnReinforcement(){
    const live=enemyActors.filter(a=>a.health>0&&a.root.visible).length;
