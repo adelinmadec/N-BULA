@@ -128,7 +128,8 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/sightRange:105/,'les ennemis doivent détecter le joueur à grande distance');
  assert.match(s,/sightFov:360/,'les ennemis doivent détecter le joueur dans toutes les directions');
  assert.match(s,/proximityRadius:105/,'les ennemis doivent poursuivre même quand ils approchent de loin');
- assert.match(s,/investigationDuration:18/,'les ennemis doivent poursuivre longtemps la dernière position connue');
+ assert.match(s,/investigationDuration:26/,'les ennemis doivent poursuivre longtemps la dernière position connue');
+ assert.match(s,/actor.aiState==='search'/,'les ennemis doivent fouiller la dernière position connue avant d’abandonner');
  assert.match(s,/actor\.aiState==='investigate'/,'un ennemi perdant le joueur doit enquêter puis se calmer');
  assert.match(s,/raycaster\.far=length/,'les murs et bâtiments doivent bloquer la vision');
  assert.match(s,/spawnClock<=0/,'les vagues doivent continuer à apparaître au fil du temps');
@@ -233,4 +234,17 @@ test('la carte forêt infinie est procédurale et le moteur Three.js est embarqu
  assert.ok(source.includes('const fernCount=isTouch?28:52'),'le sous-bois doit contenir des fougères');
  assert.ok(source.includes('new THREE.FogExp2'),'la forêt doit conserver une atmosphère sombre et brumeuse');
  assert.ok(p.includes('bundle:true'),'Three.js doit être intégré dans le bundle final');
+});
+
+
+test('l’éclairage, les lucioles et les optimisations de la forêt sont actifs',async()=>{
+ const source=await read('../game/src/main.js');
+ assert.match(source,/new THREE\\.Vector3\\(-Math\\.sin\\(yaw\\),0,-Math\\.cos\\(yaw\\)\\)/,'la lampe du joueur doit éclairer devant lui');
+ assert.match(source,/new THREE\\.FogExp2\\(0x162229,isTouch \\? 0\\.0035 : 0\\.0030\\)/,'la forêt doit être légèrement plus claire');
+ assert.match(source,/new THREE\\.Points\\(fireflyGeo/,'des lucioles néon doivent être réparties dans les chunks');
+ assert.match(source,/worldColliderGrid=new Map/,'les collisions doivent être réparties dans une grille spatiale');
+ assert.match(source,/nearbyWorldColliders\\(position\\.x,position\\.z,radius\\+1\\)/,'le joueur et les ennemis ne doivent tester que les collisions proches');
+ assert.match(source,/Array\\.from\\(\\{length:isTouch\\?2:4\\},worker\\)/,'les modèles lourds doivent être chargés avec une concurrence limitée');
+ assert.match(source,/index<24\\|\\|index%3===0/,'le mobile doit charger moins de modèles décoratifs');
+ assert.match(source,/flankPhase/,'les ennemis doivent varier leur trajectoire pendant la poursuite');
 });
