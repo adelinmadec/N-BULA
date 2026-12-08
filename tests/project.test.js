@@ -278,7 +278,7 @@ test('le Titan de la faille apparaît devant le joueur avec un portail lumineux'
  assert.ok(source.includes('new THREE.PointLight(0xff315d'),'le Titan doit avoir une aura lumineuse rouge');
  assert.ok(source.includes('new THREE.TorusGeometry(4.2,.16,10,48)'),'un portail de faille visible doit accompagner le Titan');
  assert.ok(source.includes('new THREE.HemisphereLight(0xb9d7ed,0x354a32,1.08)'),'la lumière ambiante doit éclaircir la forêt');
- assert.match(s,/new THREE.SpotLight\(0xffedcf,isTouch\?76:88,43/,'la lampe du joueur doit éclairer plus loin et plus fort');
- assert.match(s,/hand\?-.055:1.12/,'le modèle 3D doit être décalé de la paume pour éviter de se confondre avec la main');
+ assert.ok(source.includes('new THREE.SpotLight(0xffedcf,isTouch?76:88,43'),'la lampe du joueur doit éclairer plus loin et plus fort');
+ assert.ok(source.includes('hand?-.055:1.12'),'le modèle 3D doit être décalé de la paume pour éviter de se confondre avec la main');
  assert.ok(source.includes('renderer.toneMappingExposure=1.16'),'l’exposition générale doit être renforcée');
 });
