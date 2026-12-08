@@ -96,8 +96,10 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/findAimTarget\(30\)/,'la visée automatique doit atteindre 30 mètres');
  assert.match(s,/raycaster\.far=420/,'le tir manuel conserve sa portée longue');
  assert.match(s,/∞ MUNITIONS/,'les munitions doivent être illimitées');
- assert.match(s,/enemySeeds\.flatMap/,'les créatures initiales sont déployées par biome');
- assert.match(s,/length:2/,'chaque zone commence avec plusieurs ennemis séparés');
+ assert.match(s,/const enemyRoster=\[\s*\{id:'enemy-alien',pos:\[0,0,-27\]/,'un seul ennemi doit être déployé au départ');
+ assert.match(s,/aiState:'chase',lastKnownPlayerPosition:player\.position\.clone\(\)/,'le premier ennemi doit attaquer immédiatement');
+ assert.match(s,/pendingReinforcements\+=3/,'trois renforts doivent être programmés après chaque élimination');
+ assert.match(s,/reinforcementBusy\|\|pendingReinforcements<=0/,'les renforts doivent arriver un par un');
  assert.match(s,/function spawnReinforcement/,'les renforts doivent apparaître progressivement');
  assert.match(s,/function createBeeEnemy/,'les abeilles géantes doivent être générées en 3D sans fichier externe');
  assert.match(s,/enemy-bee/,'les abeilles géantes doivent être des ennemis actifs');
@@ -144,7 +146,7 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
  const h=await read('../game/index.html');
  assert.match(s,/root\.scale\.setScalar\(2\.25\)/,'les abeilles doivent être nettement plus grandes');
  assert.match(s,/health:360,maxHealth:360/,'une abeille doit résister à de nombreux tirs de blaster');
- assert.match(s,/waveSpawnCount%2===0/,'les essaims doivent apparaître plus fréquemment');
+ assert.match(s,/waveSpawnCount%4===0/,'les abeilles géantes doivent rejoindre progressivement les vagues');
  assert.match(s,/PIQÛRE DE L’ABEILLE GÉANTE/,'les abeilles doivent effectuer une attaque de piqûre');
  assert.match(s,/function makeObjectLabel/,'les objets du monde doivent recevoir un numéro visible');
  assert.match(s,/INDEX DES OBJETS 3D/,'un index doit permettre de signaler les objets par numéro');
