@@ -128,7 +128,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/sightRange:105/,'les ennemis doivent détecter le joueur à grande distance');
  assert.match(s,/sightFov:360/,'les ennemis doivent détecter le joueur dans toutes les directions');
  assert.match(s,/proximityRadius:105/,'les ennemis doivent poursuivre même quand ils approchent de loin');
- assert.match(s,/investigationDuration:4\.5/,'un ennemi doit rechercher brièvement la dernière position connue');
+ assert.match(s,/investigationDuration:18/,'les ennemis doivent poursuivre longtemps la dernière position connue');
  assert.match(s,/actor\.aiState==='investigate'/,'un ennemi perdant le joueur doit enquêter puis se calmer');
  assert.match(s,/raycaster\.far=length/,'les murs et bâtiments doivent bloquer la vision');
  assert.match(s,/spawnClock<=0/,'les vagues doivent continuer à apparaître au fil du temps');
@@ -170,7 +170,7 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
  assert.match(s,/monster-bat/,'une chauve-souris géante doit rejoindre les ennemis');
  assert.match(s,/const MAX_HEALTH=100/,'la santé maximale doit rester limitée');
  assert.match(s,/health=85/,'la partie commence avec une santé plus modérée');
- assert.match(s,/health\+25/,'les kits médicaux restaurent une quantité raisonnable de santé');
+ assert.match(s,/health\+35/,'les kits médicaux restaurent une quantité raisonnable de santé');
  assert.match(s,/Math\.random\(\)<\.38/,'les ennemis peuvent laisser tomber des kits médicaux');
  assert.match(s,/function getSupportHeight/,'le joueur peut prendre appui sur les surfaces 3D');
  assert.match(s,/worldCollisionMeshes/,'les collisions utilisent les maillages réels');
