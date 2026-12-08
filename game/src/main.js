@@ -149,6 +149,7 @@ const loader=new GLTFLoader();
 const mixers=[];
 const worldColliders=[];
 const worldOccluders=[];
+const worldOccluderGrid=new Map();
 const worldCollisionMeshes=[];
 const worldCollisionGrid=new Map();
 const COLLISION_CELL=24;
@@ -157,8 +158,23 @@ function colliderBounds(c){return Number.isFinite(c.radius)?{minX:c.x-c.radius,m
 function registerWorldCollider(c){worldColliders.push(c);const b=colliderBounds(c);for(let x=Math.floor(b.minX/COLLISION_CELL);x<=Math.floor(b.maxX/COLLISION_CELL);x++)for(let z=Math.floor(b.minZ/COLLISION_CELL);z<=Math.floor(b.maxZ/COLLISION_CELL);z++){const key=x+','+z;let bucket=worldColliderGrid.get(key);if(!bucket){bucket=[];worldColliderGrid.set(key,bucket);}bucket.push(c);}}
 function unregisterWorldCollider(c){const i=worldColliders.indexOf(c);if(i>=0)worldColliders.splice(i,1);const b=colliderBounds(c);for(let x=Math.floor(b.minX/COLLISION_CELL);x<=Math.floor(b.maxX/COLLISION_CELL);x++)for(let z=Math.floor(b.minZ/COLLISION_CELL);z<=Math.floor(b.maxZ/COLLISION_CELL);z++){const bucket=worldColliderGrid.get(x+','+z);if(!bucket)continue;const at=bucket.indexOf(c);if(at>=0)bucket.splice(at,1);}}
 function nearbyWorldColliders(x,z,range){const found=new Set();for(let cx=Math.floor((x-range)/COLLISION_CELL);cx<=Math.floor((x+range)/COLLISION_CELL);cx++)for(let cz=Math.floor((z-range)/COLLISION_CELL);cz<=Math.floor((z+range)/COLLISION_CELL);cz++)for(const c of worldColliderGrid.get(cx+','+cz)||[])found.add(c);return found;}
-function registerWorldCollisionMesh(mesh){
- const entry={mesh,box:new THREE.Box3().setFromObject(mesh)};worldCollisionMeshes.push(entry);
+function registerWorldOccluder(mesh,box){
+ worldOccluders.push(mesh);const bounds=box||new THREE.Box3().setFromObject(mesh);
+ for(let x=Math.floor(bounds.min.x/COLLISION_CELL);x<=Math.floor(bounds.max.x/COLLISION_CELL);x++)for(let z=Math.floor(bounds.min.z/COLLISION_CELL);z<=Math.floor(bounds.max.z/COLLISION_CELL);z++){const key=x+','+z;let bucket=worldOccluderGrid.get(key);if(!bucket){bucket=[];worldOccluderGrid.set(key,bucket);}bucket.push(mesh);}
+}
+function intersectWorldOccluders(origin,direction,maxDistance){
+ if(!worldOccluders.length)return [];
+ const endX=origin.x+direction.x*maxDistance,endZ=origin.z+direction.z*maxDistance;
+ const minX=Math.floor(Math.min(origin.x,endX)/COLLISION_CELL),maxX=Math.floor(Math.max(origin.x,endX)/COLLISION_CELL);
+ const minZ=Math.floor(Math.min(origin.z,endZ)/COLLISION_CELL),maxZ=Math.floor(Math.max(origin.z,endZ)/COLLISION_CELL);
+ const candidates=new Set();
+ for(let x=minX;x<=maxX;x++)for(let z=minZ;z<=maxZ;z++)for(const mesh of worldOccluderGrid.get(x+','+z)||[])candidates.add(mesh);
+ if(!candidates.size)return [];
+ raycaster.set(origin,direction);raycaster.far=maxDistance;
+ return raycaster.intersectObjects([...candidates],false);
+}
+function registerWorldCollisionMesh(mesh,box=null){
+ const entry={mesh,box:box||new THREE.Box3().setFromObject(mesh)};worldCollisionMeshes.push(entry);
  for(let x=Math.floor(entry.box.min.x/COLLISION_CELL);x<=Math.floor(entry.box.max.x/COLLISION_CELL);x++)for(let z=Math.floor(entry.box.min.z/COLLISION_CELL);z<=Math.floor(entry.box.max.z/COLLISION_CELL);z++){const key=x+','+z;let bucket=worldCollisionGrid.get(key);if(!bucket){bucket=[];worldCollisionGrid.set(key,bucket);}bucket.push(entry);}
 }
 function nearbyWorldCollisionMeshes(x,z,range=2){
@@ -339,20 +355,20 @@ async function loadWorld(){
    if(!templatePromise){templatePromise=loadGLB('./assets/world/'+id+'.glb').then(g=>g.scene);templates.set(id,templatePromise);}
    const template=await templatePromise;
    const model=template.clone(true);
-   if(id==='sci-room-large'&&isTouch){const trim=[];model.traverse(o=>{if(o.isMesh){const b=new THREE.Box3().setFromObject(o),d=b.getSize(new THREE.Vector3());if(Math.max(d.x,d.y,d.z)<.42)trim.push(o);}});trim.forEach(o=>o.parent?.remove(o));}
+   if(id==='sci-room-large'){model.updateMatrixWorld(true);const trim=[];model.traverse(o=>{if(o.isMesh){const b=new THREE.Box3().setFromObject(o),d=b.getSize(new THREE.Vector3());if(Math.max(d.x,d.y,d.z)<(isTouch?1.05:.5))trim.push(o);}});trim.forEach(o=>o.parent?.remove(o));}
    const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
    const max=Math.max(size.x,size.y,size.z)||1;
    model.scale.setScalar(scale*1.7/max);
    model.position.set(pos[0],terrainHeight(pos[0],pos[2])+pos[1],pos[2]);
    const materialPalette={tree:[0x426b43,0x557b46,0x6b7542],rock:[0x77766d,0x8b7966,0x625f59],building:[0x9a9a91,0x777f86,0xb3a58e],car:[0x2e6f9d,0x9d3030,0xc4a63e],sci:[0x477b91,0x667b9d,0x8b9da8],plant:[0x477c48,0x6c8b43,0x8a9a4c],default:[0x7d8987,0x9a8b75,0x667b83]};
    const palette=/tree|palm|cactus|bush/i.test(id)?materialPalette.tree:/rock|cliff|meteor|waterfall/i.test(id)?materialPalette.rock:/building|factory|hangar|room|tower|wall|bridge/i.test(id)?materialPalette.building:/car|truck/i.test(id)?materialPalette.car:/sci|space|turret|generator|computer/i.test(id)?materialPalette.sci:/grass|plant/i.test(id)?materialPalette.plant:materialPalette.default;
-   let meshIndex=0;model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch&&id!=='sci-room-large';o.receiveShadow=!isTouch;const mats=Array.isArray(o.material)?o.material:[o.material];const fixed=mats.map(mat=>{if(!mat)return mat;const key=id+':'+mat.uuid;let m=materialVariants.get(key);if(!m){m=mat.clone();for(const prop of ['map','emissiveMap'])if(m[prop])m[prop].colorSpace=THREE.SRGBColorSpace;const color=m.color;if(!m.map&&color&&color.r>.88&&color.g>.88&&color.b>.88){const vehicleColors={'car-sedan':0x315f86,'car-suv':0x3f684a,'car-police':0xe0e5eb,'truck':0xb17b3c};const hex=vehicleColors[id]||palette[meshIndex++%palette.length];m.color.setHex(/^car-/.test(id)?(vehicleColors[id]||0x477b91):hex);}if(id==='sci-miner-craft'&&!m.map){m.color.lerp(new THREE.Color(0x6e9bb5),.62);m.emissive?.setHex(0x173348);m.emissiveIntensity=.32;}if(/^car-/.test(id)){m.toneMapped=true;m.envMapIntensity=1;}m.needsUpdate=true;materialVariants.set(key,m);}return m;});o.material=Array.isArray(o.material)?fixed:fixed[0];}});
+   let meshIndex=0;model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch&&id!=='sci-room-large';o.receiveShadow=!isTouch&&id!=='sci-room-large';const mats=Array.isArray(o.material)?o.material:[o.material];const fixed=mats.map(mat=>{if(!mat)return mat;const key=id+':'+mat.uuid;let m=materialVariants.get(key);if(!m){m=mat.clone();for(const prop of ['map','emissiveMap'])if(m[prop])m[prop].colorSpace=THREE.SRGBColorSpace;const color=m.color;if(!m.map&&color&&color.r>.88&&color.g>.88&&color.b>.88){const vehicleColors={'car-sedan':0x315f86,'car-suv':0x3f684a,'car-police':0xe0e5eb,'truck':0xb17b3c};const hex=vehicleColors[id]||palette[meshIndex++%palette.length];m.color.setHex(/^car-/.test(id)?(vehicleColors[id]||0x477b91):hex);}if(id==='sci-miner-craft'&&!m.map){m.color.lerp(new THREE.Color(0x6e9bb5),.62);m.emissive?.setHex(0x173348);m.emissiveIntensity=.32;}if(/^car-/.test(id)){m.toneMapped=true;m.envMapIntensity=1;}m.needsUpdate=true;materialVariants.set(key,m);}return m;});o.material=Array.isArray(o.material)?fixed:fixed[0];}});
    scene.add(model);
    const worldBox=new THREE.Box3().setFromObject(model),worldSize=worldBox.getSize(new THREE.Vector3());
    objectRegistry.push({number:index+1,id,position:model.position.clone(),size:worldSize.clone()});
    makeObjectLabel(index+1,id,new THREE.Vector3(pos[0],worldBox.getCenter(new THREE.Vector3()).y+Math.min(1.6,worldSize.y*.22),pos[2]));
    model.updateMatrixWorld(true);
-   model.traverse(o=>{if(o.isMesh){const box=new THREE.Box3().setFromObject(o),size=box.getSize(new THREE.Vector3()),major=Math.max(size.x,size.y,size.z);if(major>(isTouch?1.45:.65)){worldOccluders.push(o);if(!/(grass|small-bush|decal|leaf|foliage)/i.test(id))registerWorldCollisionMesh(o);}}});
+   model.traverse(o=>{if(o.isMesh){const box=new THREE.Box3().setFromObject(o),size=box.getSize(new THREE.Vector3()),major=Math.max(size.x,size.y,size.z),occluderMin=id==='sci-room-large'?(isTouch?2.4:1.35):(isTouch?1.45:.65),collisionMin=id==='sci-room-large'?2.8:occluderMin;if(major>occluderMin)registerWorldOccluder(o,box);if(major>collisionMin&&!/(grass|small-bush|decal|leaf|foliage)/i.test(id))registerWorldCollisionMesh(o,box);}});
 
   }catch(error){console.warn('Asset décor ignoré :',id,error);}
  }}
@@ -733,7 +749,7 @@ function findAimTarget(maxRange=420){
   const cameraDistance=to.length();
   if(cameraDistance<.5)continue;
   raycaster.set(camera.position,to.normalize());raycaster.far=cameraDistance;
-  const blockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
+  const blockers=intersectWorldOccluders(camera.position,to.clone().normalize(),cameraDistance);
   if(blockers.length&&blockers[0].distance<cameraDistance-.8)continue;
   nearest={actor,center,distance:cameraDistance,playerDistance:distance};
   nearestDistance=distance;
@@ -801,7 +817,7 @@ function fire(){
  const flashLight=new THREE.PointLight(0x65dfff,5,4);flashLight.position.copy(origin);scene.add(flashLight);setTimeout(()=>scene.remove(flashLight),85);
  raycaster.set(origin,aim);raycaster.far=420;
  const targets=liveEnemies.length?raycaster.intersectObjects(liveEnemies.map(a=>a.root),true):[];
- const blockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
+ const blockers=intersectWorldOccluders(origin,aim,420);
  const nearestTarget=targets[0]||null,nearestBlocker=blockers[0]||null;
  const rayHit=nearestTarget&&(!nearestBlocker||nearestTarget.distance<nearestBlocker.distance)?liveEnemies.find(a=>{let o=nearestTarget.object;while(o){if(o===a.root)return true;o=o.parent;}return false;}):null;
  const assistedShotDistance=assistedTarget?origin.distanceTo(assistedTarget.center):Infinity;
@@ -900,7 +916,7 @@ function enemyCanSeePlayer(actor,delta,distance,dt=0){
  const ray=target.clone().sub(eye),length=ray.length();
  if(length<.01){actor.cachedCanSeePlayer=true;return true;}
  raycaster.set(eye,ray.normalize());raycaster.far=length;
- const blockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
+ const blockers=intersectWorldOccluders(eye,ray.normalize(),length);
  actor.cachedCanSeePlayer=!blockers.length||blockers[0].distance>=length-.45;
  return actor.cachedCanSeePlayer;
 }
