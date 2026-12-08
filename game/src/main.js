@@ -121,7 +121,7 @@ function buildTerrainChunk(cx,cz){
  const fireflyPositions=[],fireflyColors=[],fireflyCount=isTouch?30:54,neonPalette=[new THREE.Color(0x66ffd1),new THREE.Color(0x78dfff),new THREE.Color(0xc0ff72),new THREE.Color(0xffd477)];
  for(let i=0;i<fireflyCount;i++){const x=cx*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE,z=cz*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE,y=terrainHeight(x,z)+.45+rand()*2.15,c=neonPalette[Math.floor(rand()*neonPalette.length)];fireflyPositions.push(x,y,z);fireflyColors.push(c.r,c.g,c.b);}
  const fireflyGeo=new THREE.BufferGeometry();fireflyGeo.setAttribute('position',new THREE.Float32BufferAttribute(fireflyPositions,3));fireflyGeo.setAttribute('color',new THREE.Float32BufferAttribute(fireflyColors,3));
- const fireflies=new THREE.Points(fireflyGeo,new THREE.PointsMaterial({size:isTouch?.12:.16,vertexColors:true,transparent:true,opacity:.82,blending:THREE.AdditiveBlending,depthWrite:false,sizeAttenuation:true}));fireflies.frustumCulled=true;group.add(fireflies);fireflyClouds.push({points:fireflies,phase:rand()*Math.PI*2});
+ const fireflies=new THREE.Points(fireflyGeo,new THREE.PointsMaterial({size:isTouch ? 0.12 : 0.16,vertexColors:true,transparent:true,opacity:.82,blending:THREE.AdditiveBlending,depthWrite:false,sizeAttenuation:true}));fireflies.frustumCulled=true;group.add(fireflies);fireflyClouds.push({points:fireflies,phase:rand()*Math.PI*2});
  function addInstances(geometry,material,matrices,cast=false){
   if(!matrices.length)return;
   const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);
