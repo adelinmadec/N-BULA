@@ -265,3 +265,16 @@ test('le modèle 3D n°79 est allégé et les raycasts utilisent une grille spat
  assert.ok(source.includes('function intersectWorldOccluders('),'les tirs et la vision doivent interroger uniquement les obstacles sur leur secteur');
  assert.doesNotMatch(source,/intersectObjects\(worldOccluders/,'aucun raycast ne doit parcourir tous les obstacles du monde');
 });
+
+
+test('le Titan de la faille apparaît devant le joueur avec un portail lumineux',async()=>{
+ const source=await read('../game/src/main.js');
+ assert.ok(source.includes('let bossClock=28,bossSpawnPending=false'),'le Titan doit arriver assez tôt');
+ assert.ok(source.includes('const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw))'),'le Titan doit apparaître dans le champ avant du joueur');
+ assert.ok(source.includes("loadActor('./assets/world/monster-dragon.glb',spawnPosition,10.5)"),'le modèle du Titan doit être chargé à une taille visible');
+ assert.ok(source.includes('addEnemyFireflies(actor.root)'),'le Titan doit être entouré de lumières');
+ assert.ok(source.includes('new THREE.PointLight(0xff315d'),'le Titan doit avoir une aura lumineuse rouge');
+ assert.ok(source.includes('new THREE.TorusGeometry(4.2,.16,10,48)'),'un portail de faille visible doit accompagner le Titan');
+ assert.ok(source.includes('new THREE.HemisphereLight(0xa6c8df,0x253b2a,.82)'),'la forêt doit être plus claire');
+ assert.ok(source.includes('renderer.toneMappingExposure=1.02'),'l’exposition générale doit être renforcée');
+});
