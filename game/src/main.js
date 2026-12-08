@@ -379,7 +379,7 @@ let player=null,playerMixer=null,playerActions={},activePlayerAction=null,active
 const playerCharacters={soldier:'./assets/characters/player.glb',hazmat:'./assets/characters/player-hazmat.glb',runner:'./assets/characters/player-runner-female.glb'};
 let selectedCharacter=localStorage.getItem('nebula-player-character')||'soldier';
 const weaponModels=new Map();
-const enemyActors=[];const activeProjectiles=[];let defeatedEnemies=0;let spawnClock=5.5,reinforcementSpawner=null;
+const enemyActors=[];const activeProjectiles=[];let defeatedEnemies=0,pendingReinforcements=0;let spawnClock=5.5,reinforcementSpawner=null;
 const MAX_HEALTH=100;
 let yaw=0,pitch=.12,health=85,verticalVelocity=0,onGround=true,lastShotAt=0,shotCooldown=.28,shootTimer=0;
 let jumpsRemaining=2,dodgeAirUsed=false,cameraDistance=6.35,cameraHeight=2.95;
@@ -641,33 +641,19 @@ async function start(){
   setStatus('Placement des armes et du ravitaillement…');
   await spawnPickups();
   setStatus('Déploiement des adversaires…');
-  const enemySeeds=[
-   {id:'enemy-alien',pos:[-9,0,-17],height:1.9,speed:1.55,hp:160},
-   {id:'enemy-demon',pos:[9,0,-22],height:2.15,speed:1.45,hp:190},
-   {id:'enemy-orc',pos:[0,0,-31],height:2.05,speed:1.35,hp:220},
-   {id:'enemy-alien',pos:[-205,0,-190],height:1.9,speed:1.55,hp:175},
-   {id:'enemy-demon',pos:[220,0,210],height:2.15,speed:1.5,hp:220},
-   {id:'enemy-orc',pos:[-215,0,205],height:2.05,speed:1.4,hp:235},
-   {id:'enemy-yeti',pos:[230,0,-205],height:2.35,speed:1.35,hp:270},
-   {id:'enemy-skeleton',pos:[20,0,260],height:1.95,speed:1.65,hp:150},
-   {id:'monster-dragon',pos:[-75,0,260],height:3.1,speed:1.25,hp:320},
-   {id:'monster-slime',pos:[5,0,290],height:1.65,speed:1.15,hp:185},
-   {id:'monster-bat',pos:[-115,0,220],height:1.35,speed:2.0,hp:135}
+  // Un seul adversaire est déployé au départ ; les renforts suivent les éliminations.
+  const enemyRoster=[
+   {id:'enemy-alien',pos:[0,0,-27],height:1.9,speed:1.9,hp:190,alertRadius:220}
   ];
-  // La première vague est volontairement légère ; les renforts arrivent ensuite.
-  const enemyRoster=enemySeeds.flatMap((seed,index)=>Array.from({length:2},(_,n)=>{
-   const angle=(n/2)*Math.PI*2+index*.71,radius=11+n*9;
-   return {...seed,pos:[seed.pos[0]+Math.cos(angle)*radius,0,seed.pos[2]+Math.sin(angle)*radius],hp:Math.round(seed.hp*1.42),alertRadius:110};
-  }));
   setStatus('Déploiement de '+enemyRoster.length+' créatures agressives…');
   const actors=await Promise.all(enemyRoster.map(spec=>loadActor('./assets/world/'+spec.id+'.glb',new THREE.Vector3(...spec.pos),spec.height)));
   actors.forEach((actor,i)=>{
    const spec=enemyRoster[i],enemyActor={...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,sightRange:105,sightFov:250,proximityRadius:7,investigationDuration:26,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.5+Math.random()*.9,activeAction:null,rushTimer:0};
    actor.root.position.y=terrainHeight(actor.root.position.x,actor.root.position.z);addEnemyFireflies(actor.root);enemyActors.push(enemyActor);setActorMotion(actor.actions,false,'enemy',enemyActor);
   });
-  // Essaims progressifs : les ennemis réapparaissent depuis les différents biomes.
+  // Les renforts apparaissent un par un autour du joueur, à des angles différents.
   const spawnSites=[[-205,-205], [220,215], [-215,205], [230,-205], [20,260], [0,-70]];
-  let waveSpawnCount=0;
+  let waveSpawnCount=0,reinforcementBusy=false;
   function createBeeEnemy(x,z){
    const root=new THREE.Group();
    const bodyMat=new THREE.MeshStandardMaterial({color:0xf3bd25,roughness:.62});
@@ -694,25 +680,34 @@ async function start(){
    const actor={root,id:'enemy-bee',health:360,maxHealth:360,speed:3.35,sightRange:105,sightFov:250,proximityRadius:7,investigationDuration:18,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1.1+Math.random(),activeAction:null,actions:{},beePhase:Math.random()*6.28,stinger,stingTimer:0};
    addEnemyFireflies(root);enemyActors.push(actor);return actor;
   }
-  function spawnReinforcement(){
+  async function spawnReinforcement(){
    const live=enemyActors.filter(a=>a.health>0&&a.root.visible).length;
+   if(reinforcementBusy||pendingReinforcements<=0||live>=4||gameOver)return;
+   reinforcementBusy=true;pendingReinforcements--;
    const site=spawnSites[waveSpawnCount%spawnSites.length];waveSpawnCount++;
-   const angle=Math.random()*Math.PI*2,dist=30+Math.random()*22;
-   const x=THREE.MathUtils.clamp(player.position.x+Math.cos(angle)*dist,-285,285);
-   const z=THREE.MathUtils.clamp(player.position.z+Math.sin(angle)*dist,-285,285);
-   const maxLive=isTouch?40:90;if(live>=maxLive)return;
-   const ramp=Math.min(1,(survivalSeconds/150)+(spawnRamp/24));const batch=Math.min(maxLive-live,4+Math.floor(ramp*5)+(defeatedEnemies>=8?2:0));
-   if(waveSpawnCount%2===0){for(let n=0;n<batch;n++){const a=angle+n*2.399,d=12+Math.floor(n/5)*5;createBeeEnemy(THREE.MathUtils.clamp(x+Math.cos(a)*d,-285,285),THREE.MathUtils.clamp(z+Math.sin(a)*d,-285,285));}message.textContent='ESSAIM HOSTILE : '+batch+' abeille(s) géante(s) repérée(s) !';return;}
-   const types=['enemy-alien','enemy-demon','enemy-orc','enemy-skeleton','enemy-yeti','monster-dragon','monster-slime','monster-bat'];
-   for(let n=0;n<batch;n++){const id=types[Math.floor(Math.random()*types.length)],a=angle+n*2.399,d=12+Math.floor(n/5)*6,sx=THREE.MathUtils.clamp(x+Math.cos(a)*d,-285,285),sz=THREE.MathUtils.clamp(z+Math.sin(a)*d,-285,285);
-   loadActor('./assets/world/'+id+'.glb',new THREE.Vector3(sx,terrainHeight(sx,sz),sz),id==='enemy-yeti'?2.35:id==='monster-dragon'?3.1:id==='monster-slime'?1.65:id==='monster-bat'?1.35:2.0).then(actor=>{
-    const spec={ 'enemy-alien':[1.55,165],'enemy-demon':[1.5,205],'enemy-orc':[1.4,235],'enemy-skeleton':[1.7,150],'enemy-yeti':[1.3,260],'monster-dragon':[1.25,320],'monster-slime':[1.15,185],'monster-bat':[2.0,135]}[id];
-    const enemy={...actor,id,health:Math.round(spec[1]*1.4),maxHealth:Math.round(spec[1]*1.4),speed:spec[0]*1.22,sightRange:105,sightFov:250,proximityRadius:7,investigationDuration:18,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1+Math.random(),activeAction:null};
-    addEnemyFireflies(actor.root);enemyActors.push(enemy);setActorMotion(actor.actions,false,'enemy',enemy);
-   }).catch(err=>console.warn('Renfort non chargé',id,err));}
+   const angle=Math.random()*Math.PI*2,dist=24+Math.random()*9;
+   const sx=THREE.MathUtils.clamp(player.position.x+Math.cos(angle)*dist,-285,285);
+   const sz=THREE.MathUtils.clamp(player.position.z+Math.sin(angle)*dist,-285,285);
+   try{
+    if(waveSpawnCount%4===0){
+     const bee=createBeeEnemy(sx,sz);bee.aiState='chase';bee.lastKnownPlayerPosition=player.position.clone();bee.sightRange=240;bee.sightFov=360;
+     bee.root.rotation.y=Math.atan2(player.position.x-sx,player.position.z-sz);
+     message.textContent='ALERTE — UNE ABEILLE GÉANTE APPROCHE !';
+    }else{
+     const types=['enemy-alien','enemy-demon','enemy-orc','enemy-skeleton','enemy-yeti','monster-dragon','monster-slime','monster-bat'];
+     const id=types[Math.floor(Math.random()*types.length)];
+     const spec={'enemy-alien':[1.9,190,1.9],'enemy-demon':[1.75,220,2.15],'enemy-orc':[1.65,250,2.05],'enemy-skeleton':[1.95,170,1.95],'enemy-yeti':[1.55,280,2.35],'monster-dragon':[1.45,340,3.1],'monster-slime':[1.35,205,1.65],'monster-bat':[2.2,155,1.35]}[id];
+     const actor=await loadActor('./assets/world/'+id+'.glb',new THREE.Vector3(sx,terrainHeight(sx,sz),sz),spec[2]);
+     const enemy={...actor,id,health:spec[1],maxHealth:spec[1],speed:spec[0],sightRange:240,sightFov:360,proximityRadius:9,investigationDuration:30,aiState:'chase',lastKnownPlayerPosition:player.position.clone(),investigationTimer:30,attackCooldown:.35,activeAction:null};
+     actor.root.rotation.y=Math.atan2(player.position.x-sx,player.position.z-sz);
+     addEnemyFireflies(actor.root);enemyActors.push(enemy);setActorMotion(actor.actions,false,'enemy',enemy);
+     message.textContent='ENNEMI REPÉRÉ — IL FONCE SUR VOUS !';
+    }
+   }catch(err){console.warn('Renfort non chargé',err);pendingReinforcements++;}
+   finally{reinforcementBusy=false;}
   }
   reinforcementSpawner=spawnReinforcement;
-  createBeeEnemy(-6,-26);createBeeEnemy(7,-34);createBeeEnemy(-205,-180);spawnClock=2.2;
+  pendingReinforcements=0;spawnClock=1.6;
   // Restauration de la dernière sauvegarde locale après le chargement des acteurs initiaux.
   try{const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(saved?.version===2){if(Array.isArray(saved.player))player.position.set(...saved.player);health=THREE.MathUtils.clamp(Number(saved.health??100),0,100);inventory.med=Math.max(0,Number(saved.inventory?.med)||0);inventory.ammo=Math.max(0,Number(saved.inventory?.ammo)||0);activeMission=['survie','reconquete','essaim'].includes(saved.mission)?saved.mission:'survie';missionCompleted=!!saved.missionCompleted;missionKills=Number(saved.missionKills)||0;beeKills=Number(saved.beeKills)||0;defeatedEnemies=Number(saved.defeatedEnemies)||0;survivalSeconds=Number(saved.survivalSeconds)||0;for(const id of saved.unlockedWeapons||[])if(weaponSpecs[id])unlockedWeapons.add(id);if(weaponSpecs[saved.currentWeapon]&&unlockedWeapons.has(saved.currentWeapon)){currentWeapon=saved.currentWeapon;void selectWeaponVisual(currentWeapon);}if(Array.isArray(saved.enemies)){for(let i=0;i<saved.enemies.length;i++){const e=saved.enemies[i];let actor=enemyActors[i];if(!actor&&e.isBee)actor=createBeeEnemy(e.x,e.z);if(!actor&&!e.isBee){try{const loaded=await loadActor('./assets/world/'+e.id+'.glb',new THREE.Vector3(e.x,e.y,e.z),e.id==='enemy-yeti'?2.35:2);actor={...loaded,id:e.id,health:e.health,maxHealth:e.maxHealth,speed:1.5,sightRange:105,sightFov:250,proximityRadius:7,investigationDuration:26,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1,activeAction:null};enemyActors.push(actor);}catch(err){console.warn('Acteur sauvegardé non restauré',e.id,err);}}if(!actor)continue;actor.root.position.set(e.x,e.y,e.z);actor.health=Number(e.health)||0;actor.maxHealth=Number(e.maxHealth)||actor.maxHealth;actor.root.visible=e.visible!==false&&actor.health>0;}}updateHealthHud();}}catch(e){console.warn('Sauvegarde ignorée',e);}
   camera.position.set(0,4.5,8);camera.lookAt(0,1.2,0);
@@ -850,7 +845,7 @@ function fire(){
   impact.add(flash);
   for(let i=0;i<8;i++){const spark=new THREE.Mesh(new THREE.SphereGeometry(.025,5,5),new THREE.MeshBasicMaterial({color:0xffe4a1}));spark.position.set((Math.random()-.5)*.42,(Math.random()-.5)*.42,(Math.random()-.5)*.42);impact.add(spark);}
   setTimeout(()=>{scene.remove(impact);impact.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});},450);
-  if(hit.health<=0){playSfx('monsterDeath',hit.root.position);spawnEnemyExplosion(hit.root.position);hit.root.visible=false;defeatedEnemies++;spawnRamp=Math.min(30,spawnRamp+1);missionKills++;if(hit.id==='enemy-bee')beeKills++;comboClock=8;killCombo++;const points=hit.isBoss?1200:hit.id==='enemy-bee'?180:100;score+=points*(killCombo>=10?3:killCombo>=5?2:1);combatRank=1+Math.floor(score/1000);spawnEnemyDrop(hit.root.position);if(hit.isBoss){bossActive=false;bossClock=125;health=Math.min(MAX_HEALTH,health+35);updateHealthHud();unlockedWeapons.add('rifle');equip('rifle');score+=500;combatRank=1+Math.floor(score/1000);message.textContent='TITAN ABATTU ! +35 PV · FUSIL DÉBLOQUÉ · BONUS +500 XP';spawnEnemyDrop(hit.root.position.clone().add(new THREE.Vector3(2,0,0)));}else message.textContent='CRÉATURE ÉLIMINÉE — '+defeatedEnemies+'/'+enemyActors.length;updateMissionCard();updateCombatHud();if((activeMission==='reconquete'&&missionKills>=25)||(activeMission==='essaim'&&beeKills>=12)||(activeMission==='survie'&&survivalSeconds>=300))completeMission();saveGame();}
+  if(hit.health<=0){playSfx('monsterDeath',hit.root.position);spawnEnemyExplosion(hit.root.position);hit.root.visible=false;if(!hit.isBoss&&reinforcementSpawner)pendingReinforcements+=3;defeatedEnemies++;spawnRamp=Math.min(30,spawnRamp+1);missionKills++;if(hit.id==='enemy-bee')beeKills++;comboClock=8;killCombo++;const points=hit.isBoss?1200:hit.id==='enemy-bee'?180:100;score+=points*(killCombo>=10?3:killCombo>=5?2:1);combatRank=1+Math.floor(score/1000);spawnEnemyDrop(hit.root.position);if(hit.isBoss){bossActive=false;bossClock=125;health=Math.min(MAX_HEALTH,health+35);updateHealthHud();unlockedWeapons.add('rifle');equip('rifle');score+=500;combatRank=1+Math.floor(score/1000);message.textContent='TITAN ABATTU ! +35 PV · FUSIL DÉBLOQUÉ · BONUS +500 XP';spawnEnemyDrop(hit.root.position.clone().add(new THREE.Vector3(2,0,0)));}else message.textContent='CRÉATURE ÉLIMINÉE — '+defeatedEnemies+'/'+enemyActors.length;updateMissionCard();updateCombatHud();if((activeMission==='reconquete'&&missionKills>=25)||(activeMission==='essaim'&&beeKills>=12)||(activeMission==='survie'&&survivalSeconds>=300))completeMission();saveGame();}
   else message.textContent=hit.id.toUpperCase()+' — '+hit.health+'/'+hit.maxHealth+' PV';
   if(defeatedEnemies>0&&defeatedEnemies%10===0)message.textContent='SÉRIE DE '+defeatedEnemies+' CRÉATURES ÉLIMINÉES — les renforts continuent !';
  }else message.textContent='Tir manqué';
@@ -1061,7 +1056,7 @@ async function selectWeaponVisual(id){
 function equip(id){if(!weaponSpecs[id])return;playSfx('weaponSwitch');if(!unlockedWeapons.has(id)){message.textContent='ARME VERROUILLÉE — récupérez-la sur le terrain';return;}if(currentWeapon===id){void selectWeaponVisual(id);return;}currentWeapon=id;ammo=Math.min(ammo,weaponSpecs[id].mag);reloading=false;void selectWeaponVisual(id);updateAmmoHud();message.textContent='ARME ÉQUIPÉE : '+weaponSpecs[id].label;}
 function cycleWeapon(){const available=weaponOrder.filter(id=>unlockedWeapons.has(id));if(available.length<2){message.textContent='Trouvez une arme pour la débloquer';return;}const i=available.indexOf(currentWeapon);equip(available[(i+1)%available.length]);}
 canvas.addEventListener('click',()=>{if(!isTouch)canvas.requestPointerLock?.();});
-window.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas){yaw-=e.movementX*.0025;pitch=THREE.MathUtils.clamp(pitch+e.movementY*.002,-.85,1.2);}});
+window.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas){yaw-=e.movementX*.0025;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.002,-1.25,1.45);}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 window.addEventListener('mousedown',e=>{if(e.button===0&&document.pointerLockElement===canvas)shootHeld=true;});
 window.addEventListener('mouseup',e=>{if(e.button===0)shootHeld=false;});
@@ -1087,7 +1082,7 @@ function releaseJoy(e){if(e.pointerId===joyId){joyId=null;move.x=move.y=0;stick.
 joy.addEventListener('pointerup',releaseJoy);joy.addEventListener('pointercancel',releaseJoy);joy.addEventListener('lostpointercapture',releaseJoy);
 const look=document.querySelector('#look-pad');let lookId=null,lastX=0,lastY=0;
 look.addEventListener('pointerdown',e=>{lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;look.setPointerCapture(lookId);});
-look.addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.008;pitch=THREE.MathUtils.clamp(pitch+dy*.005,-.85,1.2);});
+look.addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.008;pitch=THREE.MathUtils.clamp(pitch-dy*.0065,-1.25,1.45);});
 look.addEventListener('pointerup',()=>lookId=null);look.addEventListener('pointercancel',()=>lookId=null);look.addEventListener('lostpointercapture',()=>lookId=null);
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isTouch?1.35:1.8));});
 start();
