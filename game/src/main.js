@@ -278,6 +278,7 @@ async function loadWorld(){
    if(!templatePromise){templatePromise=loadGLB('./assets/world/'+id+'.glb').then(g=>g.scene);templates.set(id,templatePromise);}
    const template=await templatePromise;
    const model=template.clone(true);
+   if(id==='sci-room-large'&&isTouch){const trim=[];model.traverse(o=>{if(o.isMesh){const b=new THREE.Box3().setFromObject(o),d=b.getSize(new THREE.Vector3());if(Math.max(d.x,d.y,d.z)<.42)trim.push(o);}});trim.forEach(o=>o.parent?.remove(o));}
    const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
    const max=Math.max(size.x,size.y,size.z)||1;
    model.scale.setScalar(scale*1.7/max);
@@ -348,9 +349,10 @@ async function spawnPickups(){
    model.position.set(...d.pos);model.position.y=.25;
    model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;}});
    scene.add(model);
-   const marker=new THREE.Mesh(new THREE.TorusGeometry(.58,.035,6,24),new THREE.MeshBasicMaterial({color:d.type==='weapon'?0x48dfff:d.type==='med'?0x49ff9c:0xffc45b}));
-   marker.rotation.x=Math.PI/2;marker.position.set(d.pos[0],.08,d.pos[2]);scene.add(marker);
-   pickups.push({...d,model,marker,baseY:model.position.y,phase:Math.random()*6.28});
+   const color=d.type==='med'?0x49ff9c:0xffc45b;
+   const marker=new THREE.Mesh(new THREE.TorusGeometry(.58,.035,6,24),new THREE.MeshBasicMaterial({color}));marker.rotation.x=Math.PI/2;marker.position.set(d.pos[0],.08,d.pos[2]);scene.add(marker);
+   const beam=new THREE.Mesh(new THREE.CylinderGeometry(.045,.22,2.8,8,1,true),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.26,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));beam.position.set(d.pos[0],1.55,d.pos[2]);scene.add(beam);
+   pickups.push({...d,model,marker,beam,baseY:model.position.y,phase:Math.random()*6.28});
   }catch(e){console.warn('Butin non chargé',d.id,e);}
  }
 }
@@ -495,7 +497,7 @@ function loadActor(url,position,targetHeight){
   mixers.push(mixer);return {root,mixer,actions,clips:g.animations.map(c=>c.name)};
  });
 }
-async function changePlayerCharacter(id){if(!playerCharacters[id]||id===selectedCharacter)return;message.textContent='CHARGEMENT DU PERSONNAGE…';try{const old=player,position=old.position.clone(),rotation=old.rotation.clone(),loaded=await loadActor(playerCharacters[id],position,1.85);loaded.root.rotation.copy(rotation);if(weapon?.parent)weapon.parent.remove(weapon);scene.remove(old);if(playerMixer){const i=mixers.indexOf(playerMixer);if(i>=0)mixers.splice(i,1);}player=loaded.root;playerMixer=loaded.mixer;playerActions=loaded.actions;hideCharacterWeaponProps(player);activePlayerAction=null;const hand=findHandBone(player);weaponSocket=hand||player;weaponSocket.add(weapon);weapon.position.set(hand?0:.34,hand?0:1.12,hand?0:.42);weapon.rotation.set(-Math.PI/2,0,Math.PI/2);weapon.userData.basePosition=weapon.position.clone();weapon.userData.baseQuaternion=weapon.quaternion.clone();weapon.updateMatrixWorld(true);muzzleFlash=weapon.userData.muzzleFlash||null;selectedCharacter=id;localStorage.setItem('nebula-player-character',id);setActorMotion(playerActions,false,'player');message.textContent='PERSONNAGE ÉQUIPÉ : '+id.toUpperCase();}catch(error){console.warn('Changement de personnage impossible',error);message.textContent='PERSONNAGE NON DISPONIBLE';}}
+async function changePlayerCharacter(id){if(!playerCharacters[id]||id===selectedCharacter)return;message.textContent='CHARGEMENT DU PERSONNAGE…';try{const old=player,position=old.position.clone(),rotation=old.rotation.clone(),loaded=await loadActor(playerCharacters[id],position,1.85);loaded.root.rotation.copy(rotation);scene.remove(old);if(playerMixer){const i=mixers.indexOf(playerMixer);if(i>=0)mixers.splice(i,1);}player=loaded.root;playerMixer=loaded.mixer;playerActions=loaded.actions;hideCharacterWeaponProps(player);activePlayerAction=null;const hand=findHandBone(player);weaponSocket=hand||player;for(const item of weaponModels.values()){if(item.parent)item.parent.remove(item);weaponSocket.add(item);item.position.set(hand?0:.34,hand?0:1.12,hand?0:.42);item.rotation.set(-Math.PI/2,0,Math.PI/2);item.userData.basePosition=item.position.clone();item.userData.baseQuaternion=item.quaternion.clone();item.updateMatrixWorld(true);}muzzleFlash=weapon?.userData.muzzleFlash||null;selectedCharacter=id;localStorage.setItem('nebula-player-character',id);setActorMotion(playerActions,false,'player');message.textContent='PERSONNAGE ÉQUIPÉ : '+id.toUpperCase();}catch(error){console.warn('Changement de personnage impossible',error);message.textContent='PERSONNAGE NON DISPONIBLE';}}
 function updateCombatHud(){
  if(!hud||hud.hidden)return;
  if(!combatHud){combatHud=document.createElement('div');combatHud.id='combat-rank-hud';Object.assign(combatHud.style,{position:'fixed',left:'50%',bottom:'max(18px,env(safe-area-inset-bottom))',transform:'translateX(-50%)',zIndex:'20',padding:'8px 14px',border:'1px solid rgba(83,220,255,.42)',borderRadius:'12px',background:'rgba(3,10,22,.78)',color:'#dffaff',font:'800 12px system-ui',letterSpacing:'.08em',textAlign:'center',pointerEvents:'none',whiteSpace:'nowrap',boxShadow:'0 0 22px rgba(36,180,255,.16)'});hud.append(combatHud);}
