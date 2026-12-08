@@ -9,6 +9,8 @@ const kh='e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea';
 const three='ac926522cc6c56dbf89c9d914791da28367b4b31';
 const files=[
  ['player.glb','https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/q-toonshooter-character-soldier.glb'],
+ ['player-hazmat.glb','https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/q-toonshooter-character-hazmat.glb'],
+ ['player-runner-female.glb','https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/characters/q-toonshooter-runner-casual-female.glb'],
  ['enemy.glb',`https://raw.githubusercontent.com/mrdoob/three.js/${three}/examples/models/gltf/RobotExpressive/RobotExpressive.glb`],
  ['enemy-README.md',`https://raw.githubusercontent.com/mrdoob/three.js/${three}/examples/models/gltf/RobotExpressive/README.md`]
 ];
