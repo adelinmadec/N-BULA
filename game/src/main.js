@@ -449,6 +449,7 @@ function setActorMotion(actions,moving,actor='player',owner=null){
  if(activePlayerAction){activePlayerAction.fadeOut(.12);activePlayerAction=null;}
  if(playerMixer)playerMixer.stopAllAction();
 }
+function hideCharacterWeaponProps(root){root.traverse(o=>{if(o.isMesh&&/(weapon|gun|rifle|pistol|blaster)/i.test(o.name))o.visible=false;});}
 function findHandBone(root){
  const bones=[];root.traverse(o=>{if(o.isBone)bones.push(o);});
  const patterns=[/(right|r)[_ .:-]*(hand|wrist)/i,/(hand|wrist)[_ .:-]*(right|r)/i,/mixamorig[:_ .-]*right[:_ .-]*hand/i,/hand[._-]?r$/i,/rhand$/i];
@@ -494,7 +495,7 @@ function loadActor(url,position,targetHeight){
   mixers.push(mixer);return {root,mixer,actions,clips:g.animations.map(c=>c.name)};
  });
 }
-async function changePlayerCharacter(id){if(!playerCharacters[id]||id===selectedCharacter)return;message.textContent='CHARGEMENT DU PERSONNAGE…';try{const old=player,position=old.position.clone(),rotation=old.rotation.clone(),loaded=await loadActor(playerCharacters[id],position,1.85);loaded.root.rotation.copy(rotation);if(weapon?.parent)weapon.parent.remove(weapon);scene.remove(old);if(playerMixer){const i=mixers.indexOf(playerMixer);if(i>=0)mixers.splice(i,1);}player=loaded.root;playerMixer=loaded.mixer;playerActions=loaded.actions;activePlayerAction=null;const hand=findHandBone(player);weaponSocket=hand||player;weaponSocket.add(weapon);weapon.position.set(hand?0:.34,hand?0:1.12,hand?0:.42);weapon.rotation.set(-Math.PI/2,0,Math.PI/2);weapon.userData.basePosition=weapon.position.clone();weapon.userData.baseQuaternion=weapon.quaternion.clone();weapon.updateMatrixWorld(true);muzzleFlash=weapon.userData.muzzleFlash||null;selectedCharacter=id;localStorage.setItem('nebula-player-character',id);setActorMotion(playerActions,false,'player');message.textContent='PERSONNAGE ÉQUIPÉ : '+id.toUpperCase();}catch(error){console.warn('Changement de personnage impossible',error);message.textContent='PERSONNAGE NON DISPONIBLE';}}
+async function changePlayerCharacter(id){if(!playerCharacters[id]||id===selectedCharacter)return;message.textContent='CHARGEMENT DU PERSONNAGE…';try{const old=player,position=old.position.clone(),rotation=old.rotation.clone(),loaded=await loadActor(playerCharacters[id],position,1.85);loaded.root.rotation.copy(rotation);if(weapon?.parent)weapon.parent.remove(weapon);scene.remove(old);if(playerMixer){const i=mixers.indexOf(playerMixer);if(i>=0)mixers.splice(i,1);}player=loaded.root;playerMixer=loaded.mixer;playerActions=loaded.actions;hideCharacterWeaponProps(player);activePlayerAction=null;const hand=findHandBone(player);weaponSocket=hand||player;weaponSocket.add(weapon);weapon.position.set(hand?0:.34,hand?0:1.12,hand?0:.42);weapon.rotation.set(-Math.PI/2,0,Math.PI/2);weapon.userData.basePosition=weapon.position.clone();weapon.userData.baseQuaternion=weapon.quaternion.clone();weapon.updateMatrixWorld(true);muzzleFlash=weapon.userData.muzzleFlash||null;selectedCharacter=id;localStorage.setItem('nebula-player-character',id);setActorMotion(playerActions,false,'player');message.textContent='PERSONNAGE ÉQUIPÉ : '+id.toUpperCase();}catch(error){console.warn('Changement de personnage impossible',error);message.textContent='PERSONNAGE NON DISPONIBLE';}}
 function updateCombatHud(){
  if(!hud||hud.hidden)return;
  if(!combatHud){combatHud=document.createElement('div');combatHud.id='combat-rank-hud';Object.assign(combatHud.style,{position:'fixed',left:'50%',bottom:'max(18px,env(safe-area-inset-bottom))',transform:'translateX(-50%)',zIndex:'20',padding:'8px 14px',border:'1px solid rgba(83,220,255,.42)',borderRadius:'12px',background:'rgba(3,10,22,.78)',color:'#dffaff',font:'800 12px system-ui',letterSpacing:'.08em',textAlign:'center',pointerEvents:'none',whiteSpace:'nowrap',boxShadow:'0 0 22px rgba(36,180,255,.16)'});hud.append(combatHud);}
@@ -521,7 +522,7 @@ async function start(){
  try{
   setStatus('Chargement du personnage 3D…');
   const p=await loadActor(playerCharacters[selectedCharacter]||playerCharacters.soldier,new THREE.Vector3(0,0,0),1.85);
-  player=p.root;playerMixer=p.mixer;playerActions=p.actions;
+  player=p.root;playerMixer=p.mixer;playerActions=p.actions;hideCharacterWeaponProps(player);
   setStatus('Équipement de l’arme…');
   const gun=await loadGLB('./assets/weapons/blaster.glb');weapon=gun.scene;
   const weaponBounds=new THREE.Box3().setFromObject(weapon),weaponSize=weaponBounds.getSize(new THREE.Vector3());
@@ -643,7 +644,7 @@ async function start(){
   const inventoryPanel=document.createElement('section');inventoryPanel.id='inventory-panel';inventoryPanel.hidden=true;Object.assign(inventoryPanel.style,{position:'fixed',top:'70px',right:'14px',width:'min(290px,82vw)',zIndex:'45',padding:'14px',border:'1px solid #7dffc1',borderRadius:'14px',background:'rgba(3,12,20,.97)',color:'#eafff4',font:'13px system-ui'});inventoryPanel.innerHTML='<b>🎒 SAC À DOS</b><p id="inventory-counts">Chargement…</p><button data-use-med>UTILISER UN KIT MÉDICAL</button><button data-use-ammo>UTILISER DES MUNITIONS</button><button data-close-bag>FERMER</button>';inventoryPanel.querySelectorAll('button').forEach(b=>Object.assign(b.style,{display:'block',width:'100%',marginTop:'8px',padding:'11px',borderRadius:'9px',border:'1px solid #4d9c86',background:'#102b2a',color:'#eafff4',fontWeight:'800'}));bagButton.addEventListener('click',()=>{inventoryPanel.hidden=!inventoryPanel.hidden;playSfx(inventoryPanel.hidden?'menuClose':'menuOpen');updateInventoryHud();});inventoryPanel.querySelector('[data-close-bag]').addEventListener('click',()=>{inventoryPanel.hidden=true;playSfx('menuClose');});inventoryPanel.querySelector('[data-use-med]').addEventListener('click',()=>useInventory('med'));inventoryPanel.querySelector('[data-use-ammo]').addEventListener('click',()=>useInventory('ammo'));
   const objectsButton=document.createElement('button');objectsButton.type='button';objectsButton.textContent='N° OBJETS';Object.assign(objectsButton.style,{position:'fixed',top:'14px',left:'126px',zIndex:'40',height:'48px',padding:'0 12px',borderRadius:'13px',border:'1px solid #65dfff',background:'rgba(5,16,30,.88)',color:'#dff8ff',fontSize:'12px',fontWeight:'800'});
   const objectsPanel=document.createElement('section');objectsPanel.hidden=true;Object.assign(objectsPanel.style,{position:'fixed',top:'70px',left:'14px',bottom:'14px',width:'min(300px,78vw)',zIndex:'41',overflowY:'auto',padding:'12px',background:'rgba(3,9,20,.96)',border:'1px solid #65dfff',borderRadius:'12px',color:'#e8f8ff',font:'12px system-ui'});objectsPanel.innerHTML='<b>INDEX DES OBJETS 3D</b><p>Donnez-moi le numéro de l’objet qui pose problème.</p>'+objectLabels.map(label=>'<div style="padding:4px;border-bottom:1px solid #ffffff18"><b>#'+label.userData.objectNumber+'</b> — '+label.userData.objectName+'</div>').join('');objectsButton.addEventListener('click',()=>{objectsPanel.hidden=!objectsPanel.hidden;playSfx(objectsPanel.hidden?'menuClose':'menuOpen');});
-  document.body.append(menuPanel,menuButton,bagButton,inventoryPanel,objectsButton,objectsPanel);updateInventoryHud();
+  document.body.append(menuPanel,menuButton,bagButton,inventoryPanel,objectsButton,objectsPanel);updateInventoryHud();menuPanel.hidden=false;menuPanel.style.display='grid';
   boot.hidden=true;hud.hidden=false;
   updateMissionCard();updateHealthHud();
   if(health<=0)showGameOver();
@@ -783,7 +784,7 @@ function updatePlayer(dt){
  const desired=temp.clone().add(cameraOffset);
  camera.position.lerp(desired,1-Math.exp(-dt*5));
  camera.lookAt(temp);updateAimAssist(dt);
- const torchForward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));playerTorch.position.copy(player.position).add(new THREE.Vector3(0,1.55,0)).addScaledVector(torchForward,.32);playerTorch.target.position.copy(player.position).addScaledVector(torchForward,10).add(new THREE.Vector3(0,.9,0));playerAura.position.copy(player.position).add(new THREE.Vector3(0,.95,0));
+ const torchForward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));playerTorch.position.copy(player.position).add(new THREE.Vector3(0,1.55,0)).addScaledVector(torchForward,.32);playerTorch.target.position.copy(player.position).addScaledVector(torchForward,10).add(new THREE.Vector3(0,.9,0));playerAura.position.copy(player.position).add(new THREE.Vector3(0,.95,0)).addScaledVector(torchForward,-1.1);
  if(weapon?.userData.basePosition){weapon.position.copy(weapon.userData.basePosition);weapon.position.z+=(weapon.userData.recoil||0);}
 }
 function spawnEnemyExplosion(position){
@@ -833,6 +834,7 @@ function enemyCanSeePlayer(actor,delta,distance){
  const ray=target.clone().sub(eye),length=ray.length();
  if(length<.01)return true;
  raycaster.set(eye,ray.normalize());raycaster.far=length;
+ if((actor.sightFov??110)>=359)return true;
  const blockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
  return !blockers.length||blockers[0].distance>=length-.45;
 }
