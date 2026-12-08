@@ -648,8 +648,8 @@ async function start(){
   setStatus('Déploiement de '+enemyRoster.length+' créatures agressives…');
   const actors=await Promise.all(enemyRoster.map(spec=>loadActor('./assets/world/'+spec.id+'.glb',new THREE.Vector3(...spec.pos),spec.height)));
   actors.forEach((actor,i)=>{
-   const spec=enemyRoster[i],enemyActor={...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,sightRange:105,sightFov:250,proximityRadius:7,investigationDuration:26,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.5+Math.random()*.9,activeAction:null,rushTimer:0};
-   actor.root.position.y=terrainHeight(actor.root.position.x,actor.root.position.z);addEnemyFireflies(actor.root);enemyActors.push(enemyActor);setActorMotion(actor.actions,false,'enemy',enemyActor);
+   const spec=enemyRoster[i],enemyActor={...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,sightRange:240,sightFov:360,proximityRadius:9,investigationDuration:30,aiState:'chase',lastKnownPlayerPosition:player.position.clone(),investigationTimer:30,attackCooldown:.35,activeAction:null,rushTimer:0};
+   actor.root.position.y=terrainHeight(actor.root.position.x,actor.root.position.z);actor.root.rotation.y=Math.atan2(player.position.x-actor.root.position.x,player.position.z-actor.root.position.z);addEnemyFireflies(actor.root);enemyActors.push(enemyActor);setActorMotion(actor.actions,false,'enemy',enemyActor);
   });
   // Les renforts apparaissent un par un autour du joueur, à des angles différents.
   const spawnSites=[[-205,-205], [220,215], [-215,205], [230,-205], [20,260], [0,-70]];
@@ -866,7 +866,7 @@ function updatePlayer(dt){
  const jumpClip=chooseAction(playerActions,['jump']);
  if(!onGround&&jumpClip)playAction(jumpClip);else if(shootTimer>0){const shoot=chooseAction(playerActions,moving?['run_shoot','walk_shoot','idle_shoot']:['idle_shoot']);if(shoot)playAction(shoot,'player');else setActorMotion(playerActions,moving,'player');}else setActorMotion(playerActions,moving,'player');
  temp.copy(player.position).add(new THREE.Vector3(0,2.4,0));
- const cameraOffset=new THREE.Vector3(Math.sin(yaw)*cameraDistance,cameraHeight+pitch*3.7,Math.cos(yaw)*cameraDistance);
+ const cameraOffset=new THREE.Vector3(Math.sin(yaw)*cameraDistance,Math.max(.9,cameraHeight+pitch*2.1),Math.cos(yaw)*cameraDistance);
  const desired=temp.clone().add(cameraOffset);
  camera.position.lerp(desired,1-Math.exp(-dt*5));
  camera.lookAt(temp);updateAimAssist(dt);
