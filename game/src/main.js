@@ -13,7 +13,7 @@ const isTouch=matchMedia('(pointer: coarse)').matches;
 const clock=new THREE.Clock();
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x131d24);
-scene.fog=new THREE.FogExp2(0x1b2a2b,isTouch ? 0.0030 : 0.0026);
+scene.fog=new THREE.FogExp2(0x202d2c,isTouch ? 0.00225 : 0.00195);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,1400);
 const renderer=new THREE.WebGLRenderer({canvas,antialias:!isTouch,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,isTouch?1.35:1.8));
@@ -22,12 +22,12 @@ renderer.shadowMap.enabled=!isTouch;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.02;
-scene.add(new THREE.HemisphereLight(0xa6c8df,0x253b2a,.82));
-const sun=new THREE.DirectionalLight(0xc0d9ed,.78);
-sun.position.set(-35,65,25);sun.castShadow=!isTouch;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
-const playerTorch=new THREE.SpotLight(0xffe8c4,52,31,Math.PI/4.7,.68,1.25);playerTorch.castShadow=false;scene.add(playerTorch);scene.add(playerTorch.target);
-const playerAura=new THREE.PointLight(0x8bdcff,7,5.2,2);scene.add(playerAura);
+renderer.toneMappingExposure=1.16;
+scene.add(new THREE.HemisphereLight(0xb9d7ed,0x354a32,1.08));
+const sun=new THREE.DirectionalLight(0xd7e8f5,1.02);
+sun.position.set(-35,65,25);sun.castShadow=!isTouch;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.near=1;sun.shadow.camera.far=180;sun.shadow.bias=-.00018;scene.add(sun);
+const playerTorch=new THREE.SpotLight(0xffedcf,isTouch?76:88,43,Math.PI/3.5,.52,1.05);playerTorch.castShadow=false;scene.add(playerTorch);scene.add(playerTorch.target);
+const playerAura=new THREE.PointLight(0x9cddff,isTouch?11:13,8.5,1.8);scene.add(playerAura);
 
 // Relief procédural inspiré de la forêt infinie : bruit fractal continu et terrain raccordé entre chunks.
 function latticeHash(ix,iz){
@@ -575,7 +575,7 @@ function loadActor(url,position,targetHeight){
   mixers.push(mixer);return {root,mixer,actions,clips:g.animations.map(c=>c.name)};
  });
 }
-async function changePlayerCharacter(id){if(!playerCharacters[id]||id===selectedCharacter)return;message.textContent='CHARGEMENT DU PERSONNAGE…';try{const old=player,position=old.position.clone(),rotation=old.rotation.clone(),loaded=await loadActor(playerCharacters[id],position,1.85);loaded.root.rotation.copy(rotation);scene.remove(old);if(playerMixer){const i=mixers.indexOf(playerMixer);if(i>=0)mixers.splice(i,1);}player=loaded.root;playerMixer=loaded.mixer;playerActions=loaded.actions;hideCharacterWeaponProps(player);activePlayerAction=null;const hand=findHandBone(player);weaponSocket=hand||player;for(const item of weaponModels.values()){if(item.parent)item.parent.remove(item);weaponSocket.add(item);item.position.set(hand?0:.34,hand?0:1.12,hand?0:.42);item.rotation.set(-Math.PI/2,0,Math.PI/2);item.userData.basePosition=item.position.clone();item.userData.baseQuaternion=item.quaternion.clone();item.updateMatrixWorld(true);}muzzleFlash=weapon?.userData.muzzleFlash||null;selectedCharacter=id;localStorage.setItem('nebula-player-character',id);setActorMotion(playerActions,false,'player');message.textContent='PERSONNAGE ÉQUIPÉ : '+id.toUpperCase();}catch(error){console.warn('Changement de personnage impossible',error);message.textContent='PERSONNAGE NON DISPONIBLE';}}
+async function changePlayerCharacter(id){if(!playerCharacters[id]||id===selectedCharacter)return;message.textContent='CHARGEMENT DU PERSONNAGE…';try{const old=player,position=old.position.clone(),rotation=old.rotation.clone(),loaded=await loadActor(playerCharacters[id],position,1.85);loaded.root.rotation.copy(rotation);scene.remove(old);if(playerMixer){const i=mixers.indexOf(playerMixer);if(i>=0)mixers.splice(i,1);}player=loaded.root;playerMixer=loaded.mixer;playerActions=loaded.actions;hideCharacterWeaponProps(player);activePlayerAction=null;const hand=findHandBone(player);weaponSocket=hand||player;for(const item of weaponModels.values()){if(item.parent)item.parent.remove(item);weaponSocket.add(item);item.position.set(hand?.08:.34,hand?-.055:1.12,hand?-.19:.42);item.rotation.set(-Math.PI/2,0,Math.PI/2);item.userData.basePosition=item.position.clone();item.userData.baseQuaternion=item.quaternion.clone();item.updateMatrixWorld(true);}muzzleFlash=weapon?.userData.muzzleFlash||null;selectedCharacter=id;localStorage.setItem('nebula-player-character',id);setActorMotion(playerActions,false,'player');message.textContent='PERSONNAGE ÉQUIPÉ : '+id.toUpperCase();}catch(error){console.warn('Changement de personnage impossible',error);message.textContent='PERSONNAGE NON DISPONIBLE';}}
 function updateCombatHud(){
  if(!hud||hud.hidden)return;
  if(!combatHud){combatHud=document.createElement('div');combatHud.id='combat-rank-hud';Object.assign(combatHud.style,{position:'fixed',left:'50%',bottom:'max(18px,env(safe-area-inset-bottom))',transform:'translateX(-50%)',zIndex:'20',padding:'8px 14px',border:'1px solid rgba(83,220,255,.42)',borderRadius:'12px',background:'rgba(3,10,22,.78)',color:'#dffaff',font:'800 12px system-ui',letterSpacing:'.08em',textAlign:'center',pointerEvents:'none',whiteSpace:'nowrap',boxShadow:'0 0 22px rgba(36,180,255,.16)'});hud.append(combatHud);}
@@ -623,7 +623,7 @@ async function start(){
   weaponSocket=hand||player;
   weaponSocket.add(weapon);
   const forearm=false;
-  weapon.position.set(hand?0:.34,hand?0:1.12,hand?0:.42);
+  weapon.position.set(hand?.08:.34,hand?-.055:1.12,hand?-.19:.42);
   weapon.rotation.set(-Math.PI/2,0,Math.PI/2);
   weapon.userData.basePosition=weapon.position.clone();weapon.userData.baseQuaternion=weapon.quaternion.clone();weapon.userData.recoil=0;
   weapon.visible=true;
@@ -1041,7 +1041,7 @@ async function selectWeaponVisual(id){
    weaponSocket.add(model);
    const hand=weaponSocket!==player;
    const forearm=false;
-   model.position.set(hand?0:.34,hand?0:1.12,hand?0:.42);
+   model.position.set(hand?.08:.34,hand?-.055:1.12,hand?-.19:.42);
    model.rotation.set(-Math.PI/2,0,Math.PI/2);
    model.userData.basePosition=model.position.clone();model.userData.baseRotationX=model.rotation.x;
    const flash=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),new THREE.MeshStandardMaterial({color:0xffd36a,emissive:0xff9a20,emissiveIntensity:2,roughness:.35,metalness:.05}));
