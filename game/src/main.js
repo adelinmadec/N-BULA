@@ -29,57 +29,109 @@ sun.position.set(-35,65,25);sun.castShadow=!isTouch;sun.shadow.mapSize.set(1024,
 const playerTorch=new THREE.SpotLight(0xffe8c4,42,27,Math.PI/5,.72,1.4);playerTorch.castShadow=false;scene.add(playerTorch);scene.add(playerTorch.target);
 const playerAura=new THREE.PointLight(0x8bdcff,5,3.2,2);scene.add(playerAura);
 
-// Relief procédural : plaines, collines, dunes, vallons et sous-bois.
-function terrainHeight(x,z){
- const broad=Math.sin(x*.012+Math.sin(z*.009))*1.7+Math.cos(z*.015-x*.006)*1.25;
- const rolling=Math.sin(x*.034+z*.021)*.65+Math.cos(z*.041-x*.027)*.42;
- const hill=(cx,cz,rx,rz,h)=>h*Math.exp(-(((x-cx)/rx)**2+((z-cz)/rz)**2));
- const forest=hill(-205,-205,105,100,5.2)+hill(-245,-155,58,78,3.1);
- const canyon=hill(220,215,110,90,4.4)+Math.max(0,Math.sin(x*.025+z*.018))*1.5;
- const plains=hill(10,30,125,95,1.2);
- const highlands=hill(20,260,100,75,6.2)+hill(-50,230,55,65,3.6);
- const dunes=(x>135&&z>125)?Math.sin(x*.027+Math.cos(z*.018))*1.25:0;
- const plainBlend=Math.exp(-(((x-0)/130)**2+((z-15)/90)**2));
- const seaBasin=-5.8*Math.exp(-(((x-155)/92)**2+((z-75)/62)**2));
- return (broad+rolling)*(1-plainBlend*.88)+forest+canyon+plains+highlands+dunes+seaBasin;
+// Relief procédural inspiré de la forêt infinie : bruit fractal continu et terrain raccordé entre chunks.
+function latticeHash(ix,iz){
+ let h=(Math.imul(ix|0,374761393)+Math.imul(iz|0,668265263))|0;
+ h=Math.imul(h^(h>>>13),1274126177);
+ return ((h^(h>>>16))>>>0)/2147483647.5-1;
 }
-// Monde procédural infini : terrain et végétation chargés par zones autour du joueur.
+function perlin2(x,z){
+ const x0=Math.floor(x),z0=Math.floor(z),fx=x-x0,fz=z-z0;
+ const fade=t=>t*t*t*(t*(t*6-15)+10),u=fade(fx),v=fade(fz);
+ const dot=(ix,iz,dx,dz)=>{const angle=(latticeHash(ix,iz)+1)*Math.PI;return Math.cos(angle)*dx+Math.sin(angle)*dz;};
+ const a=dot(x0,z0,fx,fz),b=dot(x0+1,z0,fx-1,fz),c=dot(x0,z0+1,fx,fz-1),d=dot(x0+1,z0+1,fx-1,fz-1);
+ const lerp=(t,p,q)=>p+(q-p)*t;
+ return lerp(v,lerp(u,a,b),lerp(u,c,d))*1.42;
+}
+function fbm(x,z,octaves=4){
+ let value=0,amplitude=.5,frequency=1,total=0;
+ for(let i=0;i<octaves;i++){value+=perlin2(x*frequency,z*frequency)*amplitude;total+=amplitude;frequency*=2.02;amplitude*=.5;}
+ return value/total;
+}
+function terrainHeight(x,z){
+ const macro=fbm(x*.006,z*.006,5)*11.5;
+ const detail=fbm(x*.027+17,z*.027-9,3)*2.1;
+ const micro=perlin2(x*.12-31,z*.12+13)*.34;
+ const broad=Math.sin(x*.012+Math.sin(z*.009))*1.1+Math.cos(z*.015-x*.006)*.8;
+ const hill=(cx,cz,rx,rz,h)=>h*Math.exp(-(((x-cx)/rx)**2+((z-cz)/rz)**2));
+ const forest=hill(-205,-205,105,100,4.2)+hill(-245,-155,58,78,2.5);
+ const canyon=hill(220,215,110,90,3.6)+Math.max(0,Math.sin(x*.025+z*.018))*1.1;
+ const plains=hill(10,30,125,95,1.0);
+ const highlands=hill(20,260,100,75,5.0)+hill(-50,230,55,65,2.8);
+ const dunes=(x>135&&z>125)?Math.sin(x*.027+Math.cos(z*.018))*1.0:0;
+ const plainBlend=Math.exp(-(((x-0)/130)**2+((z-15)/90)**2));
+ const seaBasin=-6.0*Math.exp(-(((x-155)/92)**2+((z-75)/62)**2));
+ return (macro+detail+micro+broad)*(1-plainBlend*.68)+forest+canyon+plains+highlands+dunes+seaBasin;
+}
+// Chunks de forêt sombre : arbres variés, sous-bois, fougères, buissons et rochers.
 const CHUNK_SIZE=160,terrainChunks=new Map();
 const terrainMaterial=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1});
 const chunkCoord=v=>Math.floor(v/CHUNK_SIZE);
 function seededRandom(seed){let x=seed|0;return()=>{x=(x+0x6D2B79F5)|0;let t=Math.imul(x^(x>>>15),1|x);t^=t+Math.imul(t^(t>>>7),61|t);return((t^(t>>>14))>>>0)/4294967296;};}
 function buildTerrainChunk(cx,cz){
  const key=cx+','+cz;if(terrainChunks.has(key))return;
- const group=new THREE.Group(),segments=isTouch?20:30;
+ const group=new THREE.Group(),segments=isTouch?22:34;
  const geo=new THREE.PlaneGeometry(CHUNK_SIZE,CHUNK_SIZE,segments,segments),p=geo.attributes.position,colors=[];
  for(let i=0;i<p.count;i++){
   const wx=cx*CHUNK_SIZE+p.getX(i),wz=cz*CHUNK_SIZE-p.getY(i),h=terrainHeight(wx,wz);
-  p.setZ(i,h);const rock=THREE.MathUtils.clamp((h-5)/16,0,.55),shade=THREE.MathUtils.clamp(.92+h*.012,.72,1.12);
-  colors.push((.28+rock*.20)*shade,(.36-rock*.08)*shade,(.25-rock*.12)*shade);
+  p.setZ(i,h);
+  const humidity=fbm(wx*.014+120,wz*.014-70,3),rock=THREE.MathUtils.clamp((h-5)/19,0,.5);
+  const shade=THREE.MathUtils.clamp(.86+h*.009,.68,1.08);
+  colors.push((.105+Math.max(0,humidity)*.045+rock*.10)*shade,(.145+Math.max(0,humidity)*.065-rock*.035)*shade,(.095+Math.max(0,humidity)*.035-rock*.045)*shade);
  }
  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
  const floor=new THREE.Mesh(geo,terrainMaterial);floor.rotation.x=-Math.PI/2;floor.position.set(cx*CHUNK_SIZE,0,cz*CHUNK_SIZE);floor.receiveShadow=true;group.add(floor);
  const rand=seededRandom((cx*73856093)^(cz*19349663)^0x51f15e),dummy=new THREE.Object3D();
- const trunks=[],crowns=[],grass=[],colliders=[];
- const trunkGeo=new THREE.CylinderGeometry(.16,.27,2.8,7),crownGeo=new THREE.ConeGeometry(1.55,3.4,9);
- for(let i=0;i<(isTouch?6:10);i++){
+ const pineTrunks=[],pineCrowns=[],oakTrunks=[],oakCrowns=[],grass=[],ferns=[],bushes=[],rocks=[],colliders=[];
+ const treeCount=isTouch?10:18;
+ const trunkGeo=new THREE.CylinderGeometry(.15,.42,5.2,8);trunkGeo.translate(0,2.6,0);
+ const pineGeo=new THREE.ConeGeometry(2.05,7.1,8);pineGeo.translate(0,6.1,0);
+ const oakTrunkGeo=new THREE.CylinderGeometry(.25,.62,4.6,8);oakTrunkGeo.translate(0,2.3,0);
+ const oakCrownGeo=new THREE.IcosahedronGeometry(2.35,1);oakCrownGeo.translate(0,5.6,0);
+ const fernGeo=new THREE.BufferGeometry(),fernVertices=[];
+ for(let f=0;f<8;f++){const angle=f/8*Math.PI*2,dx=Math.cos(angle),dz=Math.sin(angle),px=-dz*.11,pz=dx*.11,len=.65+rand()*.5;
+  fernVertices.push(0,.04,0,dx*len*.55-px,.48,dz*len*.55-pz,dx*len,.24,dz*len,
+   0,.04,0,dx*len*.55+px,.48,dz*len*.55+pz,dx*len,.24,dz*len);}
+ fernGeo.setAttribute('position',new THREE.Float32BufferAttribute(fernVertices,3));fernGeo.computeVertexNormals();
+ const grassGeo=new THREE.BufferGeometry(),grassVertices=[];
+ for(let blade=0;blade<6;blade++){const angle=blade/6*Math.PI*2,dx=Math.cos(angle),dz=Math.sin(angle),w=.035+rand()*.018,len=.42+rand()*.48,lean=.12+rand()*.2,px=-dz*w,pz=dx*w;
+  grassVertices.push(dx*.09-px,0,dz*.09-pz,dx*.09+px,0,dz*.09+pz,dx*lean,len,dz*lean);}
+ grassGeo.setAttribute('position',new THREE.Float32BufferAttribute(grassVertices,3));grassGeo.computeVertexNormals();
+ const bushGeo=new THREE.DodecahedronGeometry(.78,1);
+ const rockGeo=new THREE.DodecahedronGeometry(1,0);
+ function setMatrix(list,x,y,z,sx,sy,sz,rotation=0){
+  dummy.position.set(x,y,z);dummy.rotation.set(0,rotation,0);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();list.push(dummy.matrix.clone());
+ }
+ for(let i=0;i<treeCount;i++){
   const x=cx*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE,z=cz*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE;
-  const scale=.65+rand()*.8,y=terrainHeight(x,z);
-  dummy.position.set(x,y+1.35*scale,z);dummy.rotation.set(0,rand()*Math.PI*2,0);dummy.scale.setScalar(scale);dummy.updateMatrix();trunks.push(dummy.matrix.clone());
-  for(let tier=0;tier<3;tier++){dummy.position.set(x,y+(2.55+tier*.78)*scale,z);dummy.rotation.y=rand()*Math.PI*2;dummy.scale.setScalar(scale*(1.18-tier*.2));dummy.updateMatrix();crowns.push(dummy.matrix.clone());}
-  const radius=.42*scale;colliders.push({x,z,radius,id:'chunk-tree-'+key});
+  if(Math.hypot(x,z)<13)continue;
+  const y=terrainHeight(x,z),scale=.72+rand()*1.12,rotation=rand()*Math.PI*2,broad=rand()<.43;
+  if(broad){
+   setMatrix(oakTrunks,x,y+2.3*scale,z,scale,scale,scale,rotation);
+   for(let crown=0;crown<3;crown++)setMatrix(oakCrowns,x+(rand()-.5)*.8*scale,y+(4.8+crown*.72)*scale,z+(rand()-.5)*.8*scale,scale*(.78+rand()*.32),scale*(.72+rand()*.3),scale*(.78+rand()*.32),rotation+crown);
+  }else{
+   setMatrix(pineTrunks,x,y+2.6*scale,z,scale,scale,scale,rotation);
+   for(let tier=0;tier<3;tier++)setMatrix(pineCrowns,x,y+(4.3+tier*1.0)*scale,z,scale*(1.22-tier*.22),scale*(.92-tier*.12),scale*(1.22-tier*.22),rotation);
+  }
+  colliders.push({x,z,radius:.48*scale,id:'forest-tree-'+key});
  }
- for(let i=0;i<(isTouch?65:130);i++){
-  const x=cx*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE,z=cz*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE,y=terrainHeight(x,z);
-  dummy.position.set(x,y+.16,z);dummy.rotation.set(0,rand()*Math.PI,0);dummy.scale.set(.7+rand()*.8,.6+rand()*1.4,.7+rand()*.8);dummy.updateMatrix();grass.push(dummy.matrix.clone());
+ const grassCount=isTouch?190:390,fernCount=isTouch?28:52,bushCount=isTouch?15:28,rockCount=isTouch?7:13;
+ function scatter(list,count,min,max,offset=0){for(let i=0;i<count;i++){const x=cx*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE,z=cz*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE,y=terrainHeight(x,z);if(Math.hypot(x,z)<8)continue;const size=min+rand()*(max-min);setMatrix(list,x,y+offset,z,size,size*(.7+rand()*.8),size,rand()*Math.PI*2);}}
+ scatter(grass,grassCount,.65,1.55,.015);scatter(ferns,fernCount,.65,1.35,.02);scatter(bushes,bushCount,.65,1.5,.35);scatter(rocks,rockCount,.55,1.65,.12);
+ function addInstances(geometry,material,matrices,cast=false){
+  if(!matrices.length)return;
+  const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);
+  matrices.forEach((matrix,index)=>mesh.setMatrixAt(index,matrix));mesh.instanceMatrix.needsUpdate=true;
+  mesh.castShadow=cast&&!isTouch;mesh.receiveShadow=cast;mesh.computeBoundingBox();group.add(mesh);
  }
- const trunkMesh=new THREE.InstancedMesh(trunkGeo,new THREE.MeshStandardMaterial({color:0x60452f,roughness:1}),trunks.length);
- trunks.forEach((m,i)=>trunkMesh.setMatrixAt(i,m));trunkMesh.instanceMatrix.needsUpdate=true;trunkMesh.computeBoundingBox();group.add(trunkMesh);
- const crownMesh=new THREE.InstancedMesh(crownGeo,new THREE.MeshStandardMaterial({color:0x356344,roughness:1}),crowns.length);
- crowns.forEach((m,i)=>crownMesh.setMatrixAt(i,m));crownMesh.instanceMatrix.needsUpdate=true;group.add(crownMesh);
- const bladeGeo=new THREE.BufferGeometry();bladeGeo.setAttribute('position',new THREE.Float32BufferAttribute([-.07,0,0,.07,0,0,.015,.72,0,0,0,-.07,0,0,.07,-.02,.68,.01],3));bladeGeo.setIndex([0,1,2,3,4,5]);bladeGeo.computeVertexNormals();
- const grassMesh=new THREE.InstancedMesh(bladeGeo,new THREE.MeshStandardMaterial({color:0x658c43,roughness:1,side:THREE.DoubleSide}),grass.length);
- grass.forEach((m,i)=>grassMesh.setMatrixAt(i,m));grassMesh.instanceMatrix.needsUpdate=true;group.add(grassMesh);
+ addInstances(trunkGeo,new THREE.MeshStandardMaterial({color:0x38291f,roughness:1}),pineTrunks,true);
+ addInstances(pineGeo,new THREE.MeshStandardMaterial({color:0x172f22,roughness:1}),pineCrowns,true);
+ addInstances(oakTrunkGeo,new THREE.MeshStandardMaterial({color:0x493326,roughness:1}),oakTrunks,true);
+ addInstances(oakCrownGeo,new THREE.MeshStandardMaterial({color:0x29432c,roughness:1}),oakCrowns,true);
+ addInstances(grassGeo,new THREE.MeshStandardMaterial({color:0x344b25,roughness:1,side:THREE.DoubleSide}),grass);
+ addInstances(fernGeo,new THREE.MeshStandardMaterial({color:0x315b32,roughness:1,side:THREE.DoubleSide}),ferns);
+ addInstances(bushGeo,new THREE.MeshStandardMaterial({color:0x1c3824,roughness:1}),bushes,true);
+ addInstances(rockGeo,new THREE.MeshStandardMaterial({color:0x34383a,roughness:1}),rocks,true);
  scene.add(group);worldColliders.push(...colliders);terrainChunks.set(key,{group,geo,colliders});
 }
 function updateInfiniteWorld(){
