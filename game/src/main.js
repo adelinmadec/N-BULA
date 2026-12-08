@@ -352,7 +352,7 @@ async function loadWorld(){
    objectRegistry.push({number:index+1,id,position:model.position.clone(),size:worldSize.clone()});
    makeObjectLabel(index+1,id,new THREE.Vector3(pos[0],worldBox.getCenter(new THREE.Vector3()).y+Math.min(1.6,worldSize.y*.22),pos[2]));
    model.updateMatrixWorld(true);
-   model.traverse(o=>{if(o.isMesh){const box=new THREE.Box3().setFromObject(o),size=box.getSize(new THREE.Vector3()),major=Math.max(size.x,size.y,size.z);if(major>(isTouch?1.45:.65)){if(!isTouch)worldOccluders.push(o);if(!/(grass|small-bush|decal|leaf|foliage)/i.test(id))registerWorldCollisionMesh(o);}}});
+   model.traverse(o=>{if(o.isMesh){const box=new THREE.Box3().setFromObject(o),size=box.getSize(new THREE.Vector3()),major=Math.max(size.x,size.y,size.z);if(major>(isTouch?1.45:.65)){worldOccluders.push(o);if(!/(grass|small-bush|decal|leaf|foliage)/i.test(id))registerWorldCollisionMesh(o);}}});
 
   }catch(error){console.warn('Asset décor ignoré :',id,error);}
  }}
@@ -577,7 +577,7 @@ async function spawnRiftBoss(){
  try{
   const actor=await loadActor('./assets/world/monster-dragon.glb',new THREE.Vector3(x,terrainHeight(x,z),z),8.5);
   actor.root.scale.multiplyScalar(1.32);actor.root.updateMatrixWorld(true);
-  const boss={...actor,id:'rift-titan',isBoss:true,health:1800,maxHealth:1800,speed:1.18,sightRange:160,sightFov:360,proximityRadius:150,investigationDuration:8,aiState:'chase',lastKnownPlayerPosition:player.position.clone(),investigationTimer:8,attackCooldown:2.2,activeAction:null,attackDamage:27};
+  const boss={...actor,id:'rift-titan',isBoss:true,health:1800,maxHealth:1800,speed:1.18,sightRange:160,sightFov:250,proximityRadius:150,investigationDuration:8,aiState:'chase',lastKnownPlayerPosition:player.position.clone(),investigationTimer:8,attackCooldown:2.2,activeAction:null,attackDamage:27};
   enemyActors.push(boss);bossActive=true;bossClock=0;setActorMotion(boss.actions,false,'enemy',boss);message.textContent='TITAN DE LA FAILLE — VISEZ SES POINTS FAIBLES !';spawnEnemyImpact(new THREE.Vector3(x,terrainHeight(x,z),z),0xff315d);updateCombatHud();
  }catch(error){console.warn('Titan indisponible',error);message.textContent='Faille instable — nouvelle tentative imminente';bossClock=35;}
  finally{bossSpawnPending=false;}
@@ -635,7 +635,7 @@ async function start(){
   setStatus('Déploiement de '+enemyRoster.length+' créatures agressives…');
   const actors=await Promise.all(enemyRoster.map(spec=>loadActor('./assets/world/'+spec.id+'.glb',new THREE.Vector3(...spec.pos),spec.height)));
   actors.forEach((actor,i)=>{
-   const spec=enemyRoster[i],enemyActor={...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,sightRange:105,sightFov:360,proximityRadius:105,investigationDuration:26,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.5+Math.random()*.9,activeAction:null,rushTimer:0};
+   const spec=enemyRoster[i],enemyActor={...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,sightRange:105,sightFov:360,proximityRadius:7,investigationDuration:26,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.5+Math.random()*.9,activeAction:null,rushTimer:0};
    actor.root.position.y=terrainHeight(actor.root.position.x,actor.root.position.z);addEnemyFireflies(actor.root);enemyActors.push(enemyActor);setActorMotion(actor.actions,false,'enemy',enemyActor);
   });
   // Essaims progressifs : les ennemis réapparaissent depuis les différents biomes.
@@ -687,7 +687,7 @@ async function start(){
   reinforcementSpawner=spawnReinforcement;
   createBeeEnemy(-6,-26);createBeeEnemy(7,-34);createBeeEnemy(-205,-180);spawnClock=2.2;
   // Restauration de la dernière sauvegarde locale après le chargement des acteurs initiaux.
-  try{const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(saved?.version===2){if(Array.isArray(saved.player))player.position.set(...saved.player);health=THREE.MathUtils.clamp(Number(saved.health??100),0,100);inventory.med=Math.max(0,Number(saved.inventory?.med)||0);inventory.ammo=Math.max(0,Number(saved.inventory?.ammo)||0);activeMission=['survie','reconquete','essaim'].includes(saved.mission)?saved.mission:'survie';missionCompleted=!!saved.missionCompleted;missionKills=Number(saved.missionKills)||0;beeKills=Number(saved.beeKills)||0;defeatedEnemies=Number(saved.defeatedEnemies)||0;survivalSeconds=Number(saved.survivalSeconds)||0;for(const id of saved.unlockedWeapons||[])if(weaponSpecs[id])unlockedWeapons.add(id);if(weaponSpecs[saved.currentWeapon]&&unlockedWeapons.has(saved.currentWeapon)){currentWeapon=saved.currentWeapon;void selectWeaponVisual(currentWeapon);}if(Array.isArray(saved.enemies)){for(let i=0;i<saved.enemies.length;i++){const e=saved.enemies[i];let actor=enemyActors[i];if(!actor&&e.isBee)actor=createBeeEnemy(e.x,e.z);if(!actor&&!e.isBee){try{const loaded=await loadActor('./assets/world/'+e.id+'.glb',new THREE.Vector3(e.x,e.y,e.z),e.id==='enemy-yeti'?2.35:2);actor={...loaded,id:e.id,health:e.health,maxHealth:e.maxHealth,speed:1.5,sightRange:30,sightFov:115,proximityRadius:4,investigationDuration:26,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1,activeAction:null};enemyActors.push(actor);}catch(err){console.warn('Acteur sauvegardé non restauré',e.id,err);}}if(!actor)continue;actor.root.position.set(e.x,e.y,e.z);actor.health=Number(e.health)||0;actor.maxHealth=Number(e.maxHealth)||actor.maxHealth;actor.root.visible=e.visible!==false&&actor.health>0;}}updateHealthHud();}}catch(e){console.warn('Sauvegarde ignorée',e);}
+  try{const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(saved?.version===2){if(Array.isArray(saved.player))player.position.set(...saved.player);health=THREE.MathUtils.clamp(Number(saved.health??100),0,100);inventory.med=Math.max(0,Number(saved.inventory?.med)||0);inventory.ammo=Math.max(0,Number(saved.inventory?.ammo)||0);activeMission=['survie','reconquete','essaim'].includes(saved.mission)?saved.mission:'survie';missionCompleted=!!saved.missionCompleted;missionKills=Number(saved.missionKills)||0;beeKills=Number(saved.beeKills)||0;defeatedEnemies=Number(saved.defeatedEnemies)||0;survivalSeconds=Number(saved.survivalSeconds)||0;for(const id of saved.unlockedWeapons||[])if(weaponSpecs[id])unlockedWeapons.add(id);if(weaponSpecs[saved.currentWeapon]&&unlockedWeapons.has(saved.currentWeapon)){currentWeapon=saved.currentWeapon;void selectWeaponVisual(currentWeapon);}if(Array.isArray(saved.enemies)){for(let i=0;i<saved.enemies.length;i++){const e=saved.enemies[i];let actor=enemyActors[i];if(!actor&&e.isBee)actor=createBeeEnemy(e.x,e.z);if(!actor&&!e.isBee){try{const loaded=await loadActor('./assets/world/'+e.id+'.glb',new THREE.Vector3(e.x,e.y,e.z),e.id==='enemy-yeti'?2.35:2);actor={...loaded,id:e.id,health:e.health,maxHealth:e.maxHealth,speed:1.5,sightRange:105,sightFov:250,proximityRadius:7,investigationDuration:26,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1,activeAction:null};enemyActors.push(actor);}catch(err){console.warn('Acteur sauvegardé non restauré',e.id,err);}}if(!actor)continue;actor.root.position.set(e.x,e.y,e.z);actor.health=Number(e.health)||0;actor.maxHealth=Number(e.maxHealth)||actor.maxHealth;actor.root.visible=e.visible!==false&&actor.health>0;}}updateHealthHud();}}catch(e){console.warn('Sauvegarde ignorée',e);}
   camera.position.set(0,4.5,8);camera.lookAt(0,1.2,0);
   // Menu missions accessible depuis le bouton hamburger.
   updateInfiniteWorld();
@@ -884,29 +884,31 @@ function damagePlayer(amount,label){
  if(gameOver)return;if(dodgeTimer>0){message.textContent='ESQUIVE RÉUSSIE — '+label;return;}
  health=Math.max(0,health-amount);playSfx('playerHurt');updateHealthHud();message.textContent=label+' — -'+amount+' PV';saveGame();if(health<=0)showGameOver();
 }
-function enemyCanSeePlayer(actor,delta,distance){
- const closeRange=actor.proximityRadius??4.2;
- if(distance<=closeRange)return true;
- const range=actor.sightRange??34;
- if(distance>range)return false;
+function enemyCanSeePlayer(actor,delta,distance,dt=0){
+ actor.sightCheckClock=(actor.sightCheckClock||0)-dt;
+ if(actor.sightCheckClock>0&&actor.cachedCanSeePlayer!==undefined)return actor.cachedCanSeePlayer;
+ actor.sightCheckClock=.14;
+ const closeRange=actor.proximityRadius??7,range=actor.sightRange??34;
+ if(distance<=closeRange){actor.cachedCanSeePlayer=true;return true;}
+ if(distance>range){actor.cachedCanSeePlayer=false;return false;}
  const forward=new THREE.Vector3(Math.sin(actor.root.rotation.y),0,Math.cos(actor.root.rotation.y));
- const direction=delta.clone().normalize();
- const halfFov=THREE.MathUtils.degToRad((actor.sightFov??110)*.5);
- if(forward.dot(direction)<Math.cos(halfFov))return false;
+ const direction=delta.clone().normalize(),fov=actor.sightFov??110;
+ if(fov<359&&forward.dot(direction)<Math.cos(THREE.MathUtils.degToRad(fov*.5))){actor.cachedCanSeePlayer=false;return false;}
+ if(distance>32){actor.cachedCanSeePlayer=true;return true;}
  const eye=actor.root.position.clone().add(new THREE.Vector3(0,1.45,0));
  const target=player.position.clone().add(new THREE.Vector3(0,1.15,0));
  const ray=target.clone().sub(eye),length=ray.length();
- if(length<.01)return true;
+ if(length<.01){actor.cachedCanSeePlayer=true;return true;}
  raycaster.set(eye,ray.normalize());raycaster.far=length;
- if((actor.sightFov??110)>=359)return true;
  const blockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
- return !blockers.length||blockers[0].distance>=length-.45;
+ actor.cachedCanSeePlayer=!blockers.length||blockers[0].distance>=length-.45;
+ return actor.cachedCanSeePlayer;
 }
 function updateEnemy(dt){
  for(const actor of enemyActors){
   if(actor.health<=0||!actor.root.visible)continue;
   const delta=player.position.clone().sub(actor.root.position);delta.y=0;
-  const dist=delta.length(),seesPlayer=enemyCanSeePlayer(actor,delta,dist);
+  const dist=delta.length(),seesPlayer=enemyCanSeePlayer(actor,delta,dist,dt);
   if(seesPlayer){
    if(!actor.wasSeeingPlayer){playSfx(actor.id==='enemy-bee'?'beeBuzz':'monsterGrowl',actor.root.position);actor.wasSeeingPlayer=true;}
    actor.aiState='chase';actor.lastKnownPlayerPosition=player.position.clone();
