@@ -197,7 +197,8 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
  assert.match(s,/playSfx\('dodge'\)/,'l’esquive doit avoir un son');
  assert.match(s,/function spawnDodgeWind\(/,'l’esquive doit générer un effet de vent qui suit le déplacement');
  assert.match(s,/const materialPalette=/,'les modèles sans texture ni couleur doivent recevoir une palette de secours');
- assert.match(s,/const maxLive=isTouch\?40:90/,'le nombre maximal d’ennemis doit augmenter selon les capacités de l’appareil');
+ assert.match(s,/live>=4/,'le joueur ne doit affronter que quatre ennemis au maximum à la fois');
+ assert.match(s,/reinforcementBusy\|\|pendingReinforcements<=0/,'les renforts doivent apparaître un par un');
  assert.match(s,/const batch=Math\.min\(maxLive-live/,'les vagues doivent grossir progressivement');
  assert.match(s,/spawnRamp=Math\.min\(30,spawnRamp\+1\)/,'chaque ennemi éliminé doit accélérer les renforts');
  assert.match(s,/reinforcementSpawner\?\.\(\)/,'le chronomètre doit déclencher les vagues');
@@ -277,6 +278,8 @@ test('le Titan de la faille apparaît devant le joueur avec un portail lumineux'
  assert.ok(source.includes('addEnemyFireflies(actor.root)'),'le Titan doit être entouré de lumières');
  assert.ok(source.includes('new THREE.PointLight(0xff315d'),'le Titan doit avoir une aura lumineuse rouge');
  assert.ok(source.includes('new THREE.TorusGeometry(4.2,.16,10,48)'),'un portail de faille visible doit accompagner le Titan');
- assert.ok(source.includes('new THREE.HemisphereLight(0xa6c8df,0x253b2a,.82)'),'la forêt doit être plus claire');
+ assert.ok(source.includes('new THREE.HemisphereLight(0xb9d7ed,0x354a32,1.08)'),'la lumière ambiante doit éclaircir la forêt');
+ assert.match(s,/new THREE.SpotLight\(0xffedcf,isTouch\?76:88,43/,'la lampe du joueur doit éclairer plus loin et plus fort');
+ assert.match(s,/hand\?-.055:1.12/,'le modèle 3D doit être décalé de la paume pour éviter de se confondre avec la main');
  assert.ok(source.includes('renderer.toneMappingExposure=1.02'),'l’exposition générale doit être renforcée');
 });
