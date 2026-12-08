@@ -635,7 +635,7 @@ async function start(){
   setStatus('Déploiement de '+enemyRoster.length+' créatures agressives…');
   const actors=await Promise.all(enemyRoster.map(spec=>loadActor('./assets/world/'+spec.id+'.glb',new THREE.Vector3(...spec.pos),spec.height)));
   actors.forEach((actor,i)=>{
-   const spec=enemyRoster[i],enemyActor={...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,sightRange:105,sightFov:360,proximityRadius:7,investigationDuration:26,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.5+Math.random()*.9,activeAction:null,rushTimer:0};
+   const spec=enemyRoster[i],enemyActor={...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,sightRange:105,sightFov:250,proximityRadius:7,investigationDuration:26,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.5+Math.random()*.9,activeAction:null,rushTimer:0};
    actor.root.position.y=terrainHeight(actor.root.position.x,actor.root.position.z);addEnemyFireflies(actor.root);enemyActors.push(enemyActor);setActorMotion(actor.actions,false,'enemy',enemyActor);
   });
   // Essaims progressifs : les ennemis réapparaissent depuis les différents biomes.
@@ -664,7 +664,7 @@ async function start(){
    }
    const stinger=new THREE.Mesh(new THREE.ConeGeometry(.12,.48,10),darkMat);stinger.rotation.x=-Math.PI/2;stinger.position.z=-1.48;stinger.userData.isBeeStinger=true;root.add(stinger);
    root.scale.setScalar(2.25);root.position.set(x,terrainHeight(x,z)+2.8,z);root.userData.isBee=true;scene.add(root);
-   const actor={root,id:'enemy-bee',health:360,maxHealth:360,speed:3.35,sightRange:105,sightFov:360,proximityRadius:105,investigationDuration:18,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1.1+Math.random(),activeAction:null,actions:{},beePhase:Math.random()*6.28,stinger,stingTimer:0};
+   const actor={root,id:'enemy-bee',health:360,maxHealth:360,speed:3.35,sightRange:105,sightFov:250,proximityRadius:7,investigationDuration:18,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1.1+Math.random(),activeAction:null,actions:{},beePhase:Math.random()*6.28,stinger,stingTimer:0};
    addEnemyFireflies(root);enemyActors.push(actor);return actor;
   }
   function spawnReinforcement(){
@@ -680,7 +680,7 @@ async function start(){
    for(let n=0;n<batch;n++){const id=types[Math.floor(Math.random()*types.length)],a=angle+n*2.399,d=12+Math.floor(n/5)*6,sx=THREE.MathUtils.clamp(x+Math.cos(a)*d,-285,285),sz=THREE.MathUtils.clamp(z+Math.sin(a)*d,-285,285);
    loadActor('./assets/world/'+id+'.glb',new THREE.Vector3(sx,terrainHeight(sx,sz),sz),id==='enemy-yeti'?2.35:id==='monster-dragon'?3.1:id==='monster-slime'?1.65:id==='monster-bat'?1.35:2.0).then(actor=>{
     const spec={ 'enemy-alien':[1.55,165],'enemy-demon':[1.5,205],'enemy-orc':[1.4,235],'enemy-skeleton':[1.7,150],'enemy-yeti':[1.3,260],'monster-dragon':[1.25,320],'monster-slime':[1.15,185],'monster-bat':[2.0,135]}[id];
-    const enemy={...actor,id,health:Math.round(spec[1]*1.4),maxHealth:Math.round(spec[1]*1.4),speed:spec[0]*1.22,sightRange:105,sightFov:360,proximityRadius:105,investigationDuration:18,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1+Math.random(),activeAction:null};
+    const enemy={...actor,id,health:Math.round(spec[1]*1.4),maxHealth:Math.round(spec[1]*1.4),speed:spec[0]*1.22,sightRange:105,sightFov:250,proximityRadius:7,investigationDuration:18,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:1+Math.random(),activeAction:null};
     addEnemyFireflies(actor.root);enemyActors.push(enemy);setActorMotion(actor.actions,false,'enemy',enemy);
    }).catch(err=>console.warn('Renfort non chargé',id,err));}
   }
