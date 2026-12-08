@@ -239,12 +239,12 @@ test('la carte forêt infinie est procédurale et le moteur Three.js est embarqu
 
 test('l’éclairage, les lucioles et les optimisations de la forêt sont actifs',async()=>{
  const source=await read('../game/src/main.js');
- assert.match(source,/new THREE\\.Vector3\\(-Math\\.sin\\(yaw\\),0,-Math\\.cos\\(yaw\\)\\)/,'la lampe du joueur doit éclairer devant lui');
- assert.match(source,/new THREE\\.FogExp2\\(0x162229,isTouch \\? 0\\.0035 : 0\\.0030\\)/,'la forêt doit être légèrement plus claire');
- assert.match(source,/new THREE\\.Points\\(fireflyGeo/,'des lucioles néon doivent être réparties dans les chunks');
- assert.match(source,/worldColliderGrid=new Map/,'les collisions doivent être réparties dans une grille spatiale');
- assert.match(source,/nearbyWorldColliders\\(position\\.x,position\\.z,radius\\+1\\)/,'le joueur et les ennemis ne doivent tester que les collisions proches');
- assert.match(source,/Array\\.from\\(\\{length:isTouch\\?2:4\\},worker\\)/,'les modèles lourds doivent être chargés avec une concurrence limitée');
- assert.match(source,/index<24\\|\\|index%3===0/,'le mobile doit charger moins de modèles décoratifs');
- assert.match(source,/flankPhase/,'les ennemis doivent varier leur trajectoire pendant la poursuite');
+ assert.ok(source.includes('new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw))'),'la lampe du joueur doit éclairer devant lui');
+ assert.ok(source.includes('new THREE.FogExp2(0x162229,isTouch ? 0.0035 : 0.0030)'),'la forêt doit être légèrement plus claire');
+ assert.ok(source.includes('new THREE.Points(fireflyGeo'),'des lucioles néon doivent être réparties dans les chunks');
+ assert.ok(source.includes('worldColliderGrid=new Map'),'les collisions doivent être réparties dans une grille spatiale');
+ assert.ok(source.includes('nearbyWorldColliders(position.x,position.z,radius+1)'),'le joueur et les ennemis ne doivent tester que les collisions proches');
+ assert.ok(source.includes('Array.from({length:isTouch?2:4},worker)'),'les modèles lourds doivent être chargés avec une concurrence limitée');
+ assert.ok(source.includes('index<24||index%3===0'),'le mobile doit charger moins de modèles décoratifs');
+ assert.ok(source.includes('flankPhase'),'les ennemis doivent varier leur trajectoire pendant la poursuite');
 });
