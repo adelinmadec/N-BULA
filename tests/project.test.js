@@ -128,7 +128,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/cachedCanSeePlayer/,'la détection des ennemis doit être temporisée pour économiser le processeur');
  assert.match(s,/worldOccluders\.push\(o\)/,'les grands modèles doivent masquer le joueur aux ennemis');
  assert.match(s,/sightRange:105/,'les ennemis doivent détecter le joueur à grande distance');
- assert.match(s,/sightFov:360/,'les ennemis doivent détecter le joueur dans toutes les directions');
+ assert.match(s,/sightFov:250/,'les ennemis doivent détecter le joueur avec un large champ directionnel');
  assert.match(s,/proximityRadius:7/,'les ennemis doivent détecter de près sans voir à travers les murs');
  assert.match(s,/investigationDuration:26/,'les ennemis doivent poursuivre longtemps la dernière position connue');
  assert.match(s,/actor.aiState==='search'/,'les ennemis doivent fouiller la dernière position connue avant d’abandonner');
