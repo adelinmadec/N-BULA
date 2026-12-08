@@ -13,7 +13,7 @@ const isTouch=matchMedia('(pointer: coarse)').matches;
 const clock=new THREE.Clock();
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x131d24);
-scene.fog=new THREE.FogExp2(0x162229,isTouch ? 0.0035 : 0.0030);
+scene.fog=new THREE.FogExp2(0x1b2a2b,isTouch ? 0.0030 : 0.0026);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,1400);
 const renderer=new THREE.WebGLRenderer({canvas,antialias:!isTouch,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,isTouch?1.35:1.8));
@@ -22,9 +22,9 @@ renderer.shadowMap.enabled=!isTouch;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=.96;
-scene.add(new THREE.HemisphereLight(0x829bb0,0x18251b,.62));
-const sun=new THREE.DirectionalLight(0xa9c7df,.66);
+renderer.toneMappingExposure=1.02;
+scene.add(new THREE.HemisphereLight(0xa6c8df,0x253b2a,.82));
+const sun=new THREE.DirectionalLight(0xc0d9ed,.78);
 sun.position.set(-35,65,25);sun.castShadow=!isTouch;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
 const playerTorch=new THREE.SpotLight(0xffe8c4,52,31,Math.PI/4.7,.68,1.25);playerTorch.castShadow=false;scene.add(playerTorch);scene.add(playerTorch.target);
 const playerAura=new THREE.PointLight(0x8bdcff,7,5.2,2);scene.add(playerAura);
@@ -385,7 +385,7 @@ let yaw=0,pitch=.12,health=85,verticalVelocity=0,onGround=true,lastShotAt=0,shot
 let jumpsRemaining=2,dodgeAirUsed=false,cameraDistance=6.35,cameraHeight=2.95;
 let gameOver=false,missionCompleted=false,activeMission='survie',missionKills=0,beeKills=0,survivalSeconds=0;
 let spawnRamp=0;
-let bossClock=92,bossSpawnPending=false,bossActive=false,killCombo=0,comboClock=0,score=0,combatRank=1;
+let bossClock=28,bossSpawnPending=false,bossActive=false,killCombo=0,comboClock=0,score=0,combatRank=1;
 let bossHud=null,combatHud=null;
 const SAVE_KEY='nebula-reborn-save-v2';
 function updateHealthHud(){const fill=document.querySelector('#health-fill'),label=document.querySelector('#health-text');if(fill)fill.style.width=(health/MAX_HEALTH*100)+'%';if(label)label.textContent=Math.ceil(health)+'%';}
@@ -587,15 +587,26 @@ function updateCombatHud(){
 }
 async function spawnRiftBoss(){
  if(bossSpawnPending||bossActive||!player||gameOver)return;bossSpawnPending=true;
- const angle=Math.random()*Math.PI*2,dist=42+Math.random()*12;
- const x=THREE.MathUtils.clamp(player.position.x+Math.cos(angle)*dist,-285,285),z=THREE.MathUtils.clamp(player.position.z+Math.sin(angle)*dist,-285,285);
- message.textContent='ALERTE DE FAILLE — un TITAN approche !';playSfx('monsterGrowl',player.position);
+ // Apparition devant le joueur pour que le Titan ne soit pas perdu derrière les arbres.
+ const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+ const x=THREE.MathUtils.clamp(player.position.x+forward.x*31,-285,285);
+ const z=THREE.MathUtils.clamp(player.position.z+forward.z*31,-285,285);
+ const ground=terrainHeight(x,z),spawnPosition=new THREE.Vector3(x,ground,z);
+ message.textContent='ALERTE DE FAILLE — LE TITAN APPARAÎT DEVANT VOUS !';playSfx('monsterGrowl',player.position);
  try{
-  const actor=await loadActor('./assets/world/monster-dragon.glb',new THREE.Vector3(x,terrainHeight(x,z),z),8.5);
-  actor.root.scale.multiplyScalar(1.32);actor.root.updateMatrixWorld(true);
-  const boss={...actor,id:'rift-titan',isBoss:true,health:1800,maxHealth:1800,speed:1.18,sightRange:160,sightFov:250,proximityRadius:150,investigationDuration:8,aiState:'chase',lastKnownPlayerPosition:player.position.clone(),investigationTimer:8,attackCooldown:2.2,activeAction:null,attackDamage:27};
-  enemyActors.push(boss);bossActive=true;bossClock=0;setActorMotion(boss.actions,false,'enemy',boss);message.textContent='TITAN DE LA FAILLE — VISEZ SES POINTS FAIBLES !';spawnEnemyImpact(new THREE.Vector3(x,terrainHeight(x,z),z),0xff315d);updateCombatHud();
- }catch(error){console.warn('Titan indisponible',error);message.textContent='Faille instable — nouvelle tentative imminente';bossClock=35;}
+  const actor=await loadActor('./assets/world/monster-dragon.glb',spawnPosition,10.5);
+  actor.root.visible=true;actor.root.scale.multiplyScalar(1.5);actor.root.updateMatrixWorld(true);
+  addEnemyFireflies(actor.root);
+  const aura=new THREE.PointLight(0xff315d,isTouch?30:42,34,1.6);aura.position.set(0,3.8,0);actor.root.add(aura);
+  const portal=new THREE.Group();portal.position.set(0,3.5,-1.8);
+  const portalRing=new THREE.Mesh(new THREE.TorusGeometry(4.2,.16,10,48),new THREE.MeshBasicMaterial({color:0xff315d,transparent:true,opacity:.95}));
+  portalRing.rotation.y=Math.PI/2;portal.add(portalRing);
+  const inner=new THREE.Mesh(new THREE.CircleGeometry(3.9,40),new THREE.MeshBasicMaterial({color:0x8b123e,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false}));
+  inner.rotation.y=Math.PI/2;portal.add(inner);actor.root.add(portal);
+  const boss={...actor,id:'rift-titan',isBoss:true,health:2400,maxHealth:2400,speed:1.32,sightRange:180,sightFov:270,proximityRadius:12,investigationDuration:18,aiState:'chase',lastKnownPlayerPosition:player.position.clone(),investigationTimer:18,attackCooldown:1.8,activeAction:null,attackDamage:30,riftAura:aura,riftPortal:portal};
+  enemyActors.push(boss);bossActive=true;bossClock=0;setActorMotion(boss.actions,false,'enemy',boss);
+  message.textContent='TITAN DE LA FAILLE — IL EST DEVANT VOUS !';spawnEnemyImpact(spawnPosition,0xff315d);updateCombatHud();
+ }catch(error){console.warn('Titan indisponible',error);message.textContent='Faille instable — nouvelle tentative imminente';bossClock=18;}
  finally{bossSpawnPending=false;}
 }
 async function start(){
