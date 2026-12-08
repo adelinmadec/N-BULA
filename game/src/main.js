@@ -732,7 +732,7 @@ function fire(){
  const origin=new THREE.Vector3();
  if(muzzleFlash)muzzleFlash.getWorldPosition(origin);else if(weapon)weapon.getWorldPosition(origin);else origin.copy(player.position).add(new THREE.Vector3(0,1.35,0));
  const aim=new THREE.Vector3();
- if(assistedTarget)aim.copy(assistedTarget.center).sub(origin).normalize();else aim.set(Math.sin(player.rotation.y),Math.sin(pitch)*.38,Math.cos(player.rotation.y)).normalize();
+ if(assistedTarget)aim.copy(assistedTarget.center).sub(origin).normalize();else{player.rotation.y=yaw+Math.PI;aim.set(Math.sin(player.rotation.y),Math.sin(pitch)*.38,Math.cos(player.rotation.y)).normalize();}
  if(muzzleFlash){muzzleFlash.visible=true;setTimeout(()=>{if(muzzleFlash)muzzleFlash.visible=false;},110);}
  const flashLight=new THREE.PointLight(0x65dfff,5,4);flashLight.position.copy(origin);scene.add(flashLight);setTimeout(()=>scene.remove(flashLight),85);
  raycaster.set(origin,aim);raycaster.far=420;
@@ -971,7 +971,7 @@ window.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas)
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 window.addEventListener('mousedown',e=>{if(e.button===0&&document.pointerLockElement===canvas)shootHeld=true;});
 window.addEventListener('mouseup',e=>{if(e.button===0)shootHeld=false;});
-window.addEventListener('keydown',e=>{if(e.code==='Space'&&document.pointerLockElement===canvas){e.preventDefault();jump();}});
+// Le saut est géré par un seul écouteur clavier : pas de répétition automatique du navigateur.
 function jump(){if(!player||jumpsRemaining<=0)return;const firstJump=onGround;verticalVelocity=firstJump?8.35:7.35;onGround=false;jumpsRemaining--;if(firstJump)dodgeAirUsed=false;playSfx('jump');const action=chooseAction(playerActions,['jump']);if(action){action.reset();action.setLoop(THREE.LoopOnce,1);action.clampWhenFinished=true;action.fadeIn(.06);action.play();activePlayerAction=action;}message.textContent=jumpsRemaining===1?'DOUBLE SAUT DISPONIBLE':'DOUBLE SAUT UTILISÉ';}
 function resetInputs(){keys.clear();move.x=0;move.y=0;shootHeld=false;joyId=null;lookId=null;if(stick)stick.style.transform='translate(0,0)';}
 window.addEventListener('blur',resetInputs);window.addEventListener('pagehide',resetInputs);
