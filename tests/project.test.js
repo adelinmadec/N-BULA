@@ -200,7 +200,7 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
  assert.match(s,/spawnRamp=Math\.min\(30,spawnRamp\+1\)/,'chaque ennemi éliminé doit accélérer les renforts');
  assert.match(s,/reinforcementSpawner\?\.\(\)/,'le chronomètre doit déclencher les vagues');
  assert.match(s,/async function spawnRiftBoss\(/,'un boss Titan doit apparaître lors des failles');
- assert.match(s,/health:1800,maxHealth:1800/,'le Titan doit avoir une barre de vie de boss');
+ assert.match(s,/health:2400,maxHealth:2400/,'le Titan doit avoir une barre de vie de boss');
  assert.match(s,/function updateCombatHud\(/,'le HUD doit afficher rang, XP et combo');
  assert.match(s,/killCombo>=10\?3:killCombo>=5\?2:1/,'les éliminations en série doivent augmenter le score');
  assert.match(s,/bossClock<=0&&!bossActive/,'les failles doivent déclencher les boss à intervalles');
