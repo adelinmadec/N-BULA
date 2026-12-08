@@ -254,14 +254,14 @@ test('l’éclairage, les lucioles et les optimisations de la forêt sont actifs
 
 test('le modèle 3D n°79 est allégé et les raycasts utilisent une grille spatiale',async()=>{
  const source=await read('../game/src/main.js');
- const start=source.indexOf('const worldAssets=['),end=source.indexOf('\\n];',start);
+ const start=source.indexOf('const worldAssets=['),end=source.indexOf('\n];',start);
  const assets=source.slice(start,end);
- const entries=[...assets.matchAll(/\\['([^']+)',\\s*\\[([^\\]]+)\\],\\s*([\\d.]+)\\]/g)];
+ const entries=[...assets.matchAll(/\['([^']+)',\s*\[([^\]]+)\],\s*([\d.]+)\]/g)];
  assert.equal(entries[78]?.[1],'sci-room-large','le modèle 79 correspond au grand module spatial');
  assert.ok(source.includes("if(id==='sci-room-large'){model.updateMatrixWorld(true);"),'le modèle 79 doit être allégé avant son ajout à la scène');
  assert.ok(source.includes("o.receiveShadow=!isTouch&&id!=='sci-room-large'"),'le modèle 79 ne doit pas recevoir les ombres coûteuses');
  assert.ok(source.includes("id==='sci-room-large'?(isTouch?2.4:1.35)"),'les petits éléments du modèle 79 ne doivent pas devenir des obstacles de raycast');
  assert.ok(source.includes('const worldOccluderGrid=new Map()'),'les obstacles visuels doivent être indexés spatialement');
  assert.ok(source.includes('function intersectWorldOccluders('),'les tirs et la vision doivent interroger uniquement les obstacles sur leur secteur');
- assert.doesNotMatch(source,/intersectObjects\\(worldOccluders/,'aucun raycast ne doit parcourir tous les obstacles du monde');
+ assert.doesNotMatch(source,/intersectObjects\(worldOccluders/,'aucun raycast ne doit parcourir tous les obstacles du monde');
 });
