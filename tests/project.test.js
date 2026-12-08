@@ -223,14 +223,14 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
 
 test('la carte forêt infinie est procédurale et le moteur Three.js est embarqué hors ligne',async()=>{
  const h=await read('../game/index.html');
- const s=await read('../game/src/main.js');
+ const source=await read('../game/src/main.js');
  const p=await read('../scripts/package.mjs');
- assert.match(h,/\.\/dist\/game\.js/,'le jeu doit charger son moteur local');
- assert.doesNotMatch(h,/https?:\\/\\//,'aucune bibliothèque distante ne doit être chargée par la page');
- assert.match(s,/function perlin2\\(/,'le relief doit utiliser un bruit continu de type Perlin');
- assert.match(s,/function fbm\\(/,'le terrain doit combiner plusieurs échelles de relief');
- assert.match(s,/const treeCount=isTouch\\?10:18/,'les chunks doivent générer des arbres adaptés au mobile et au PC');
- assert.match(s,/const fernCount=isTouch\\?28:52/,'le sous-bois doit contenir des fougères');
- assert.match(s,/new THREE\\.FogExp2/,'la forêt doit conserver une atmosphère sombre et brumeuse');
- assert.match(p,/bundle:true/,'Three.js doit être intégré dans le bundle final');
+ assert.ok(h.includes('./dist/game.js'),'le jeu doit charger son moteur local');
+ assert.doesNotMatch(h,/https?:\/\//,'aucune bibliothèque distante ne doit être chargée par la page');
+ assert.ok(source.includes('function perlin2('),'le relief doit utiliser un bruit continu de type Perlin');
+ assert.ok(source.includes('function fbm('),'le terrain doit combiner plusieurs échelles de relief');
+ assert.ok(source.includes('const treeCount=isTouch?10:18'),'les chunks doivent générer des arbres adaptés au mobile et au PC');
+ assert.ok(source.includes('const fernCount=isTouch?28:52'),'le sous-bois doit contenir des fougères');
+ assert.ok(source.includes('new THREE.FogExp2'),'la forêt doit conserver une atmosphère sombre et brumeuse');
+ assert.ok(p.includes('bundle:true'),'Three.js doit être intégré dans le bundle final');
 });
