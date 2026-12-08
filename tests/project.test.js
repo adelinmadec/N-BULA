@@ -179,7 +179,7 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
  assert.match(s,/Math\.random\(\)<\.38/,'les ennemis peuvent laisser tomber des kits médicaux');
  assert.match(s,/function getSupportHeight/,'le joueur peut prendre appui sur les surfaces 3D');
  assert.match(s,/worldCollisionMeshes/,'les collisions utilisent les maillages réels');
- assert.match(s,/toneMappingExposure=\.96/,'la lumière doit être légèrement renforcée');
+ assert.match(s,/toneMappingExposure=1\.02/,'la lumière doit être légèrement renforcée');
  assert.match(s,/Math\.sin\(yaw\)\*cameraDistance/,'la caméra doit être réglable depuis le menu');
  assert.match(s,/player\.rotation\.y=yaw\+Math\.PI/,'le tir manuel doit toujours partir devant le personnage');
  assert.match(s,/new THREE\.CylinderGeometry\(\.025,\.09,\.82,8\)/,'les projectiles doivent laisser une traînée plasma lumineuse');
@@ -242,7 +242,7 @@ test('la carte forêt infinie est procédurale et le moteur Three.js est embarqu
 test('l’éclairage, les lucioles et les optimisations de la forêt sont actifs',async()=>{
  const source=await read('../game/src/main.js');
  assert.ok(source.includes('new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw))'),'la lampe du joueur doit éclairer devant lui');
- assert.ok(source.includes('new THREE.FogExp2(0x162229,isTouch ? 0.0035 : 0.0030)'),'la forêt doit être légèrement plus claire');
+ assert.ok(source.includes('new THREE.FogExp2(0x1b2a2b,isTouch ? 0.0030 : 0.0026)'),'la forêt doit être légèrement plus claire');
  assert.ok(source.includes('new THREE.Points(fireflyGeo'),'des lucioles néon doivent être réparties dans les chunks');
  assert.ok(source.includes('worldColliderGrid=new Map'),'les collisions doivent être réparties dans une grille spatiale');
  assert.ok(source.includes('nearbyWorldColliders(position.x,position.z,radius+1)'),'le joueur et les ennemis ne doivent tester que les collisions proches');
