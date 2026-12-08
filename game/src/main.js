@@ -786,7 +786,30 @@ function updatePlayer(dt){
  const torchForward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));playerTorch.position.copy(player.position).add(new THREE.Vector3(0,1.55,0)).addScaledVector(torchForward,.32);playerTorch.target.position.copy(player.position).addScaledVector(torchForward,10).add(new THREE.Vector3(0,.9,0));playerAura.position.copy(player.position).add(new THREE.Vector3(0,.95,0));
  if(weapon?.userData.basePosition){weapon.position.copy(weapon.userData.basePosition);weapon.position.z+=(weapon.userData.recoil||0);}
 }
-function spawnEnemyExplosion(position){playSfx('monsterExplode',position);const core=new THREE.Mesh(new THREE.SphereGeometry(.7,12,10),new THREE.MeshBasicMaterial({color:0xff6b3d,transparent:true,opacity:.92}));core.position.copy(position).add(new THREE.Vector3(0,1,0));scene.add(core);const ring=new THREE.Mesh(new THREE.TorusGeometry(1,.12,8,24),new THREE.MeshBasicMaterial({color:0xffc15b,transparent:true,opacity:.9}));ring.rotation.x=Math.PI/2;ring.position.copy(position).add(new THREE.Vector3(0,.16,0));scene.add(ring);const debris=[];for(let i=0;i<12;i++){const bit=new THREE.Mesh(fireflyGeometry,new THREE.MeshBasicMaterial({color:i%2?0xffa64d:0xffe8a0,transparent:true,opacity:.95}));bit.position.copy(position).add(new THREE.Vector3(0,.8,0));scene.add(bit);const a=i*Math.PI*2/12;debris.push({mesh:bit,velocity:new THREE.Vector3(Math.cos(a)*(.9+Math.random()*2),1+Math.random()*2,Math.sin(a)*(.9+Math.random()*2)});}const start=performance.now(),timer=setInterval(()=>{const p=Math.min(1,(performance.now()-start)/520);core.scale.setScalar(1+p*3.8);core.material.opacity=1-p;ring.scale.setScalar(1+p*2.8);ring.material.opacity=1-p;for(const d of debris){d.mesh.position.addScaledVector(d.velocity,.016);d.velocity.y-=.055;d.mesh.material.opacity=1-p;}if(p>=1){clearInterval(timer);scene.remove(core,ring);core.geometry.dispose();core.material.dispose();ring.geometry.dispose();ring.material.dispose();for(const d of debris){scene.remove(d.mesh);d.mesh.geometry.dispose();d.mesh.material.dispose();}}},32);}
+function spawnEnemyExplosion(position){
+ playSfx('monsterExplode',position);
+ const core=new THREE.Mesh(new THREE.SphereGeometry(.7,12,10),new THREE.MeshBasicMaterial({color:0xff6b3d,transparent:true,opacity:.92}));
+ core.position.copy(position).add(new THREE.Vector3(0,1,0));scene.add(core);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(1,.12,8,24),new THREE.MeshBasicMaterial({color:0xffc15b,transparent:true,opacity:.9}));
+ ring.rotation.x=Math.PI/2;ring.position.copy(position).add(new THREE.Vector3(0,.16,0));scene.add(ring);
+ const debris=[];
+ for(let i=0;i<12;i++){
+  const bit=new THREE.Mesh(fireflyGeometry,new THREE.MeshBasicMaterial({color:i%2?0xffa64d:0xffe8a0,transparent:true,opacity:.95}));
+  bit.position.copy(position).add(new THREE.Vector3(0,.8,0));scene.add(bit);
+  const a=i*Math.PI*2/12;
+  debris.push({mesh:bit,velocity:new THREE.Vector3(Math.cos(a)*(.9+Math.random()*2),1+Math.random()*2,Math.sin(a)*(.9+Math.random()*2))});
+ }
+ const startTime=performance.now();
+ const timer=setInterval(()=>{
+  const p=Math.min(1,(performance.now()-startTime)/520);
+  core.scale.setScalar(1+p*3.8);core.material.opacity=1-p;ring.scale.setScalar(1+p*2.8);ring.material.opacity=1-p;
+  for(const d of debris){d.mesh.position.addScaledVector(d.velocity,.016);d.velocity.y-=.055;d.mesh.material.opacity=1-p;}
+  if(p>=1){
+   clearInterval(timer);scene.remove(core,ring);core.geometry.dispose();core.material.dispose();ring.geometry.dispose();ring.material.dispose();
+   for(const d of debris){scene.remove(d.mesh);d.mesh.geometry.dispose();d.mesh.material.dispose();}
+  }
+ },32);
+}
 function spawnEnemyImpact(position,color=0xff4f78){
  const ring=new THREE.Mesh(new THREE.TorusGeometry(1.05,.075,8,28),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9}));ring.rotation.x=Math.PI/2;ring.position.copy(position);ring.position.y=.09;scene.add(ring);
  const flash=new THREE.Mesh(new THREE.SphereGeometry(.42,10,8),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.7}));flash.position.copy(position).add(new THREE.Vector3(0,.8,0));scene.add(flash);
