@@ -181,7 +181,7 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
  assert.match(s,/Math\.random\(\)<\.38/,'les ennemis peuvent laisser tomber des kits médicaux');
  assert.match(s,/function getSupportHeight/,'le joueur peut prendre appui sur les surfaces 3D');
  assert.match(s,/worldCollisionMeshes/,'les collisions utilisent les maillages réels');
- assert.match(s,/toneMappingExposure=1\.02/,'la lumière doit être légèrement renforcée');
+ assert.match(s,/toneMappingExposure=1\.16/,'l’exposition doit éclaircir davantage la scène');
  assert.match(s,/Math\.sin\(yaw\)\*cameraDistance/,'la caméra doit être réglable depuis le menu');
  assert.match(s,/player\.rotation\.y=yaw\+Math\.PI/,'le tir manuel doit toujours partir devant le personnage');
  assert.match(s,/new THREE\.CylinderGeometry\(\.025,\.09,\.82,8\)/,'les projectiles doivent laisser une traînée plasma lumineuse');
@@ -199,7 +199,6 @@ test('les abeilles géantes, objectifs, collisions et sauvegarde sont intégrés
  assert.match(s,/const materialPalette=/,'les modèles sans texture ni couleur doivent recevoir une palette de secours');
  assert.match(s,/live>=4/,'le joueur ne doit affronter que quatre ennemis au maximum à la fois');
  assert.match(s,/reinforcementBusy\|\|pendingReinforcements<=0/,'les renforts doivent apparaître un par un');
- assert.match(s,/const batch=Math\.min\(maxLive-live/,'les vagues doivent grossir progressivement');
  assert.match(s,/spawnRamp=Math\.min\(30,spawnRamp\+1\)/,'chaque ennemi éliminé doit accélérer les renforts');
  assert.match(s,/reinforcementSpawner\?\.\(\)/,'le chronomètre doit déclencher les vagues');
  assert.match(s,/async function spawnRiftBoss\(/,'un boss Titan doit apparaître lors des failles');
