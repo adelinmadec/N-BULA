@@ -40,6 +40,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Nebula-Reborn-MDC
-          path: dist/NebulaReborn.MDC\n            game/assets/xonotic/catalog.json
+          path: |
+            dist/NebulaReborn.MDC
+            game/assets/xonotic/catalog.json
           if-no-files-found: error
           retention-days: 30
