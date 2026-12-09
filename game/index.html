@@ -15,6 +15,17 @@
       <div class="loader"></div>
       <p id="boot-status">Initialisation du moteur 3D…</p>
     </section>
+    <section id="character-menu" class="overlay" hidden>
+      <div class="brand">NÉBULA<span>:</span> REBORN</div>
+      <h1>CHOISIS TON PERSONNAGE</h1>
+      <p class="menu-subtitle">Sélectionne ton combattant avant de rejoindre la mission.</p>
+      <div class="character-cards">
+        <button class="character-card selected" type="button" data-character="default"><span class="character-portrait">N</span><strong>ÉCLAIREUR</strong><small>Personnage original</small><em>DISPONIBLE</em></button>
+        <button class="character-card" type="button" data-character="xonotic" id="xonotic-choice" disabled><span class="character-portrait xonotic-portrait">X</span><strong>COMBATTANT XONOTIC</strong><small id="xonotic-status">Vérification des ressources…</small><em id="xonotic-availability">EN PRÉPARATION</em></button>
+      </div>
+      <button id="start-game" class="start-game" type="button">COMMENCER LA MISSION</button>
+      <p id="character-menu-status" role="status">Préparation des personnages…</p>
+    </section>
     <section id="hud" hidden>
       <div class="hud-top"><div class="brand small">NÉBULA<span>:</span> REBORN</div><div class="health"><span id="health-fill"></span></div><div id="health-text">100%</div><div id="ammo-text">BLASTER 24/120</div></div>
       <div id="message" role="status">Explorez le secteur.</div>
