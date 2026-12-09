@@ -23,6 +23,13 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Download pinned GLB test actors and licenses
         run: npm run assets
+      - name: Install Assimp and import Xonotic character models
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y assimp-utils unzip
+          curl -fL --retry 5 --retry-delay 3 https://dl.xonotic.org/xonotic-0.8.6.zip -o /tmp/xonotic-0.8.6.zip
+          python3 scripts/import_xonotic_models.py /tmp/xonotic-0.8.6.zip game/assets/xonotic
+          rm -f /tmp/xonotic-0.8.6.zip
       - name: Static checks
         run: npm run check
       - name: Unit and asset tests
@@ -33,6 +40,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Nebula-Reborn-MDC
-          path: dist/NebulaReborn.MDC
+          path: dist/NebulaReborn.MDC\n            game/assets/xonotic/catalog.json
           if-no-files-found: error
           retention-days: 30
