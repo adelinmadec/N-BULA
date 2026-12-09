@@ -373,7 +373,7 @@ async function start(character='default'){
    {id:'enemy-orc',pos:[-215,0,205],height:2.05,speed:1.4,hp:155},
    {id:'enemy-yeti',pos:[230,0,-205],height:2.35,speed:1.35,hp:180},
    {id:'enemy-skeleton',pos:[20,0,260],height:1.95,speed:1.65,hp:95},
-   ...xonoticCatalog.enemies.slice(0,4).map((model,i)=>({id:'xonotic-'+i,asset:'../xonotic/'+model.file,pos:[-18+i*12,0,-45-i*4],height:1.9+(i%2)*.25,speed:1.45+i*.08,hp:105+i*12}))
+   ...xonoticCatalog.enemies.slice(0,4).map((model,i)=>({id:'xonotic-'+i,asset:'./assets/xonotic/'+model.file,pos:[-18+i*12,0,-45-i*4],height:1.9+(i%2)*.25,speed:1.45+i*.08,hp:105+i*12}))
   ];
   const enemyRoster=enemySeeds.flatMap((seed,index)=>Array.from({length:seed.asset?5:10},(_,n)=>{
    const angle=(n/10)*Math.PI*2+index*.37,radius=n===0?0:5+(n%3)*3.4;
