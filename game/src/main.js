@@ -8,6 +8,9 @@ const status=document.querySelector('#boot-status');
 const hud=document.querySelector('#hud');
 const fatal=document.querySelector('#fatal');
 const fatalText=document.querySelector('#fatal-text');
+const characterMenu=document.querySelector('#character-menu');
+let xonoticCatalog={player:null,enemies:[]};
+let selectedCharacter='default';
 const message=document.querySelector('#message');
 const isTouch=matchMedia('(pointer: coarse)').matches;
 const clock=new THREE.Clock();
@@ -327,10 +330,12 @@ async function switchPlayerCharacter(url,label){
   setActorMotion(playerActions,false,'player');message.textContent='PERSONNAGE ÉQUIPÉ : '+label;
  }catch(error){message.textContent='Personnage Xonotic indisponible';console.warn(error);}
 }
-async function start(){
+async function start(character='default'){
  try{
+  characterMenu.hidden=true;boot.hidden=false;
   setStatus('Chargement du personnage 3D…');
-  const p=await loadActor('./assets/characters/player.glb',new THREE.Vector3(0,0,0),1.85);
+  const chosenUrl=character==='xonotic'&&xonoticCatalog.player?'./assets/xonotic/player.glb':'./assets/characters/player.glb';
+  const p=await loadActor(chosenUrl,new THREE.Vector3(0,0,0),1.85);
   player=p.root;playerMixer=p.mixer;playerActions=p.actions;
   setStatus('Équipement de l’arme…');
   const gun=await loadGLB('./assets/weapons/blaster.glb');weapon=gun.scene;
@@ -357,8 +362,6 @@ async function start(){
   await loadWorld();
   setStatus('Placement des armes et du ravitaillement…');
   await spawnPickups();
-  setStatus('Analyse des personnages Xonotic…');
-  const xonoticCatalog=await loadXonoticCatalog();
   if(xonoticCatalog.player){const button=document.querySelector('#character');if(button){button.hidden=false;button.addEventListener('pointerdown',e=>{e.preventDefault();void switchPlayerCharacter('./assets/xonotic/player.glb','XONOTIC');});}window.addEventListener('keydown',e=>{if(e.code==='KeyC'&&!e.repeat)void switchPlayerCharacter('./assets/xonotic/player.glb','XONOTIC');});}
   setStatus('Déploiement des adversaires…');
   const enemySeeds=[
@@ -692,4 +695,24 @@ look.addEventListener('pointerdown',e=>{lookId=e.pointerId;lastX=e.clientX;lastY
 look.addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.008;pitch=THREE.MathUtils.clamp(pitch-dy*.005,-.35,.55);});
 look.addEventListener('pointerup',()=>lookId=null);look.addEventListener('pointercancel',()=>lookId=null);look.addEventListener('lostpointercapture',()=>lookId=null);
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isTouch?1.35:1.8));});
-start();
+
+async function prepareCharacterMenu(){
+ boot.hidden=false;setStatus('Préparation du menu des personnages…');
+ xonoticCatalog=await loadXonoticCatalog();
+ const xButton=document.querySelector('#xonotic-choice'),xStatus=document.querySelector('#xonotic-status'),xAvailability=document.querySelector('#xonotic-availability');
+ if(xonoticCatalog.player){
+  xButton.disabled=false;xStatus.textContent='Modèle Xonotic converti disponible';xAvailability.textContent='DISPONIBLE';
+ }else{
+  xButton.disabled=true;xStatus.textContent='Le modèle sera proposé après conversion';xAvailability.textContent='NON DISPONIBLE';
+ }
+ document.querySelectorAll('.character-card').forEach(button=>button.addEventListener('click',()=>{
+  if(button.disabled)return;
+  selectedCharacter=button.dataset.character;
+  document.querySelectorAll('.character-card').forEach(card=>card.classList.toggle('selected',card===button));
+ }));
+ const play=document.querySelector('#start-game');
+ play.addEventListener('click',()=>{play.disabled=true;void start(selectedCharacter);});
+ document.querySelector('#character-menu-status').textContent='Choisis ton personnage puis lance la mission.';
+ boot.hidden=true;characterMenu.hidden=false;
+}
+prepareCharacterMenu();
