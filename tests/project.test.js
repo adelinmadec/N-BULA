@@ -97,7 +97,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/raycaster\.far=420/,'le tir manuel conserve sa portée longue');
  assert.match(s,/∞ MUNITIONS/,'les munitions doivent être illimitées');
  assert.match(s,/enemySeeds\.flatMap/,'le nombre de créatures doit être multiplié par dix');
- assert.match(s,/length:10/,'chaque zone de départ doit déployer dix créatures');
+ assert.match(s,/length:seed\.asset\?5:10/,'chaque zone doit déployer dix créatures locales (cinq modèles Xonotic pour limiter le coût)');
  assert.match(s,/function resolveWorldCollision/,'les objets solides doivent bloquer le joueur');
  assert.match(s,/function moveWithCollision/,'les déplacements doivent être sous-divisés pour éviter de traverser les objets');
  assert.match(s,/worldOccluders\.push/,'les obstacles doivent aussi bloquer les tirs');
