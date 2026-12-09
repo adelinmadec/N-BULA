@@ -300,6 +300,7 @@ function loadGLB(url){
   xhr.send();
  });
 }
+function loadXonoticCatalog(){return new Promise(resolve=>{const xhr=new XMLHttpRequest();xhr.open('GET','./assets/xonotic/catalog.json',true);xhr.onload=()=>{try{resolve(xhr.status===200?JSON.parse(xhr.responseText):{player:null,enemies:[]});}catch{resolve({player:null,enemies:[]});}};xhr.onerror=()=>resolve({player:null,enemies:[]});xhr.send();});}
 function loadActor(url,position,targetHeight){
  let cached=actorAssetCache.get(url);
  if(!cached){cached=loadGLB(url);actorAssetCache.set(url,cached);}
@@ -313,6 +314,18 @@ function loadActor(url,position,targetHeight){
   for(const clip of g.animations){actions[clip.name]=mixer.clipAction(clip);}
   mixers.push(mixer);return {root,mixer,actions,clips:g.animations.map(c=>c.name)};
  });
+}
+async function switchPlayerCharacter(url,label){
+ if(!player||!url)return;
+ try{
+  const position=player.position.clone(),oldPlayer=player;
+  const next=await loadActor(url,position,1.85);
+  if(weapon?.parent)weapon.parent.remove(weapon);
+  scene.remove(oldPlayer);player=next.root;playerMixer=next.mixer;playerActions=next.actions;
+  const hand=findHandBone(player);weaponSocket=hand||player;
+  if(weapon){weaponSocket.add(weapon);const forearm=!!hand&&/lowerarm/i.test(hand.name);weapon.position.set(0,hand?(forearm?-.28:0):1.12,hand?(forearm?.015:0):-.35);weapon.rotation.set(-Math.PI/2,0,Math.PI/2);weapon.userData.basePosition=weapon.position.clone();weapon.userData.baseQuaternion=weapon.quaternion.clone();weapon.updateMatrixWorld(true);}
+  setActorMotion(playerActions,false,'player');message.textContent='PERSONNAGE ÉQUIPÉ : '+label;
+ }catch(error){message.textContent='Personnage Xonotic indisponible';console.warn(error);}
 }
 async function start(){
  try{
@@ -344,6 +357,9 @@ async function start(){
   await loadWorld();
   setStatus('Placement des armes et du ravitaillement…');
   await spawnPickups();
+  setStatus('Analyse des personnages Xonotic…');
+  const xonoticCatalog=await loadXonoticCatalog();
+  if(xonoticCatalog.player){const button=document.querySelector('#character');if(button){button.hidden=false;button.addEventListener('pointerdown',e=>{e.preventDefault();void switchPlayerCharacter('./assets/xonotic/player.glb','XONOTIC');});}window.addEventListener('keydown',e=>{if(e.code==='KeyC'&&!e.repeat)void switchPlayerCharacter('./assets/xonotic/player.glb','XONOTIC');});}
   setStatus('Déploiement des adversaires…');
   const enemySeeds=[
    {id:'enemy-alien',pos:[-9,0,-17],height:1.9,speed:1.55,hp:100},
@@ -353,14 +369,15 @@ async function start(){
    {id:'enemy-demon',pos:[220,0,210],height:2.15,speed:1.5,hp:145},
    {id:'enemy-orc',pos:[-215,0,205],height:2.05,speed:1.4,hp:155},
    {id:'enemy-yeti',pos:[230,0,-205],height:2.35,speed:1.35,hp:180},
-   {id:'enemy-skeleton',pos:[20,0,260],height:1.95,speed:1.65,hp:95}
+   {id:'enemy-skeleton',pos:[20,0,260],height:1.95,speed:1.65,hp:95},
+   ...xonoticCatalog.enemies.slice(0,4).map((model,i)=>({id:'xonotic-'+i,asset:'../xonotic/'+model.file,pos:[-18+i*12,0,-45-i*4],height:1.9+(i%2)*.25,speed:1.45+i*.08,hp:105+i*12}))
   ];
-  const enemyRoster=enemySeeds.flatMap((seed,index)=>Array.from({length:10},(_,n)=>{
+  const enemyRoster=enemySeeds.flatMap((seed,index)=>Array.from({length:seed.asset?5:10},(_,n)=>{
    const angle=(n/10)*Math.PI*2+index*.37,radius=n===0?0:5+(n%3)*3.4;
    return {...seed,pos:[seed.pos[0]+Math.cos(angle)*radius,0,seed.pos[2]+Math.sin(angle)*radius],hp:seed.hp+(n%4)*8,alertRadius:90};
   }));
   setStatus('Déploiement de '+enemyRoster.length+' créatures agressives…');
-  const actors=await Promise.all(enemyRoster.map(spec=>loadActor('./assets/world/'+spec.id+'.glb',new THREE.Vector3(...spec.pos),spec.height)));
+  const actors=await Promise.all(enemyRoster.map(spec=>loadActor('./assets/world/'+(spec.asset||spec.id+'.glb'),new THREE.Vector3(...spec.pos),spec.height)));
   actors.forEach((actor,i)=>{
    const spec=enemyRoster[i],enemyActor={...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,sightRange:34,sightFov:110,proximityRadius:4.2,investigationDuration:4.5,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.5+Math.random()*.9,activeAction:null,rushTimer:0};
    enemyActors.push(enemyActor);setActorMotion(actor.actions,false,'enemy',enemyActor);
