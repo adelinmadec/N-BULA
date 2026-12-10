@@ -9,7 +9,15 @@ const hud=document.querySelector('#hud');
 const fatal=document.querySelector('#fatal');
 const fatalText=document.querySelector('#fatal-text');
 const message=document.querySelector('#message');
-const isTouch=matchMedia('(pointer: coarse)').matches;
+const isTouch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+if(isTouch)document.documentElement.classList.add('touch-device');
+function requestLandscape(){
+ try{const lock=screen.orientation?.lock;if(typeof lock==='function')lock.call(screen.orientation,'landscape').catch(()=>{});}catch{}
+}
+if(isTouch){
+ window.addEventListener('pointerdown',requestLandscape,{once:true,passive:true});
+ window.addEventListener('touchstart',requestLandscape,{once:true,passive:true});
+}
 const clock=new THREE.Clock();
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x131d24);
@@ -545,20 +553,63 @@ function playAction(next,actor='player',owner=null){
  if(next===activePlayerAction)return;
  next.reset().fadeIn(.18);activePlayerAction?.fadeOut(.18);next.play();activePlayerAction=next;
 }
-function loadGLB(url){
+function xhrResource(url,responseType='arraybuffer'){
  return new Promise((resolve,reject)=>{
-  const absoluteURL=new URL(url,document.baseURI).href;
   const xhr=new XMLHttpRequest();
-  xhr.open('GET',absoluteURL,true);
-  xhr.responseType='arraybuffer';
+  xhr.open('GET',url,true);xhr.responseType=responseType;
   xhr.onload=()=>{
-   if((xhr.status===200||xhr.status===0)&&xhr.response&&xhr.response.byteLength>0){
-    const basePath=absoluteURL.slice(0,absoluteURL.lastIndexOf('/')+1);
-    loader.parse(xhr.response,basePath,resolve,reject);
-   }else reject(new Error('Lecture GLB impossible ('+xhr.status+'): '+absoluteURL));
+   if((xhr.status===200||xhr.status===0)&&xhr.response){
+    if(responseType==='blob'&&xhr.response.size===0)reject(new Error('Ressource locale vide : '+url));
+    else if(responseType!=='blob'&&xhr.response.byteLength===0)reject(new Error('Ressource locale vide : '+url));
+    else resolve(xhr.response);
+   }else reject(new Error('Lecture locale impossible ('+xhr.status+') : '+url));
   };
-  xhr.onerror=()=>reject(new Error('WebView refuse la lecture locale du GLB. Activez l’accès contrôlé aux fichiers locaux ou servez les fichiers via HTTPS local : '+absoluteURL));
+  xhr.onerror=()=>reject(new Error('XHR local impossible : '+url));
   xhr.send();
+ });
+}
+function glbExternalImages(buffer,basePath){
+ const view=new DataView(buffer);
+ if(view.byteLength<20||view.getUint32(0,true)!==0x46546c67)return [];
+ let offset=12,json=null;
+ while(offset+8<=view.byteLength){
+  const length=view.getUint32(offset,true),type=view.getUint32(offset+4,true);offset+=8;
+  if(length<0||offset+length>view.byteLength)break;
+  if(type===0x4e4f534a){json=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,offset,length)).replace(/\\u0000+$/g,''));break;}
+  offset+=length;
+ }
+ return (json?.images||[]).map(image=>image.uri).filter(uri=>uri&&!/^(data:|blob:|https?:)/i.test(uri)).map(uri=>new URL(uri,basePath).href);
+}
+function loadGLB(url){
+ return new Promise(async(resolve,reject)=>{
+  const absoluteURL=new URL(url,document.baseURI).href;
+  const basePath=absoluteURL.slice(0,absoluteURL.lastIndexOf('/')+1);
+  const objectUrls=[];
+  try{
+   const buffer=await xhrResource(absoluteURL,'arraybuffer');
+   const imageUrls=glbExternalImages(buffer,basePath);
+   const manager=new THREE.LoadingManager();
+   const mapped=new Map();
+   await Promise.all([...new Set(imageUrls)].map(async(imageUrl)=>{
+    const blob=await xhrResource(imageUrl,'blob');
+    const objectUrl=URL.createObjectURL(blob);objectUrls.push(objectUrl);mapped.set(imageUrl,objectUrl);
+   }));
+   manager.setURLModifier(requested=>{
+    try{return mapped.get(new URL(requested,basePath).href)||requested;}catch{return requested;}
+   });
+   const localLoader=new GLTFLoader(manager);
+   localLoader.parse(buffer,basePath,gltf=>{
+    resolve(gltf);
+    // Texture decoding completes before GLTFLoader calls its parse callback.
+    for(const objectUrl of objectUrls)URL.revokeObjectURL(objectUrl);
+   },error=>{
+    for(const objectUrl of objectUrls)URL.revokeObjectURL(objectUrl);
+    reject(error);
+   });
+  }catch(error){
+   for(const objectUrl of objectUrls)URL.revokeObjectURL(objectUrl);
+   reject(new Error('Impossible de charger le modèle ou ses textures locales : '+absoluteURL+' — '+(error?.message||error)));
+  }
  });
 }
 function loadActor(url,position,targetHeight){
