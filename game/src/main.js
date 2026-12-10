@@ -13,7 +13,17 @@ const characterMenu=document.querySelector('#character-menu');
 let xonoticCatalog={player:null,enemies:[]};
 let selectedCharacter='default';
 const message=document.querySelector('#message');
-const isTouch=matchMedia('(pointer: coarse)').matches;
+const isTouch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0||('ontouchstart' in window)||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+document.documentElement.classList.toggle('touch-device',isTouch);
+function requestLandscape(){
+ try{
+  const orientation=screen.orientation;
+  if(orientation&&typeof orientation.lock==='function'){
+   const result=orientation.lock('landscape');
+   if(result&&typeof result.catch==='function')result.catch(()=>{});
+  }
+ }catch(error){console.debug('[NÉBULA] Verrouillage paysage confié au conteneur Android.',error);}
+}
 const clock=new THREE.Clock();
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x91b8d0);
@@ -293,20 +303,71 @@ function playAction(next,actor='player',owner=null){
  if(next===activePlayerAction)return;
  next.reset().fadeIn(.18);activePlayerAction?.fadeOut(.18);next.play();activePlayerAction=next;
 }
+function xhrArrayBuffer(url){
+ return new Promise((resolve,reject)=>{
+  const request=new XMLHttpRequest();
+  request.open('GET',url,true);request.responseType='arraybuffer';
+  request.onload=()=>{
+   if((request.status===200||request.status===0)&&request.response&&request.response.byteLength){
+    resolve({buffer:request.response,mime:request.getResponseHeader('content-type')||''});
+   }else reject(new Error('Ressource locale inaccessible ('+request.status+') : '+url));
+  };
+  request.onerror=()=>reject(new Error('Lecture XHR locale impossible : '+url));
+  request.send();
+ });
+}
+function bytesToBase64(bytes){
+ let binary='';
+ for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
+ return btoa(binary);
+}
+function resourceMime(url,header){
+ if(header&&header.includes('/'))return header.split(';')[0];
+ const ext=(url.split(/[?#]/)[0].split('.').pop()||'').toLowerCase();
+ return ({png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',ktx2:'image/ktx2',bin:'application/octet-stream'}[ext]||'application/octet-stream');
+}
+async function inlineGLBResources(buffer,basePath){
+ const view=new DataView(buffer);
+ if(view.byteLength<20||view.getUint32(0,true)!==0x46546c67||view.getUint32(4,true)!==2)return buffer;
+ const jsonLength=view.getUint32(12,true),jsonType=view.getUint32(16,true);
+ if(jsonType!==0x4e4f534a||jsonLength<2||20+jsonLength>view.byteLength)return buffer;
+ const decoder=new TextDecoder();
+ const documentJSON=JSON.parse(decoder.decode(new Uint8Array(buffer,20,jsonLength)).replace(/[\\u0000\\s]+$/,''));
+ const resources=[];
+ for(const item of [...(documentJSON.images||[]),...(documentJSON.buffers||[])]){
+  if(!item.uri||/^(data:|blob:)/i.test(item.uri))continue;
+  const url=new URL(item.uri,basePath).href;
+  resources.push((async()=>{
+   const result=await xhrArrayBuffer(url);
+   const mime=resourceMime(url,result.mime);
+   item.uri='data:'+mime+';base64,'+bytesToBase64(new Uint8Array(result.buffer));
+  })());
+ }
+ if(!resources.length)return buffer;
+ await Promise.all(resources);
+ const jsonBytes=new TextEncoder().encode(JSON.stringify(documentJSON));
+ const paddedJsonLength=(jsonBytes.length+3)&~3;
+ const trailingOffset=20+jsonLength;
+ const trailingLength=buffer.byteLength-trailingOffset;
+ const output=new ArrayBuffer(12+8+paddedJsonLength+trailingLength);
+ const outView=new DataView(output);
+ outView.setUint32(0,0x46546c67,true);outView.setUint32(4,2,true);outView.setUint32(8,output.byteLength,true);
+ outView.setUint32(12,paddedJsonLength,true);outView.setUint32(16,0x4e4f534a,true);
+ const outBytes=new Uint8Array(output);
+ outBytes.set(jsonBytes,20);outBytes.fill(0x20,20+jsonBytes.length,20+paddedJsonLength);
+ outBytes.set(new Uint8Array(buffer,trailingOffset,trailingLength),20+paddedJsonLength);
+ return output;
+}
 function loadGLB(url){
  return new Promise((resolve,reject)=>{
   const absoluteURL=new URL(url,document.baseURI).href;
-  const xhr=new XMLHttpRequest();
-  xhr.open('GET',absoluteURL,true);
-  xhr.responseType='arraybuffer';
-  xhr.onload=()=>{
-   if((xhr.status===200||xhr.status===0)&&xhr.response&&xhr.response.byteLength>0){
-    const basePath=absoluteURL.slice(0,absoluteURL.lastIndexOf('/')+1);
-    loader.parse(xhr.response,basePath,resolve,reject);
-   }else reject(new Error('Lecture GLB impossible ('+xhr.status+'): '+absoluteURL));
-  };
-  xhr.onerror=()=>reject(new Error('WebView refuse la lecture locale du GLB. Activez l’accès contrôlé aux fichiers locaux ou servez les fichiers via HTTPS local : '+absoluteURL));
-  xhr.send();
+  const basePath=absoluteURL.slice(0,absoluteURL.lastIndexOf('/')+1);
+  xhrArrayBuffer(absoluteURL).then(async result=>{
+   try{
+    const safeBuffer=await inlineGLBResources(result.buffer,basePath);
+    loader.parse(safeBuffer,basePath,resolve,reject);
+   }catch(error){reject(error);}
+  }).catch(error=>reject(new Error('Impossible de lire le modèle GLB et ses textures locales : '+absoluteURL+' — '+error.message)));
  });
 }
 function loadXonoticCatalog(){return new Promise(resolve=>{const xhr=new XMLHttpRequest();xhr.open('GET','./assets/xonotic/catalog.json',true);xhr.onload=()=>{try{resolve(xhr.status===200?JSON.parse(xhr.responseText):{player:null,enemies:[]});}catch{resolve({player:null,enemies:[]});}};xhr.onerror=()=>resolve({player:null,enemies:[]});xhr.send();});}
@@ -337,6 +398,7 @@ async function switchPlayerCharacter(url,label){
  }catch(error){message.textContent='Personnage Xonotic indisponible';console.warn(error);}
 }
 async function start(character='default'){
+ requestLandscape();
  try{
   characterMenu.hidden=true;boot.hidden=false;
   setStatus('Chargement du personnage 3D…');
@@ -712,6 +774,7 @@ look.addEventListener('pointerup',()=>lookId=null);look.addEventListener('pointe
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isTouch?1.35:1.8));});
 
 async function prepareCharacterMenu(){
+ requestLandscape();
  boot.hidden=false;setStatus('Préparation du menu des personnages…');
  xonoticCatalog=await loadXonoticCatalog();
  const xButton=document.querySelector('#xonotic-choice'),xStatus=document.querySelector('#xonotic-status'),xAvailability=document.querySelector('#xonotic-availability');
