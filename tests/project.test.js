@@ -123,7 +123,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/CHARGE AGRESSIVE/);
  assert.match(s,/ATTAQUE — /);
  assert.match(s,/new THREE\.SphereGeometry\(\.25/);
- assert.match(s,/position\.y=-\.14/);
+ assert.match(s,/const groundHeight=infiniteWorld\.getHeight\(player\.position\.x,player\.position\.z\)/,'le joueur doit suivre la hauteur du terrain procédural');
  assert.match(s,/templates=new Map/);
  assert.match(s,/i%7!==0/);
  assert.match(s,/enemy-yeti/);
