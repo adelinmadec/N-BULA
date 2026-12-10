@@ -564,6 +564,7 @@ function enemyCanSeePlayer(actor,delta,distance){
 function updateEnemy(dt){
  for(const actor of enemyActors){
   if(actor.health<=0||!actor.root.visible)continue;
+  actor.root.position.y=infiniteWorld.getHeight(actor.root.position.x,actor.root.position.z);
   const delta=player.position.clone().sub(actor.root.position);delta.y=0;
   const dist=delta.length(),seesPlayer=enemyCanSeePlayer(actor,delta,dist);
   if(seesPlayer){
@@ -643,6 +644,12 @@ function animate(){
  for(const mixer of mixers)mixer.update(dt);
  for(let i=activeProjectiles.length-1;i>=0;i--){const p=activeProjectiles[i];p.elapsed+=dt;const t=Math.min(1,p.elapsed/p.duration);p.group.position.copy(p.origin).addScaledVector(p.travel,t);if(t>=1){scene.remove(p.group);p.group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});activeProjectiles.splice(i,1);}}
  updatePlayer(dt);updateEnemy(dt);collectPickups(dt);updateEnemyBolts(dt);if(shootHeld)fire();drawMinimap();
+ const sunTime=clock.elapsedTime*.04+.8,sunY=Math.sin(sunTime);
+ const daylight=THREE.MathUtils.clamp((sunY+.2)/.8,0,1);
+ sun.position.set(Math.cos(sunTime)*85,sunY*90,30);
+ sun.intensity=.35+daylight*2.8;
+ scene.background.setRGB(.05+daylight*.42,.08+daylight*.62,.16+daylight*.78);
+ if(scene.fog)scene.fog.color.copy(scene.background);
  renderer.render(scene,camera);
 }
 window.addEventListener('keydown',e=>{keys.add(e.code);if(e.code==='Space'){e.preventDefault();jump();}if(e.code==='Escape')document.exitPointerLock?.();});
