@@ -80,6 +80,8 @@ function surfaceAt(noise, x, z) {
   else if (slope > .45) { color = new THREE.Color(0x6b6964); biome = 'Roches'; }
   else if (h > 42 - slope * 18) { color = new THREE.Color(0xeef3f7); biome = 'Neige'; }
   else if (h > 28) { color = new THREE.Color(0x77736b); biome = 'Haute montagne'; }
+  else if (moisture < .30) { color = new THREE.Color(0xb99a62); biome = 'Terres sèches'; }
+  else if (moisture < .42) { color = new THREE.Color(0x77734a); biome = 'Lande'; }
   else if (moisture > .55) { color = new THREE.Color(0x295c24); biome = 'Forêt'; }
   else { color = new THREE.Color(0x477830); biome = 'Plaine'; }
   return { height: h, slope, moisture, color, biome };
