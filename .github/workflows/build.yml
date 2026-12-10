@@ -2,7 +2,7 @@ name: Build NÉBULA REBORN MDC
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'update/**', 'fix/**']
   pull_request:
   workflow_dispatch:
 
