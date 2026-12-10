@@ -30,10 +30,12 @@ jobs:
           curl -fL --retry 5 --retry-delay 3 https://dl.xonotic.org/xonotic-0.8.6.zip -o /tmp/xonotic-0.8.6.zip
           python3 scripts/import_xonotic_models.py /tmp/xonotic-0.8.6.zip game/assets/xonotic
           rm -f /tmp/xonotic-0.8.6.zip
+      - name: Embed GLB textures and buffers for offline Android WebView
+        run: python3 scripts/embed_glb_resources.py game/assets
       - name: Static checks
         run: npm run check
       - name: Unit and asset tests
-        run: npm test
+        run: npm test && python3 -m unittest discover -s tests -p 'test_*.py'
       - name: Build offline MDC package
         run: npm run build
       - name: Upload MDC artifact
