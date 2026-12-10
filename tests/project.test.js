@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 
 const read=p=>readFile(new URL(p,import.meta.url),'utf8');
 
@@ -281,4 +281,21 @@ test('le Titan de la faille apparaît devant le joueur avec un portail lumineux'
  assert.ok(source.includes('new THREE.SpotLight(0xffedcf,isTouch?76:88,43'),'la lampe du joueur doit éclairer plus loin et plus fort');
  assert.ok(source.includes('hand?-.055:1.12'),'le modèle 3D doit être décalé de la paume pour éviter de se confondre avec la main');
  assert.ok(source.includes('renderer.toneMappingExposure=1.16'),'l’exposition générale doit être renforcée');
+});
+
+test('tous les GLB distribués embarquent leurs textures pour WebView Android hors ligne',async()=>{
+ const root=new URL('../game/assets/',import.meta.url);
+ async function collect(dir){
+  const entries=await readdir(dir,{withFileTypes:true});const files=[];
+  for(const entry of entries){const full=new URL(entry.name+(entry.isDirectory()?'/':''),dir);if(entry.isDirectory())files.push(...await collect(full));else if(entry.name.toLowerCase().endsWith('.glb'))files.push(full);}
+  return files;
+ }
+ const files=await collect(root);assert.ok(files.length>=20,'le catalogue GLB doit être présent');
+ for(const file of files){
+  const b=await readFile(file);assert.equal(b.toString('ascii',0,4),'glTF',String(file));
+  let offset=12,doc=null;
+  while(offset+8<=b.length){const length=b.readUInt32LE(offset),type=b.readUInt32LE(offset+4);offset+=8;if(offset+length>b.length)throw new Error('Chunk GLB tronqué : '+file);if(type===0x4e4f534a){doc=JSON.parse(b.toString('utf8',offset,offset+length).replace(/[\\0 ]+$/,''));break;}offset+=length;}
+  assert.ok(doc,'JSON GLB manquant : '+file);
+  for(const image of doc.images||[])assert.ok(!image.uri||/^(data:|blob:)/i.test(image.uri),'Texture externe non embarquée : '+file+' -> '+image.uri);
+ }
 });
