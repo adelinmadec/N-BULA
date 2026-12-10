@@ -32,6 +32,7 @@ export class InfiniteWorld {
     this.onStats = onStats || (() => {});
     this.chunks = new Map();
     this.lastCenter = null;
+    this.statsElapsed = 0;
     this.geometry = new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE, VERTICES, VERTICES);
     this.geometry.rotateX(-Math.PI / 2);
     this.trunkGeometry = new THREE.CylinderGeometry(0.16, 0.24, 2.2, 5);
@@ -77,15 +78,24 @@ export class InfiniteWorld {
     leaves.instanceMatrix.needsUpdate = true;
     group.add(trunks, leaves);
     group.userData.biome = biome.name;
+    group.userData.materials = [ground.material, trunks.material, leaves.material];
     this.scene.add(group);
     this.chunks.set(this.key(cx, cz), group);
   }
 
-  update(position) {
+  update(position, dt = 0) {
+    this.statsElapsed += dt;
     const cx = Math.floor(position.x / CHUNK_SIZE);
     const cz = Math.floor(position.z / CHUNK_SIZE);
-    if (this.lastCenter && this.lastCenter.x === cx && this.lastCenter.z === cz) return;
-    this.lastCenter = { x: cx, z: cz };
+    const sameChunk = this.lastCenter && this.lastCenter.x === cx && this.lastCenter.z === cz;
+    if (!sameChunk) this.lastCenter = { x: cx, z: cz };
+    if (sameChunk) {
+      if (this.statsElapsed >= 0.15) {
+        this.statsElapsed = 0;
+        this.onStats({x:position.x,z:position.z,chunkX:cx,chunkZ:cz,count:this.chunks.size,biome:this.chunks.get(this.key(cx,cz))?.userData.biome||'—'});
+      }
+      return;
+    }
     const wanted = new Set();
     for (let x = cx - this.radius; x <= cx + this.radius; x++) {
       for (let z = cz - this.radius; z <= cz + this.radius; z++) {
@@ -97,6 +107,7 @@ export class InfiniteWorld {
     for (const [key, group] of this.chunks) {
       if (wanted.has(key)) continue;
       this.scene.remove(group);
+      for (const material of group.userData.materials || []) material.dispose();
       this.chunks.delete(key);
     }
     this.onStats({
@@ -106,7 +117,10 @@ export class InfiniteWorld {
   }
 
   dispose() {
-    for (const group of this.chunks.values()) this.scene.remove(group);
+    for (const group of this.chunks.values()) {
+      this.scene.remove(group);
+      for (const material of group.userData.materials || []) material.dispose();
+    }
     this.chunks.clear();
     this.geometry.dispose();
     this.trunkGeometry.dispose();
