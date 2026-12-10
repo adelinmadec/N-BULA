@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
+import { InfiniteWorld } from './infinite-world.js';
 
 const canvas=document.querySelector('#game-canvas');
 const boot=document.querySelector('#boot');
@@ -30,9 +31,14 @@ scene.add(new THREE.HemisphereLight(0xc9eaff,0x34404b,2.1));
 const sun=new THREE.DirectionalLight(0xffe4c1,3.0);
 sun.position.set(-35,65,25);sun.castShadow=!isTouch;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
 
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(640,640,1,1),new THREE.MeshStandardMaterial({color:0x536e63,roughness:1}));
-ground.rotation.x=-Math.PI/2;ground.position.y=-.14;ground.receiveShadow=true;scene.add(ground);
-const grid=new THREE.GridHelper(640,128,0x8bc0ad,0x6d9388);grid.position.y=.025;grid.material.transparent=true;grid.material.opacity=.13;scene.add(grid);
+const worldPosition=document.querySelector('#world-position');
+const worldChunk=document.querySelector('#world-chunk');
+const worldChunkCount=document.querySelector('#world-chunks');
+const infiniteWorld=new InfiniteWorld(THREE,scene,isTouch,stats=>{
+ if(worldPosition)worldPosition.textContent='X '+stats.x.toFixed(1)+' · Z '+stats.z.toFixed(1);
+ if(worldChunk)worldChunk.textContent=stats.chunkX+', '+stats.chunkZ+' · '+stats.biome;
+ if(worldChunkCount)worldChunkCount.textContent=String(stats.count);
+});
 const arena=new THREE.Group();scene.add(arena);
 for(let i=0;i<88;i++){
  const angle=i/88*Math.PI*2,r=286+(i%4)*4;
@@ -357,8 +363,8 @@ async function start(character='default'){
   muzzleFlash.position.set(0,0,-.30);muzzleFlash.visible=false;weapon.add(muzzleFlash);weapon.userData.muzzleFlash=muzzleFlash;
   if(!p.clips.length)console.warn('[NÉBULA] Le modèle soldat ne fournit pas de clips d’animation intégrés.');
   setActorMotion(playerActions,false,'player');
-  setStatus('Construction des cinq biomes et de la grande carte…');
-  buildBiomes();
+  setStatus('Génération du monde infini par chunks…');
+  infiniteWorld.update(player.position);
   await loadWorld();
   setStatus('Placement des armes et du ravitaillement…');
   await spawnPickups();
@@ -512,6 +518,7 @@ function updatePlayer(dt){
  direction.set(0,0,0).addScaledVector(forward,y).addScaledVector(right,x);
  const moving=direction.lengthSq()>.02;
  if(moving){direction.normalize();moveWithCollision(player.position,direction.clone().multiplyScalar(dt*4.4),.58);player.rotation.y=Math.atan2(direction.x,direction.z);}
+ infiniteWorld.update(player.position);
  shootTimer=Math.max(0,shootTimer-dt);
  if(dodgeCooldown>0)dodgeCooldown=Math.max(0,dodgeCooldown-dt);
  if(dodgeTimer>0)dodgeTimer=Math.max(0,dodgeTimer-dt);
