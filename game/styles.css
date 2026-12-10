@@ -22,3 +22,27 @@
 #world-stats span{font-size:8px;letter-spacing:.16em;color:#78b8d4}
 #world-stats strong{font-size:11px;font-weight:700;color:#e0f6ff}
 @media(pointer:coarse),(max-width:800px){#world-stats{top:64px;left:10px;min-width:132px;padding:7px 9px;gap:4px}#world-stats strong{font-size:9px}#world-stats span{font-size:7px}}
+
+/* Menu personnage compact sur téléphone en paysage : toutes les commandes restent visibles. */
+#character-menu{overflow-y:auto;overscroll-behavior:contain;justify-content:center;gap:clamp(4px,1.5vh,12px);padding:clamp(8px,2vh,18px) 14px;}
+#character-menu .brand{font-size:clamp(22px,4.5vh,38px);line-height:1.05;}
+#character-menu h1{margin:clamp(4px,1vh,10px) 0 0;font-size:clamp(16px,3.4vh,27px);line-height:1.1;}
+#character-menu .menu-subtitle,#character-menu-status{font-size:clamp(10px,1.8vh,13px);line-height:1.2;}
+#character-menu .character-cards{gap:clamp(8px,2vw,18px);margin:clamp(5px,1.2vh,12px) auto;width:min(760px,100%);}
+#character-menu .character-card{min-height:0;padding:clamp(8px,1.8vh,16px) 12px;gap:clamp(4px,1vh,9px);}
+#character-menu .character-portrait{width:clamp(42px,10vh,76px);height:clamp(42px,10vh,76px);font-size:clamp(22px,5vh,34px);}
+#character-menu #start-game{padding:clamp(9px,1.8vh,14px) 25px;font-size:clamp(11px,2vh,14px);}
+@media (orientation:landscape) and (max-height:520px){
+ #character-menu{justify-content:flex-start;gap:4px;padding:6px 12px;}
+ #character-menu>.brand{font-size:clamp(19px,5vh,27px);}
+ #character-menu h1{font-size:clamp(14px,3.8vh,20px);margin:2px 0 0;}
+ #character-menu .menu-subtitle{font-size:10px;}
+ #character-menu .character-cards{flex:0 0 auto;margin:4px auto;gap:10px;}
+ #character-menu .character-card{width:min(42vw,260px);padding:5px 9px;gap:3px;}
+ #character-menu .character-portrait{width:42px;height:42px;font-size:22px;}
+ #character-menu .character-card strong{font-size:10px;}
+ #character-menu .character-card small{font-size:9px;}
+ #character-menu .character-card em{font-size:8px;}
+ #character-menu #start-game{padding:7px 22px;font-size:10px;}
+ #character-menu-status{font-size:9px;margin:0;}
+}
