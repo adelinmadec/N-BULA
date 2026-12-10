@@ -364,7 +364,7 @@ async function start(character='default'){
   if(!p.clips.length)console.warn('[NÉBULA] Le modèle soldat ne fournit pas de clips d’animation intégrés.');
   setActorMotion(playerActions,false,'player');
   setStatus('Génération du monde infini par chunks…');
-  infiniteWorld.update(player.position,dt);
+  infiniteWorld.update(player.position,0);
   await loadWorld();
   setStatus('Placement des armes et du ravitaillement…');
   await spawnPickups();
