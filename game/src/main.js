@@ -139,7 +139,7 @@ async function loadWorld(){
    const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
    const max=Math.max(size.x,size.y,size.z)||1;
    model.scale.setScalar(scale*1.7/max);
-   model.position.set(pos[0],pos[1],pos[2]);
+   model.position.set(pos[0],infiniteWorld.getHeight(pos[0],pos[2]),pos[2]);
    model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;const mats=Array.isArray(o.material)?o.material:[o.material];for(const mat of mats){if(mat){for(const key of ['map','emissiveMap'])if(mat[key])mat[key].colorSpace=THREE.SRGBColorSpace;mat.needsUpdate=true;}}}});
    scene.add(model);
    if(!/(tree|bush|grass|palm|cactus|meteor|bat|alien|astronaut|spaceship|craft|monorail|robot-arm|waterfall)/i.test(id)){
@@ -186,11 +186,11 @@ async function spawnPickups(){
    const gltf=await loadGLB('./assets/world/'+d.id+'.glb'),model=gltf.scene;
    const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3());
    model.scale.setScalar((d.type==='weapon'?.9:1.15)/Math.max(size.x,size.y,size.z,0.001));
-   model.position.set(...d.pos);model.position.y=.25;
+   model.position.set(d.pos[0],infiniteWorld.getHeight(d.pos[0],d.pos[2])+.25,d.pos[2]);
    model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;}});
    scene.add(model);
    const marker=new THREE.Mesh(new THREE.TorusGeometry(.58,.035,6,24),new THREE.MeshBasicMaterial({color:d.type==='weapon'?0x48dfff:d.type==='med'?0x49ff9c:0xffc45b}));
-   marker.rotation.x=Math.PI/2;marker.position.set(d.pos[0],.08,d.pos[2]);scene.add(marker);
+   marker.rotation.x=Math.PI/2;marker.position.set(d.pos[0],infiniteWorld.getHeight(d.pos[0],d.pos[2])+.08,d.pos[2]);scene.add(marker);
    pickups.push({...d,model,marker,baseY:model.position.y,phase:Math.random()*6.28});
   }catch(e){console.warn('Butin non chargé',d.id,e);}
  }
@@ -200,9 +200,9 @@ function spawnEnemyDrop(position){
  const model=new THREE.Group();
  const orb=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),new THREE.MeshBasicMaterial({color:med?0x39ff9a:0xffc45b}));
  const ring=new THREE.Mesh(new THREE.TorusGeometry(.34,.025,6,20),new THREE.MeshBasicMaterial({color:med?0x39ff9a:0xffc45b}));
- ring.rotation.x=Math.PI/2;model.add(orb,ring);model.position.copy(position);model.position.y=.35;scene.add(model);
+ ring.rotation.x=Math.PI/2;model.add(orb,ring);model.position.copy(position);model.position.y=infiniteWorld.getHeight(position.x,position.z)+.35;scene.add(model);
  const marker=new THREE.Mesh(new THREE.TorusGeometry(.55,.025,6,20),new THREE.MeshBasicMaterial({color:med?0x39ff9a:0xffc45b}));
- marker.rotation.x=Math.PI/2;marker.position.set(position.x,.07,position.z);scene.add(marker);
+ marker.rotation.x=Math.PI/2;marker.position.set(position.x,infiniteWorld.getHeight(position.x,position.z)+.07,position.z);scene.add(marker);
  pickups.push({id:'enemy-drop',type:med?'med':'ammo',model,marker,baseY:.35,phase:Math.random()*6.28});
 }
 function collectPickups(dt){
@@ -342,7 +342,7 @@ async function start(character='default'){
   setStatus('Chargement du personnage 3D…');
   const chosenUrl=character==='xonotic'&&xonoticCatalog.player?'./assets/xonotic/player.glb':'./assets/characters/player.glb';
   const p=await loadActor(chosenUrl,new THREE.Vector3(0,0,0),1.85);
-  player=p.root;playerMixer=p.mixer;playerActions=p.actions;
+  player=p.root;player.position.y=infiniteWorld.getHeight(player.position.x,player.position.z);playerMixer=p.mixer;playerActions=p.actions;
   setStatus('Équipement de l’arme…');
   const gun=await loadGLB('./assets/weapons/blaster.glb');weapon=gun.scene;
   const weaponBounds=new THREE.Box3().setFromObject(weapon),weaponSize=weaponBounds.getSize(new THREE.Vector3());
@@ -518,12 +518,13 @@ function updatePlayer(dt){
  direction.set(0,0,0).addScaledVector(forward,y).addScaledVector(right,x);
  const moving=direction.lengthSq()>.02;
  if(moving){direction.normalize();moveWithCollision(player.position,direction.clone().multiplyScalar(dt*4.4),.58);player.rotation.y=Math.atan2(direction.x,direction.z);}
- infiniteWorld.update(player.position);
+ infiniteWorld.update(player.position,dt);
  shootTimer=Math.max(0,shootTimer-dt);
  if(dodgeCooldown>0)dodgeCooldown=Math.max(0,dodgeCooldown-dt);
  if(dodgeTimer>0)dodgeTimer=Math.max(0,dodgeTimer-dt);
  if(reloading){reloadTimer-=dt;if(reloadTimer<=0){const need=weaponSpecs[currentWeapon].mag-ammo,take=Math.min(need,reserveAmmo);ammo+=take;reserveAmmo-=take;reloading=false;updateAmmoHud();message.textContent='RECHARGÉ';}}
- if(!onGround){verticalVelocity-=18*dt;player.position.y+=verticalVelocity*dt;if(player.position.y<=0){player.position.y=0;verticalVelocity=0;onGround=true;}}
+ const groundHeight=infiniteWorld.getHeight(player.position.x,player.position.z);
+ if(!onGround){verticalVelocity-=18*dt;player.position.y+=verticalVelocity*dt;if(player.position.y<=groundHeight){player.position.y=groundHeight;verticalVelocity=0;onGround=true;}}else{player.position.y=groundHeight;}
  const jumpClip=chooseAction(playerActions,['jump']);
  if(!onGround&&jumpClip)playAction(jumpClip);else if(shootTimer>0){const shoot=chooseAction(playerActions,moving?['run_shoot','walk_shoot','idle_shoot']:['idle_shoot']);if(shoot)playAction(shoot,'player');else setActorMotion(playerActions,moving,'player');}else setActorMotion(playerActions,moving,'player');
  temp.copy(player.position).add(new THREE.Vector3(0,2.4,0));
