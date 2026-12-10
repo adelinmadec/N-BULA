@@ -8,6 +8,7 @@ test('le manifeste déclare un point d’entrée HTML valide',async()=>{
  const m=await read('../manifest.txt');
  assert.match(m,/^TYPE=web$/m);
  assert.match(m,/^ENTRYPOINT=index\.html$/m);
+ assert.match(m,/^ORIENTATION=LANDSCAPE$/m,'le runtime Android doit recevoir l’orientation paysage');
 });
 test('le jeu charge le soldat Quaternius et les modèles GLB',async()=>{
  const s=await read('../game/src/main.js');
