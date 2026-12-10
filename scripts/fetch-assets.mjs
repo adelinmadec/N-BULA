@@ -2,6 +2,40 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+async function makeGlbSelfContained(input,sourceUrl,label){
+ const bytes=Buffer.from(input);
+ if(bytes.toString('ascii',0,4)!=='glTF'||bytes.readUInt32LE(4)!==2)throw new Error('GLB 2.0 invalide : '+label);
+ const chunks=[];let offset=12,json=null;
+ while(offset+8<=bytes.length){
+  const length=bytes.readUInt32LE(offset),type=bytes.readUInt32LE(offset+4);offset+=8;
+  if(offset+length>bytes.length)throw new Error('Chunk GLB tronqué : '+label);
+  const data=bytes.subarray(offset,offset+length);chunks.push({type,data});
+  if(type===0x4e4f534a)json=JSON.parse(data.toString('utf8').replace(/[\\0 ]+$/,''));
+  offset+=length;
+ }
+ if(!json)throw new Error('Chunk JSON GLB manquant : '+label);
+ for(const image of json.images||[]){
+  if(!image.uri||/^(data:|blob:)/i.test(image.uri))continue;
+  const imageUrl=new URL(image.uri,sourceUrl).href;
+  const response=await fetch(imageUrl,{redirect:'follow'});
+  if(!response.ok)throw new Error('Texture GLB introuvable ('+response.status+') : '+imageUrl);
+  const imageBytes=Buffer.from(await response.arrayBuffer());
+  if(!imageBytes.length)throw new Error('Texture GLB vide : '+imageUrl);
+  const mime=(response.headers.get('content-type')||'').split(';')[0]||({'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.ktx2':'image/ktx2'}[path.extname(new URL(imageUrl).pathname).toLowerCase()]||'application/octet-stream');
+  image.uri='data:'+mime+';base64,'+imageBytes.toString('base64');
+  console.log('  texture embarquée',new URL(imageUrl).pathname.split('/').pop(),imageBytes.length+' octets');
+ }
+ const jsonBytes=Buffer.from(JSON.stringify(json));
+ const jsonPadded=Buffer.alloc((jsonBytes.length+3)&~3,0x20);jsonBytes.copy(jsonPadded);
+ const rebuilt=[];let total=12;
+ for(const chunk of chunks){
+  const data=chunk.type===0x4e4f534a?jsonPadded:chunk.data;
+  const head=Buffer.alloc(8);head.writeUInt32LE(data.length,0);head.writeUInt32LE(chunk.type,4);
+  rebuilt.push(head,data);total+=8+data.length;
+ }
+ const header=Buffer.alloc(12);header.write('glTF',0,'ascii');header.writeUInt32LE(2,4);header.writeUInt32LE(total,8);
+ return Buffer.concat([header,...rebuilt],total);
+}
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const out=path.join(root,'game/assets/characters');
 const weaponOut=path.join(root,'game/assets/weapons');
@@ -20,15 +54,14 @@ await mkdir(weaponOut,{recursive:true});
 for(const [name,url] of files){
  const response=await fetch(url,{redirect:'follow'});
  if(!response.ok)throw new Error(`Téléchargement impossible (${response.status}) : ${url}`);
- const data=new Uint8Array(await response.arrayBuffer());
- if(name.endsWith('.glb')&&(data.length<20||new TextDecoder().decode(data.slice(0,4))!=='glTF'))throw new Error('GLB invalide : '+name);
+ let data=new Uint8Array(await response.arrayBuffer());
+ if(name.endsWith('.glb'))data=await makeGlbSelfContained(data,response.url||url,name);
  await writeFile(path.join(out,name),data);
  console.log(name,data.length+' octets');
 }
 const weaponResponse=await fetch(weaponUrl,{redirect:'follow'});
 if(!weaponResponse.ok)throw new Error('Téléchargement de l’arme impossible : '+weaponResponse.status);
-const weaponData=new Uint8Array(await weaponResponse.arrayBuffer());
-if(weaponData.length<20||new TextDecoder().decode(weaponData.slice(0,4))!=='glTF')throw new Error('GLB arme invalide');
+const weaponData=await makeGlbSelfContained(new Uint8Array(await weaponResponse.arrayBuffer()),weaponResponse.url||weaponUrl,'blaster.glb');
 await writeFile(path.join(weaponOut,'blaster.glb'),weaponData);
 console.log('blaster.glb',weaponData.length+' octets');
 
@@ -103,8 +136,7 @@ const index=[];
 for(const [id,rel] of worldModels){
  const response=await fetch(base+rel,{redirect:'follow'});
  if(!response.ok)throw new Error('Asset monde introuvable '+rel+' ('+response.status+')');
- const data=new Uint8Array(await response.arrayBuffer());
- if(data.length<20||new TextDecoder().decode(data.slice(0,4))!=='glTF')throw new Error('GLB invalide : '+rel);
+ const data=await makeGlbSelfContained(new Uint8Array(await response.arrayBuffer()),response.url||base+rel,id+'.glb');
  const file=id+'.glb';await writeFile(path.join(catalogOut,file),data);
  index.push({id,file,source:'Touhid-HZ/shooter-asset-library/'+rel,license:'CC0 1.0'});
  console.log('world/'+file,data.length+' octets');
