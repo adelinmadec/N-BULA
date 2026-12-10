@@ -48,7 +48,7 @@ const files=[
  ['enemy.glb',`https://raw.githubusercontent.com/mrdoob/three.js/${three}/examples/models/gltf/RobotExpressive/RobotExpressive.glb`],
  ['enemy-README.md',`https://raw.githubusercontent.com/mrdoob/three.js/${three}/examples/models/gltf/RobotExpressive/README.md`]
 ];
-const weaponUrl='https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/weapons/k-blaster-blaster-a.glb';
+const weaponUrl='https://raw.githubusercontent.com/shorepine/kenney/3694c6879e487c108f55677be7dd2ca75b07cc3b/3d/blaster/blaster-a.glb';
 await mkdir(out,{recursive:true});
 await mkdir(weaponOut,{recursive:true});
 for(const [name,url] of files){
