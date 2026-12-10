@@ -448,7 +448,7 @@ async function start(character='default'){
    return {...seed,pos:[seed.pos[0]+Math.cos(angle)*radius,0,seed.pos[2]+Math.sin(angle)*radius],hp:seed.hp+(n%4)*8,alertRadius:90};
   }));
   setStatus('Déploiement de '+enemyRoster.length+' créatures agressives…');
-  const actors=await Promise.all(enemyRoster.map(spec=>loadActor('./assets/world/'+(spec.asset||spec.id+'.glb'),new THREE.Vector3(...spec.pos),spec.height)));
+  const actors=await Promise.all(enemyRoster.map(spec=>loadActor(spec.asset||('./assets/world/'+spec.id+'.glb'),new THREE.Vector3(...spec.pos),spec.height)));
   actors.forEach((actor,i)=>{
    const spec=enemyRoster[i],enemyActor={...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,sightRange:34,sightFov:110,proximityRadius:4.2,investigationDuration:4.5,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.5+Math.random()*.9,activeAction:null,rushTimer:0};
    enemyActors.push(enemyActor);setActorMotion(actor.actions,false,'enemy',enemyActor);
