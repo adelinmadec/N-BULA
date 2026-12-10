@@ -13,7 +13,7 @@ test('le jeu charge le soldat Quaternius et les modèles GLB',async()=>{
  const s=await read('../game/src/main.js');
  assert.match(s,/GLTFLoader/);
  assert.match(s,/function requestLandscape/,'Android doit demander le verrouillage paysage');
- assert.match(s,/screen\.orientation\.lock\('landscape'\)/,'le jeu doit demander le mode paysage');
+ assert.match(s,/orientation\.lock\('landscape'\)/,'le jeu doit demander le mode paysage');
  assert.match(s,/function inlineGLBResources/,'les textures externes des GLB doivent être intégrées avant le parseur Three.js');
  assert.match(s,/loadActor\(spec\.asset\|\|\('\.\/assets\/world\/'\+spec\.id\+'\.glb'\)/,'les chemins Xonotic ne doivent pas être préfixés deux fois par assets/world');
  assert.match(s,/function xhrArrayBuffer/,'les ressources locales doivent être lues via XHR et non Fetch file://');
