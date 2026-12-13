@@ -148,8 +148,8 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/function spawnEnemyAttackEffect/,'les coups de mêlée doivent produire un effet visuel');
  assert.match(s,/function playSfx/,'les actions doivent produire des effets sonores générés localement');
  assert.match(s,/new AudioCtx\(\)/,'les effets sonores doivent fonctionner hors ligne avec Web Audio');
- assert.match(s,/playSfx\('enemyAttack'\)/,'les attaques ennemies doivent être audibles');
- assert.match(s,/playSfx\('enemyRanged'\)/,'les tirs ennemis doivent être audibles');
+ assert.match(s,/playSfx\('enemyAttack'(?:,actor)?\)/,'les attaques ennemies doivent être audibles et identifier la créature');
+ assert.match(s,/playSfx\('enemyRanged'(?:,actor)?\)/,'les tirs ennemis doivent être audibles et identifier la créature');
  assert.match(s,/playSfx\('shot'\)/,'les tirs du joueur doivent être audibles');
  assert.match(s,/playSfx\('pickup'\)/,'la collecte doit être audible');
  assert.match(s,/const groundHeight=infiniteWorld\.getHeight\(player\.position\.x,player\.position\.z\)/,'le joueur doit suivre la hauteur du terrain procédural');
@@ -209,4 +209,18 @@ test('les tirs partent du canon de l’arme déjà tenue et suivent le viseur',a
  assert.match(s,/player\.rotation\.y=Math\.atan2\(horizontalAim\.x,horizontalAim\.z\)/);
  assert.match(s,/flash\.position\.copy\(origin\)/);
  assert.match(s,/duration:Math\.max\(\.12,Math\.min\(1\.8,distance\/78\)\)/);
+});
+
+
+test('la bande-son d’action reste en boucle et les monstres ont des voix dédiées',async()=>{
+ const s=await read('../game/src/main.js');
+ assert.match(s,/function startCinematicMusic\(\)/);
+ assert.match(s,/musicTimer=setInterval\(tick,beat\*250\)/,'la musique doit continuer en boucle pendant la partie');
+ assert.match(s,/function playMonsterVoice\(actor,kind='growl'\)/,'les créatures doivent avoir des vocalisations');
+ assert.match(s,/function getNoiseBuffer\(ctx\)/,'les sons doivent être générés localement sans téléchargement');
+ assert.match(s,/playSfx\('enemyAttack',actor\)/,'une attaque au corps à corps doit déclencher un cri');
+ assert.match(s,/playSfx\('enemyRanged',actor\)/,'une attaque à distance doit déclencher un son de monstre');
+ assert.match(s,/playSfx\('enemyGrowl',actor\)/,'les monstres proches doivent grogner pendant la poursuite');
+ assert.match(s,/playSfx\('enemyDeath',actor\)/,'la mort d’un ennemi doit déclencher un son dédié');
+ assert.match(s,/voiceTimer:3\+Math\.random\(\)\*5/,'chaque ennemi doit avoir son propre délai vocal');
 });
