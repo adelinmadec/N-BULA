@@ -130,7 +130,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/function createDodgeWind/,'une traînée de vent doit suivre les esquives');
  assert.match(s,/verticalVelocity=11\.4/,'le saut doit être nettement plus haut');
  assert.match(s,/minY:b\.min\.y,maxY:b\.max\.y/,'les collisions doivent utiliser les volumes 3D des maillages');
- assert.match(s,/new THREE\.PlaneGeometry\(modelSize\.x\*1\.18,modelSize\.z\*1\.18\)/,'les grandes structures doivent avoir une zone plane');
+ assert.match(s,/infiniteWorld\.addFlatArea/,'le terrain doit être aplani sous les grandes structures');
  assert.match(s,/spawnEnemyBolt\(actor\)/);
  assert.match(s,/CHARGE AGRESSIVE/);
  assert.match(s,/ATTAQUE — /);
@@ -151,4 +151,18 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(a,/missingImageIndexes/,'les images manquantes ne doivent pas effacer toutes les couleurs');
  assert.match(a,/textureMap/,'les textures encore disponibles doivent être préservées');
  assert.match(a,/CC0/);
+});
+
+test('les façades sans texture retrouvent des couleurs architecturales et les bâtiments reposent sur un terrain aplani',async()=>{
+ const s=await read('../game/src/main.js');
+ const w=await read('../game/src/infinite-world.js');
+ assert.match(s,/function applyProceduralBuildingColors/);
+ assert.match(s,/city-building-a.*wall:0xc8b99d/);
+ assert.match(s,/vertexColors=true/);
+ assert.match(s,/model\.position\.set\(pos\[0\],groundY-localBox\.min\.y,pos\[2\]\)/);
+ assert.match(s,/infiniteWorld\.addFlatArea/);
+ assert.match(s,/infiniteWorld\.rebuildTerrain\(\)/);
+ assert.match(w,/flatAreas/);
+ assert.match(w,/addFlatArea\(x,z,radius,feather=6\)/);
+ assert.match(w,/rebuildTerrain\(\)/);
 });

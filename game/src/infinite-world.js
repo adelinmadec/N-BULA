@@ -19,6 +19,7 @@ function random01(seed, index) {
 class WorldNoise {
   constructor(seed = 2026) {
     this.perm = new Uint8Array(512);
+    this.flatAreas = [];
     const p = new Uint8Array(256);
     for (let i = 0; i < 256; i++) p[i] = i;
     let s = seed;
@@ -62,6 +63,11 @@ class WorldNoise {
     const mountainMask = Math.max(0, continent + .15);
     let height = continent * 45 + hills * 24 + ridge * 68 * mountainMask;
     height += this.noise2D(wx * .04, wz * .04) * 1.4;
+    if(this.flatAreas.length){
+      let nearest=null,nearestDistance=Infinity;
+      for(const area of this.flatAreas){const distance=Math.hypot(wx-area.x,wz-area.z);if(distance<area.radius+area.feather&&distance<nearestDistance){nearest=area;nearestDistance=distance;}}
+      if(nearest){if(nearestDistance<=nearest.radius)return nearest.height;const t=Math.min(1,(nearestDistance-nearest.radius)/nearest.feather),smooth=t*t*(3-2*t);height=nearest.height+(height-nearest.height)*smooth;}
+    }
     return height;
   }
   getMoisture(wx, wz) {
@@ -124,6 +130,15 @@ export class InfiniteWorld {
     this.scene.add(this.water);
   }
 
+  addFlatArea(x,z,radius,feather=6){
+    const existing=this.noise.flatAreas.find(a=>Math.hypot(a.x-x,a.z-z)<Math.min(a.radius,radius)*.45);
+    if(existing){existing.radius=Math.max(existing.radius,radius);existing.feather=Math.max(existing.feather,feather);return;}
+    this.noise.flatAreas.push({x,z,radius,feather,height:this.noise.getHeight(x,z)});
+  }
+  rebuildTerrain(){
+    for(const group of this.chunks.values()){this.scene.remove(group);group.userData.geometry?.dispose();for(const material of group.userData.materials||[])material.dispose();}
+    this.chunks.clear();this.pending=[];this.wanted.clear();this.lastCenter=null;
+  }
   getHeight(x, z) { return this.noise.getHeight(x, z); }
   getSurface(x, z) { return surfaceAt(this.noise, x, z); }
   key(x, z) { return x + ',' + z; }
