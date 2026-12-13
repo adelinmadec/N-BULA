@@ -116,6 +116,7 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/function resolveWorldCollision/,'les objets solides doivent bloquer le joueur');
  assert.match(s,/worldCollisionMeshes\.push/,'les collisions doivent utiliser les triangles des modèles 3D');
  assert.match(s,/raycaster\.intersectObjects\(candidates,false\)/,'les ouvertures des bâtiments doivent rester franchissables');
+ assert.match(s,/const push=Math\.max\(0,hit\.distance-\.08\)/,'la correction de pénétration doit respecter la distance réelle du rayon');
  assert.match(s,/function findModelFloorY/,'le joueur doit pouvoir atterrir sur les surfaces des bâtiments');
  assert.match(s,/function attachEnemyNightAura/,'chaque ennemi doit recevoir sa propre lumière nocturne');
  assert.match(s,/aura\.light\.intensity=active\*2\.25/,'les lumières des ennemis doivent être limitées à la nuit');
