@@ -199,3 +199,14 @@ test('les façades sans texture retrouvent des couleurs architecturales et les b
  assert.match(w,/addFlatArea\(x,z,radius,feather=6\)/);
  assert.match(w,/rebuildTerrain\(\)/);
 });
+
+
+test('les tirs partent du canon de l’arme déjà tenue et suivent le viseur',()=>{
+ const s=read('game/src/main.js');
+ assert.match(s,/function getWeaponMuzzleWorldPosition\(\)/);
+ assert.match(s,/player\.localToWorld\(new THREE\.Vector3\(\.31,1\.42,\.62\)\)/);
+ assert.match(s,/const aimPoint=assistedTarget\?assistedTarget\.center\.clone\(\):camera\.position\.clone\(\)\.addScaledVector\(cameraForward,120\)/);
+ assert.match(s,/player\.rotation\.y=Math\.atan2\(horizontalAim\.x,horizontalAim\.z\)/);
+ assert.match(s,/flash\.position\.copy\(origin\)/);
+ assert.match(s,/duration:Math\.max\(\.16,Math\.min\(2\.8,distance\/62\)\)/);
+});
