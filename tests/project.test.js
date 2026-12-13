@@ -119,8 +119,8 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/const push=Math\.max\(0,hit\.distance-\.08\)/,'la correction de pénétration doit respecter la distance réelle du rayon');
  assert.match(s,/function findModelFloorY/,'le joueur doit pouvoir atterrir sur les surfaces des bâtiments');
  assert.match(s,/function attachEnemyNightAura/,'chaque ennemi doit recevoir sa propre lumière nocturne');
- assert.match(s,/aura\.light\.intensity=active\*2\.25/,'les lumières des ennemis doivent être limitées à la nuit');
- assert.match(s,/light\.intensity=active\*\(i===0\?2\.8:2\.1\)/,'la lumière autour du joueur doit être renforcée la nuit');
+ assert.match(s,/aura\.light\.intensity=active\*3\.25/,'les lumières des ennemis doivent être limitées à la nuit');
+ assert.match(s,/light\.intensity=active\*\(i===0\?3\.8:3\.1\)/,'la lumière autour du joueur doit être renforcée la nuit');
  assert.match(s,/function moveWithCollision/,'les déplacements doivent être sous-divisés pour éviter de traverser les objets');
  assert.match(s,/worldOccluders\.push/,'les obstacles doivent aussi bloquer les tirs');
  assert.match(s,/function drawMinimap/,'la mini-carte doit montrer le voisinage et les ennemis');
@@ -144,7 +144,7 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/playSfx\('enemyRanged'\)/,'les tirs ennemis doivent être audibles');
  assert.match(s,/playSfx\('shot'\)/,'les tirs du joueur doivent être audibles');
  assert.match(s,/playSfx\('pickup'\)/,'la collecte doit être audible');
- assert.match(s,/new THREE\.SphereGeometry\(\.25/);
+ assert.match(s,/new THREE\.SphereGeometry\(\.43,10,8\)/);
  assert.match(s,/const groundHeight=infiniteWorld\.getHeight\(player\.position\.x,player\.position\.z\)/,'le joueur doit suivre la hauteur du terrain procédural');
  assert.match(s,/templates=new Map/);
  assert.match(s,/i%7!==0/);
@@ -158,6 +158,12 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/enemy-scorpion/,'un scorpion animé doit être intégré');
  assert.match(s,/enemy-trex/,'un grand prédateur dinosaure doit être intégré');
  assert.match(s,/function updateFireflies/,'les lucioles doivent être animées');
+ assert.match(s,/function createEnemyHealthBar/);assert.match(s,/refreshEnemyHealthBar\(hit\)/);
+ assert.match(s,/function spawnEnemyExplosion/);assert.match(s,/playSfx\('explosion'\)/);
+ assert.match(s,/function startCinematicMusic/);assert.match(s,/function showGameOver/);
+ assert.match(s,/nebula-reborn-save-v1/);assert.match(s,/if\(nowDist<1\.72&&inFront\)/);
+ assert.match(s,/new THREE\.SphereGeometry\(\.19,12,10\)/);assert.match(s,/active\*3\.25\*pulse/);
+ assert.match(s,/function applyVehicleColors/);
  assert.match(s,/new THREE\.PointLight\(color,0,14,2\)/,'des lumières néon locales doivent éclairer autour du joueur');
  assert.match(s,/ambientLight\.intensity=\.22\+daylight\*1\.72/,'la nuit doit être réellement plus sombre');
  assert.match(s,/actor\.kind==='predator'/,'les prédateurs doivent privilégier leurs animations d’attaque');

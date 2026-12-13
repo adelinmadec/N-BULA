@@ -46,6 +46,13 @@
       </div>
       <div id="desktop-help">WASD : déplacement · Souris : caméra · Clic : impulsion énergétique · Maj : esquive · Espace : saut</div>
     </section>
+    <section id="game-over" class="overlay game-over" hidden role="dialog" aria-modal="true" aria-labelledby="game-over-title">
+      <div class="game-over-panel">
+        <div class="brand">NÉBULA<span>:</span> REBORN</div><h1 id="game-over-title">GAME OVER</h1>
+        <p>Votre énergie vitale est épuisée. Voulez-vous sauvegarder votre progression avant de recommencer ?</p>
+        <div class="game-over-actions"><button id="save-yes" type="button">OUI — SAUVEGARDER</button><button id="save-no" type="button">NON — RECOMMENCER</button><button id="save-cancel" type="button">ANNULER</button></div>
+      </div>
+    </section>
     <section id="fatal" class="overlay" hidden><h1>Chargement impossible</h1><p id="fatal-text"></p></section>
   </main>
   <script type="module" src="./dist/game.js"></script>
