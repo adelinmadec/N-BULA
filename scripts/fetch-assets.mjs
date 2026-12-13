@@ -147,14 +147,23 @@ const worldModels=[
  ['waterfall-rock','nature/k-nature-cliff-waterfall-rock.glb'],
  ['road-bridge','buildings/k-city-roads-road-bridge.glb'],
  ['street-light-double','buildings/q-street-streetlight-double.glb'],
- ['workbench','props/k-survival-workbench-grind.glb']
+ ['workbench','props/k-survival-workbench-grind.glb'],
+ // Nouveaux prédateurs riggés Gobkit : clips idle, walk, attack et dead (CC0).
+ ['enemy-wolf','https://gobkit.com/freebies/animal008/Tiger.glb'],
+ ['enemy-tiger','https://gobkit.com/freebies/animal008/Tiger.glb'],
+ ['enemy-lion','https://gobkit.com/freebies/animal006/Lion.glb'],
+ ['enemy-dingo','https://gobkit.com/freebies/animal007/Dingo.glb'],
+ ['enemy-devil','https://gobkit.com/freebies/animal007/TasmanianDevil.glb'],
+ ['enemy-scorpion','https://gobkit.com/freebies/animal007/Scorpion.glb'],
+ ['enemy-trex','https://gobkit.com/freebies/dino/Trex.glb']
 ];
 const base='https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/';
 const index=[];
 for(const [id,rel] of worldModels){
  const file=id+'.glb';
  const fallbackColor=id.startsWith('tree')||id==='bush'||id==='grass-patch'?[0.16,0.38,0.2,1]:id.startsWith('rock')||id==='cliff'||id==='waterfall-rock'?[0.42,0.45,0.46,1]:id.startsWith('sci-')?[0.14,0.32,0.48,1]:id.startsWith('enemy')||id.startsWith('monster')||id==='zombie-prop'?[0.52,0.18,0.15,1]:id.startsWith('car')||id==='truck'?[0.25,0.4,0.58,1]:id.startsWith('city')||id.includes('building')||id==='factory'?[0.43,0.47,0.51,1]:[0.48,0.4,0.3,1];
- await fetchGLB(base+rel,path.join(catalogOut,file),{fallbackColor});
- index.push({id,file,source:'Touhid-HZ/shooter-asset-library/'+rel,license:'CC0 1.0'});
+ const url=rel.startsWith('https://')?rel:base+rel;
+ await fetchGLB(url,path.join(catalogOut,file),{fallbackColor});
+ index.push({id,file,source:rel.startsWith('https://')?rel:'Touhid-HZ/shooter-asset-library/'+rel,license:'CC0 1.0'});
 }
 await writeFile(path.join(catalogOut,'asset-index.json'),JSON.stringify(index,null,2));
