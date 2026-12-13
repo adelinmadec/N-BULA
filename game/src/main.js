@@ -321,9 +321,9 @@ function updateEnemyBolts(dt){
  for(let i=enemyBolts.length-1;i>=0;i--){
   const b=enemyBolts[i];b.life-=dt;b.mesh.position.addScaledVector(b.velocity,dt);if(b.trail){b.trail.position.copy(b.mesh.position);b.trail.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.velocity.clone().normalize());}
   if(b.mesh.position.distanceTo(player.position.clone().add(new THREE.Vector3(0,.9,0)))<.85){
-   if(dodgeTimer<=0)health=Math.max(0,health-12);
-   document.querySelector('#health-fill').style.width=health+'%';document.querySelector('#health-text').textContent=health+'%';
-   message.textContent=dodgeTimer>0?'ESQUIVE RÉUSSIE !':'PROJECTILE ENNEMI — -12 PV';b.life=0;
+   if(dodgeTimer>0)message.textContent='ESQUIVE RÉUSSIE !';
+   else damagePlayer(12,'PROJECTILE ENNEMI');
+   playSfx('bolt');b.life=0;
   }
   if(b.life<=0){scene.remove(b.mesh);scene.remove(b.trail);b.mesh.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});b.trail?.geometry.dispose();b.trail?.material.dispose();enemyBolts.splice(i,1);}
  }
@@ -712,7 +712,7 @@ function updateEnemy(dt){
    else{
     const phase=1-actor.attackTimer/.78;
     actor.root.rotation.x=Math.sin(phase*Math.PI)*-.16;
-    actor.root.position.add(new THREE.Vector3(Math.sin(actor.root.rotation.y),0,Math.cos(actor.root.rotation.y)).multiplyScalar(-actor.attackLunge*dt));
+    
    }
    if(!actor.attackImpactDone&&actor.attackTimer<=.39){
     actor.attackImpactDone=true;
@@ -753,14 +753,14 @@ function updateEnemy(dt){
    delta.normalize();const aggressiveSpeed=actor.speed*(dist<22?2.25:1.55);
    moveWithCollision(actor.root.position,delta.clone().multiplyScalar(dt*aggressiveSpeed),.52);
    actor.root.rotation.y=Math.atan2(delta.x,delta.z);setActorMotion(actor.actions,true,'enemy',actor);
-   actor.footstepTimer-=dt;if(actor.footstepTimer<=0){playSfx('enemyStep');actor.footstepTimer=.62+Math.random()*.22;}
+   actor.footstepTimer-=dt;if(actor.footstepTimer<=0){if(dist<18)playSfx('enemyStep');actor.footstepTimer=.78+Math.random()*.38;}
   }else if(actor.attackCooldown<=0){
    actor.root.rotation.y=Math.atan2(delta.x,delta.z);
    // Ne pas confondre une animation de dégâts "hit" avec une vraie attaque.
    actor.attackAction=chooseAction(actor.actions,['attack','punch','slash','bite','claw','strike','melee']);
    actor.attackTimer=.78;actor.attackImpactDone=false;actor.attackLunge=.38;
    if(actor.attackAction)playAction(actor.attackAction,'enemy',actor);
-   else{actor.root.rotation.x=-.12;actor.root.position.add(new THREE.Vector3(Math.sin(actor.root.rotation.y),0,Math.cos(actor.root.rotation.y)).multiplyScalar(-.16));}
+   else{actor.root.rotation.x=-.12;}
    spawnEnemyAttackEffect(actor);spawnEnemyImpact(actor.root.position,0xff6b2f);playSfx('enemyAttack');
    actor.attackCooldown=actor.id==='enemy-orc'?1.35:1.08;
   }else setActorMotion(actor.actions,false,'enemy',actor);
