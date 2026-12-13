@@ -19,7 +19,7 @@ test('le jeu charge le personnage autonome et les modèles GLB',async()=>{
  assert.match(s,/function xhrArrayBuffer/,'les ressources locales doivent être lues via XHR et non Fetch file://');
  assert.match(s,/navigator\.maxTouchPoints/,'la détection tactile doit fonctionner même si WebView annonce pointer:fine');
  assert.match(s,/player\.glb/);
- assert.doesNotMatch(s,/assets\\/xonotic|xonoticCatalog|loadXonoticCatalog/i,'aucune dépendance Xonotic ne doit rester');
+ assert.equal(s.toLowerCase().includes('xonotic'),false,'aucune dépendance Xonotic ne doit rester');
  assert.match(s,/enemyRoster/);
  assert.match(s,/assets\/weapons\/blaster\.glb/);
  assert.match(s,/function resetInputs/);
