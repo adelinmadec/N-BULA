@@ -103,7 +103,7 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/idle_shoot/,'le joueur doit utiliser l’animation de tir à l’arrêt');
  assert.match(s,/run_shoot/,'le joueur doit utiliser l’animation de tir en déplacement');
  assert.match(s,/function findAimTarget/,'la visée doit rechercher automatiquement une cible');
- assert.match(s,/distance>=nearestDistance/,'la cible automatique doit être l’ennemi visible le plus proche');
+ assert.match(s,/raycaster\.intersectObjects\(live\.map\(a=>a\.root\),true\)/,'la cible doit réellement être touchée par le rayon partant du centre du viseur');
  assert.match(s,/function getActorAimPoint/,'la visée doit viser le centre du corps ennemi');
  assert.match(s,/crosshair\.style\.left=sx\+'px'/,'le viseur doit se déplacer visuellement sur la cible');
  assert.doesNotMatch(s,/muzzleFlash|weaponSocket|weaponModels|weaponSpecs|blaster\.glb/i,'aucun modèle d’arme supplémentaire ne doit être chargé : le modèle du soldat garde son arme en main');
@@ -205,8 +205,8 @@ test('les tirs partent du canon de l’arme déjà tenue et suivent le viseur',a
  const s=await read('../game/src/main.js');
  assert.match(s,/function getWeaponMuzzleWorldPosition\(\)/);
  assert.match(s,/player\.localToWorld\(new THREE\.Vector3\(\.31,1\.42,\.62\)\)/);
- assert.match(s,/const aimPoint=assistedTarget\?assistedTarget\.center\.clone\(\):camera\.position\.clone\(\)\.addScaledVector\(cameraForward,120\)/);
+ assert.match(s,/const aimPoint=assistedTarget\?assistedTarget\.hitPoint\.clone\(\):camera\.position\.clone\(\)\.addScaledVector\(cameraForward,120\)/);
  assert.match(s,/player\.rotation\.y=Math\.atan2\(horizontalAim\.x,horizontalAim\.z\)/);
  assert.match(s,/flash\.position\.copy\(origin\)/);
- assert.match(s,/duration:Math\.max\(\.16,Math\.min\(2\.8,distance\/62\)\)/);
+ assert.match(s,/duration:Math\.max\(\.12,Math\.min\(1\.8,distance\/78\)\)/);
 });
