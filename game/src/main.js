@@ -301,7 +301,7 @@ function playSfx(kind='ui'){
   shot:[150,780,.095,'sawtooth',.075],hit:[95,240,.12,'triangle',.09],enemyAttack:[75,165,.28,'sawtooth',.12],
   enemyRanged:[180,520,.24,'square',.09],enemyStep:[48,82,.11,'triangle',.035],playerStep:[65,105,.075,'triangle',.018],
   hurt:[58,115,.24,'sawtooth',.12],death:[110,38,.5,'triangle',.12],pickup:[420,980,.2,'sine',.07],
-  jump:[190,430,.16,'sine',.055],dodge:[320,110,.22,'sawtooth',.06],reload:[260,360,.1,'square',.025],bolt:[130,65,.18,'square',.055]
+  jump:[190,430,.16,'sine',.055],dodge:[320,110,.22,'sawtooth',.06],bolt:[130,65,.18,'square',.055]
  };
  const [from,to,duration,type,volume]=presets[kind]||[260,420,.1,'sine',.035];
  const now=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
