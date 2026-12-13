@@ -98,10 +98,10 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/distance>=nearestDistance/,'la cible automatique doit être l’ennemi visible le plus proche');
  assert.match(s,/function getActorAimPoint/,'la visée doit viser le centre du corps ennemi');
  assert.match(s,/crosshair\.style\.left=sx\+'px'/,'le viseur doit se déplacer visuellement sur la cible');
- assert.match(s,/function aimWeaponAt/,'le modèle 3D de l’arme doit pivoter vers la cible');
- assert.match(s,/muzzleFlash\.getWorldPosition\(origin\)/,'le projectile doit partir de la bouche réelle de l’arme');
+ assert.doesNotMatch(s,/weapon|muzzleFlash|weaponSocket|weaponModels|weaponSpecs|blaster\.glb/i,'aucun modèle ou système d’arme ne doit subsister dans le jeu');
+ assert.match(s,/player\.position\.clone\(\)\.add\(new THREE\.Vector3\(0,1\.35,0\)\)/,'les impulsions d’énergie partent du personnage sans modèle d’arme');
  assert.match(s,/function updateAimAssist/,'l’assistance de visée doit rester active');
- const aimBlock=s.slice(s.indexOf('function updateAimAssist'),s.indexOf('function aimWeaponAt'));
+ const aimBlock=s.slice(s.indexOf('function updateAimAssist'),s.indexOf('function fire'));
  assert.doesNotMatch(aimBlock,/camera\.quaternion\.slerp|aimHelper\.lookAt/,'l’assistance de visée ne doit jamais faire pivoter brutalement la caméra');
  assert.match(aimBlock,/crosshair\.style\.left=sx\+'px'/,'le viseur doit continuer à suivre visuellement la cible');
  assert.match(s,/camera\.position\.lerp\(desired/,'la caméra doit conserver son suivi doux derrière le joueur');
