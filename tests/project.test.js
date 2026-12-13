@@ -20,7 +20,7 @@ test('le jeu charge le personnage autonome et les modèles GLB',async()=>{
  assert.match(s,/navigator\.maxTouchPoints/,'la détection tactile doit fonctionner même si WebView annonce pointer:fine');
  assert.match(s,/player\.glb/);
  assert.equal(s.toLowerCase().includes('xonotic'),false,'aucune dépendance Xonotic ne doit rester');
- assert.match(s,/enemyRoster/);
+ assert.match(s,/enemySeeds/);
  assert.match(s,/assets\/weapons\/blaster\.glb/);
  assert.match(s,/function resetInputs/);
  assert.match(s,/lostpointercapture/);
@@ -114,7 +114,9 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/findAimTarget\(30\)/,'la visée automatique doit rester limitée à 30 mètres');
  assert.match(s,/raycaster\.far=420/,'le tir manuel conserve sa portée longue');
  assert.match(s,/∞ MUNITIONS/,'les munitions doivent être illimitées');
- assert.match(s,/enemySeeds\.flatMap/,'le nombre de créatures doit être multiplié par dix');
+ assert.match(s,/enemySpawnTimer=3/,'les ennemis doivent apparaître progressivement toutes les trois secondes');
+ assert.match(s,/const maxActiveEnemies=isTouch\?7:13/,'le nombre simultané doit être limité pour les performances');
+ assert.match(s,/async function spawnNextEnemy/,'les ennemis doivent être répartis autour du joueur');
  assert.match(s,/function resolveWorldCollision/,'les objets solides doivent bloquer le joueur');
  assert.match(s,/function moveWithCollision/,'les déplacements doivent être sous-divisés pour éviter de traverser les objets');
  assert.match(s,/worldOccluders\.push/,'les obstacles doivent aussi bloquer les tirs');
@@ -124,7 +126,11 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/colorSpace=THREE\.SRGBColorSpace/,'les textures GLB doivent conserver leurs couleurs originales');
  assert.match(s,/\['car-sedan',\[14,0,-25\],3\.1\]/,'la petite voiture doit être agrandie');
  assert.match(s,/worldColliders\.push/,'les obstacles du monde doivent être enregistrés');
- assert.match(s,/aggressiveSpeed=actor\.speed\*\(dist<16\?2\.65:1\.65\)/,'les monstres doivent foncer vers le joueur');
+ assert.match(s,/aggressiveSpeed=actor\.speed\*\(dist<22\?3\.35:2\.15\)/,'les monstres doivent foncer vers le joueur');
+ assert.match(s,/function createDodgeWind/,'une traînée de vent doit suivre les esquives');
+ assert.match(s,/verticalVelocity=11\.4/,'le saut doit être nettement plus haut');
+ assert.match(s,/minY:b\.min\.y,maxY:b\.max\.y/,'les collisions doivent utiliser les volumes 3D des maillages');
+ assert.match(s,/new THREE\.PlaneGeometry\(size\.x\*1\.18,size\.z\*1\.18\)/,'les grandes structures doivent avoir une zone plane');
  assert.match(s,/spawnEnemyBolt\(actor\)/);
  assert.match(s,/CHARGE AGRESSIVE/);
  assert.match(s,/ATTAQUE — /);
@@ -142,5 +148,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/actor\.aiState==='investigate'/,'un ennemi perdant le joueur doit enquêter puis se calmer');
  assert.match(s,/raycaster\.far=length/,'les murs et bâtiments doivent bloquer la vision');
  assert.match(s,/defeatedEnemies===enemyActors\.length/);
+ assert.match(a,/missingImageIndexes/,'les images manquantes ne doivent pas effacer toutes les couleurs');
+ assert.match(a,/textureMap/,'les textures encore disponibles doivent être préservées');
  assert.match(a,/CC0/);
 });
