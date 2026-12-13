@@ -315,7 +315,7 @@ let yaw=0,pitch=.12,health=100,verticalVelocity=0,onGround=true,lastShotAt=0,sho
 const keys=new Set(),move={x:0,y:0},cameraDrag={active:false,x:0,y:0};
 const raycaster=new THREE.Raycaster();
 // Le joueur projette une impulsion d'énergie sans arme ni modèle 3D.
-const energyDamage=34,energyRate=.28;
+const energyDamage=34,energyRate=260;
 let dodgeTimer=0,dodgeCooldown=0;
 const pickups=[],enemyBolts=[];
 const dodgeWinds=[];
@@ -603,7 +603,9 @@ function triggerShootAnimation(moving){
  if(action&&(action!==activePlayerAction||!action.isRunning())){action.reset();action.setEffectiveWeight(1);action.fadeIn(.06);action.play();activePlayerAction=action;}
 }
 function fire(){
- const now=performance.now();if(!player||now-lastShotAt<energyRate)return;lastShotAt=now;shootTimer=.5;updateAmmoHud();
+ const now=performance.now();
+ if(gameOver||!player||now-lastShotAt<energyRate)return false;
+ lastShotAt=now;shootTimer=.5;updateAmmoHud();
  const assistedTarget=findAimTarget(30);aimTarget=assistedTarget;
  const liveEnemies=enemyActors.filter(a=>a.health>0&&a.root.visible);
  if(assistedTarget)player.rotation.y=Math.atan2(assistedTarget.center.x-player.position.x,assistedTarget.center.z-player.position.z);
@@ -642,6 +644,7 @@ function fire(){
   else message.textContent=hit.id.toUpperCase()+' — '+hit.health+'/'+hit.maxHealth+' PV';
   if(enemyActors.length===0)message.textContent='SECTEUR VIDE — NOUVEAUX ENNEMIS EN APPROCHE';
  }else message.textContent='Tir manqué';
+ return true;
 }
 function updatePlayer(dt){
  const kx=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);
@@ -861,7 +864,7 @@ window.addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='ShiftLeft'
 canvas.addEventListener('click',()=>{if(!isTouch)canvas.requestPointerLock?.();});
 window.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas){yaw-=e.movementX*.0025;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.002,-.35,.55);}});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-window.addEventListener('mousedown',e=>{if(e.button===0&&document.pointerLockElement===canvas)shootHeld=true;});
+window.addEventListener('mousedown',e=>{if(e.button===0&&document.pointerLockElement===canvas){shootHeld=true;fire();}});
 window.addEventListener('mouseup',e=>{if(e.button===0)shootHeld=false;});
 window.addEventListener('keydown',e=>{if(e.code==='Space'&&document.pointerLockElement===canvas)fire();});
 function jump(){if(onGround&&player){ensureAudio();playSfx('jump');verticalVelocity=11.4;onGround=false;playAction(chooseAction(playerActions,['jump']));}}
@@ -869,8 +872,11 @@ function resetInputs(){keys.clear();move.x=0;move.y=0;shootHeld=false;joyId=null
 window.addEventListener('blur',resetInputs);window.addEventListener('pagehide',resetInputs);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInputs();});window.addEventListener('pointercancel',resetInputs);
 const shootButton=document.querySelector('#shoot');
-shootButton.addEventListener('pointerdown',e=>{e.preventDefault();shootHeld=true;shootButton.setPointerCapture?.(e.pointerId);fire();});
-shootButton.addEventListener('pointerup',()=>shootHeld=false);shootButton.addEventListener('pointercancel',()=>shootHeld=false);shootButton.addEventListener('lostpointercapture',()=>shootHeld=false);
+shootButton.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();shootHeld=true;if(shootButton.setPointerCapture)shootButton.setPointerCapture(e.pointerId);fire();});
+shootButton.addEventListener('pointerup',e=>{e.preventDefault();shootHeld=false;});
+shootButton.addEventListener('pointercancel',()=>{shootHeld=false;});
+shootButton.addEventListener('lostpointercapture',()=>{shootHeld=false;});
+shootButton.addEventListener('contextmenu',e=>e.preventDefault());
 document.querySelector('#jump').addEventListener('pointerdown',e=>{e.preventDefault();jump();});
 document.querySelector('#dodge').addEventListener('pointerdown',e=>{e.preventDefault();dodge();});
 const joy=document.querySelector('#joystick'),stick=document.querySelector('#stick');

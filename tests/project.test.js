@@ -56,6 +56,7 @@ test('le paquet ne contient aucun modèle d’arme',async()=>{
 test('le catalogue embarque un monde 3D varié et des créatures, sans armes',async()=>{
  const a=await read('../scripts/fetch-assets.mjs');
  const s=await read('../game/src/main.js');
+ const css=await read('../game/styles.css');
  assert.match(a,/const worldModels=/);
  assert.match(a,/enemy-alien/);
  assert.doesNotMatch(a,/weapon-rifle|weapon-shotgun|weapon-pistol|k-blaster-blaster-a/);
@@ -67,7 +68,11 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/enemyActors/);
  assert.match(s,/SECTEUR VIDE — NOUVEAUX ENNEMIS EN APPROCHE/);
  assert.match(s,/energyDamage=34/);
- assert.match(s,/energyRate=.28/);
+ assert.match(s,/const energyDamage=34,energyRate=260/);
+ assert.match(s,/if\(gameOver\|\|!player\|\|now-lastShotAt<energyRate\)return false/);
+ assert.ok(s.includes("shootButton.addEventListener('pointerdown'"),'le bouton tactile doit déclencher le tir');
+ assert.match(css,/font-size:11px/);
+ assert.match(s,/energyRate=260/);
  assert.match(s,/spawnEnemyDrop/);
  assert.match(s,/function dodge/);
  assert.match(s,/spawnEnemyBolt/);
