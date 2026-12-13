@@ -106,7 +106,7 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/distance>=nearestDistance/,'la cible automatique doit être l’ennemi visible le plus proche');
  assert.match(s,/function getActorAimPoint/,'la visée doit viser le centre du corps ennemi');
  assert.match(s,/crosshair\.style\.left=sx\+'px'/,'le viseur doit se déplacer visuellement sur la cible');
- assert.doesNotMatch(s,/muzzleFlash|weaponSocket|weaponModels|weaponSpecs|assets\\/weapons\\/|blaster\\.glb/i,'aucun modèle d’arme supplémentaire ne doit être chargé : le modèle du soldat garde son arme en main');
+ assert.doesNotMatch(s,/muzzleFlash|weaponSocket|weaponModels|weaponSpecs|blaster\.glb/i,'aucun modèle d’arme supplémentaire ne doit être chargé : le modèle du soldat garde son arme en main');
  assert.match(s,/function getWeaponMuzzleWorldPosition/,'les projectiles doivent partir du canon de l’arme déjà tenue');
  assert.match(s,/function updateAimAssist/,'l’assistance de visée doit rester active');
  const aimBlock=s.slice(s.indexOf('function updateAimAssist'),s.indexOf('function fire'));
