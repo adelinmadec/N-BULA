@@ -10,7 +10,6 @@ const hud=document.querySelector('#hud');
 const fatal=document.querySelector('#fatal');
 const fatalText=document.querySelector('#fatal-text');
 const characterMenu=document.querySelector('#character-menu');
-let selectedCharacter='default';
 const message=document.querySelector('#message');
 const isTouch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0||('ontouchstart' in window)||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 document.documentElement.classList.toggle('touch-device',isTouch);
@@ -759,14 +758,9 @@ window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camer
 async function prepareCharacterMenu(){
  requestLandscape();
  boot.hidden=false;setStatus('Préparation du menu des personnages…');
- document.querySelectorAll('.character-card').forEach(button=>button.addEventListener('click',()=>{
-  if(button.disabled)return;
-  selectedCharacter=button.dataset.character;
-  document.querySelectorAll('.character-card').forEach(card=>card.classList.toggle('selected',card===button));
- }));
  const play=document.querySelector('#start-game');
- play.addEventListener('click',()=>{play.disabled=true;void start(selectedCharacter);});
- document.querySelector('#character-menu-status').textContent='Choisis ton personnage puis lance la mission.';
+ play.addEventListener('click',()=>{play.disabled=true;void start();});
+ document.querySelector('#character-menu-status').textContent='Personnage prêt. Lance la mission.';
  boot.hidden=true;characterMenu.hidden=false;
 }
 prepareCharacterMenu();
