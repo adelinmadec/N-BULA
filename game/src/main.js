@@ -558,22 +558,23 @@ function getActorAimPoint(actor){
 }
 function findAimTarget(maxRange=420){
  if(!player||!enemyActors.length)return null;
+ // La cible doit réellement se trouver sous le réticule central : ne jamais
+ // sélectionner arbitrairement l'ennemi simplement parce qu'il est proche.
+ camera.updateMatrixWorld(true);
+ const cameraDirection=new THREE.Vector3();
+ camera.getWorldDirection(cameraDirection);
+ raycaster.set(camera.position,cameraDirection);raycaster.near=0;raycaster.far=maxRange;
  const live=enemyActors.filter(a=>a.health>0&&a.root.visible);
- let nearest=null,nearestDistance=Infinity;
- for(const actor of live){
-  const center=getActorAimPoint(actor);
-  const distance=player.position.distanceTo(center);
-  if(distance<.5||distance>maxRange||distance>=nearestDistance)continue;
-  const to=center.clone().sub(camera.position);
-  const cameraDistance=to.length();
-  if(cameraDistance<.5)continue;
-  raycaster.set(camera.position,to.normalize());raycaster.far=cameraDistance;
-  const blockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
-  if(blockers.length&&blockers[0].distance<cameraDistance-.8)continue;
-  nearest={actor,center,distance:cameraDistance,playerDistance:distance};
-  nearestDistance=distance;
- }
- return nearest;
+ if(!live.length)return null;
+ const hits=raycaster.intersectObjects(live.map(a=>a.root),true);
+ if(!hits.length)return null;
+ const hit=hits[0];
+ const actor=live.find(a=>{let node=hit.object;while(node){if(node===a.root)return true;node=node.parent;}return false;});
+ if(!actor)return null;
+ const blockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
+ if(blockers.length&&blockers[0].distance<hit.distance-.05)return null;
+ const center=getActorAimPoint(actor);
+ return {actor,center,hitPoint:hit.point.clone(),distance:hit.distance,playerDistance:player.position.distanceTo(center)};
 }
 function updateAimAssist(dt){
  aimTarget=findAimTarget(30);
@@ -587,11 +588,9 @@ function updateAimAssist(dt){
    let delta=((desiredYaw-player.rotation.y+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;
    player.rotation.y+=delta*(1-Math.exp(-dt*12));
   }
-  camera.updateMatrixWorld(true);
-  aimScreenPoint.copy(aimTarget.center).project(camera);
-  const sx=THREE.MathUtils.clamp((aimScreenPoint.x*.5+.5)*innerWidth,18,innerWidth-18);
-  const sy=THREE.MathUtils.clamp((-aimScreenPoint.y*.5+.5)*innerHeight,18,innerHeight-18);
-  if(crosshair){crosshair.style.left=sx+'px';crosshair.style.top=sy+'px';crosshair.classList.add('locked');}
+  // Le viseur reste au centre : c'est exactement le rayon de la caméra
+  // utilisé par findAimTarget() et par le départ du projectile.
+  if(crosshair){crosshair.style.left='50%';crosshair.style.top='50%';crosshair.classList.add('locked');}
  }else if(crosshair){
   crosshair.style.left='50%';crosshair.style.top='50%';crosshair.classList.remove('locked');
  }
@@ -642,40 +641,39 @@ function fire(){
  const now=performance.now();
  if(gameOver||!player||now-lastShotAt<energyRate)return false;
  lastShotAt=now;shootTimer=.5;updateAmmoHud();
+ camera.updateMatrixWorld(true);player.updateMatrixWorld(true);
  const assistedTarget=findAimTarget(30);aimTarget=assistedTarget;
- const cameraForward=new THREE.Vector3();
- camera.getWorldDirection(cameraForward);
- const aimPoint=assistedTarget?assistedTarget.center.clone():camera.position.clone().addScaledVector(cameraForward,120);
+ const cameraForward=new THREE.Vector3();camera.getWorldDirection(cameraForward);
+ // Si le réticule touche une créature, la balle vise le point réellement
+ // touché sur son modèle. Sinon elle suit exactement le centre de l'écran.
+ const aimPoint=assistedTarget?assistedTarget.hitPoint.clone():camera.position.clone().addScaledVector(cameraForward,120);
  const horizontalAim=aimPoint.clone().sub(player.position);horizontalAim.y=0;
  if(horizontalAim.lengthSq()>.0001)player.rotation.y=Math.atan2(horizontalAim.x,horizontalAim.z);
+ player.updateMatrixWorld(true);
  const origin=getWeaponMuzzleWorldPosition();
  const aim=aimPoint.clone().sub(origin).normalize();
  triggerShootAnimation(direction.lengthSq()>.02);
- // Flash court placé à la bouche du canon pour rendre le départ visible.
+ // Flash court et projectile lumineux visibles dès la sortie du canon.
  const flash=new THREE.Group();flash.position.copy(origin);scene.add(flash);
- const flashCore=new THREE.Mesh(new THREE.SphereGeometry(.13,10,8),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}));
- const flashHalo=new THREE.Mesh(new THREE.SphereGeometry(.27,10,8),new THREE.MeshBasicMaterial({color:0x28dfff,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
+ const flashCore=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}));
+ const flashHalo=new THREE.Mesh(new THREE.SphereGeometry(.32,10,8),new THREE.MeshBasicMaterial({color:0x28dfff,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
  flash.add(flashCore,flashHalo);
- const flashLight=new THREE.PointLight(0x65dfff,9,6);flash.add(flashLight);
- setTimeout(()=>{scene.remove(flash);flash.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});},95);
- const liveEnemies=enemyActors.filter(a=>a.health>0&&a.root.visible);
- raycaster.set(origin,aim);raycaster.far=420;
- const targets=liveEnemies.length?raycaster.intersectObjects(liveEnemies.map(a=>a.root),true):[];
- const blockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
- const nearestTarget=targets[0]||null,nearestBlocker=blockers[0]||null;
- const rayHit=nearestTarget&&(!nearestBlocker||nearestTarget.distance<nearestBlocker.distance)?liveEnemies.find(a=>{let o=nearestTarget.object;while(o){if(o===a.root)return true;o=o.parent;}return false;}):null;
- const assistedDistance=assistedTarget?origin.distanceTo(assistedTarget.center):Infinity;
- const assistedVisible=assistedTarget&&(!nearestBlocker||nearestBlocker.distance>=assistedDistance-.8);
- const hitActor=assistedVisible?assistedTarget.actor:rayHit;
- const end=hitActor?(assistedVisible?assistedTarget.center.clone():nearestTarget.point.clone()):nearestBlocker?nearestBlocker.point.clone():origin.clone().addScaledVector(aim,120);
+ const flashLight=new THREE.PointLight(0x65dfff,12,7);flash.add(flashLight);
+ setTimeout(()=>{scene.remove(flash);flash.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});},125);
+ raycaster.set(origin,aim);raycaster.near=0;raycaster.far=420;
+ const muzzleBlockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
+ const targetDistance=assistedTarget?origin.distanceTo(assistedTarget.hitPoint):Infinity;
+ const blocked=muzzleBlockers.length&&muzzleBlockers[0].distance<targetDistance-.08;
+ const hitActor=assistedTarget&&!blocked?assistedTarget.actor:null;
+ const end=hitActor?assistedTarget.hitPoint.clone():muzzleBlockers.length?muzzleBlockers[0].point.clone():origin.clone().addScaledVector(aim,120);
  const travel=end.clone().sub(origin),distance=travel.length();
  const group=new THREE.Group();
- const core=new THREE.Mesh(new THREE.SphereGeometry(.18,12,10),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}));
- const halo=new THREE.Mesh(new THREE.SphereGeometry(.34,12,10),new THREE.MeshBasicMaterial({color:0x22cfff,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
- const trail=new THREE.Mesh(new THREE.CylinderGeometry(.052,.052,1.35,8),new THREE.MeshBasicMaterial({color:0x9af4ff,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
+ const core=new THREE.Mesh(new THREE.SphereGeometry(.2,12,10),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}));
+ const halo=new THREE.Mesh(new THREE.SphereGeometry(.38,12,10),new THREE.MeshBasicMaterial({color:0x22cfff,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
+ const trail=new THREE.Mesh(new THREE.CylinderGeometry(.065,.065,1.55,8),new THREE.MeshBasicMaterial({color:0x9af4ff,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
  trail.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),travel.clone().normalize());
- const boltLight=new THREE.PointLight(0x43dfff,5,7,2);group.add(core,halo,trail,boltLight);group.position.copy(origin);scene.add(group);
- activeProjectiles.push({group,origin:origin.clone(),travel,duration:Math.max(.16,Math.min(2.8,distance/62)),elapsed:0,hitActor:hitActor||null,hitPoint:end.clone()});
+ const boltLight=new THREE.PointLight(0x43dfff,7,9,2);group.add(core,halo,trail,boltLight);group.position.copy(origin);scene.add(group);
+ activeProjectiles.push({group,origin:origin.clone(),travel,duration:Math.max(.12,Math.min(1.8,distance/78)),elapsed:0,hitActor:hitActor||null,hitPoint:end.clone()});
  return true;
 }
 function updatePlayer(dt){
