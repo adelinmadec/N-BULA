@@ -135,6 +135,44 @@ function buildBiomes(){
   const road=new THREE.Mesh(new THREE.PlaneGeometry(10,length),roadMat);road.rotation.x=-Math.PI/2;road.rotation.z=rotation;road.position.set(x,.012,z);scene.add(road);
  }
 }
+function applyProceduralBuildingColors(mesh,id){
+ const palettes={
+  'city-building-a':{wall:0xc8b99d,window:0x315a70,trim:0xe1d3b7,roof:0x62666a},
+  'city-building-b':{wall:0x9b6248,window:0x263e50,trim:0xc18b66,roof:0x514a45},
+  'city-building-c':{wall:0xb9c3c5,window:0x28566a,trim:0xe1e4df,roof:0x56636a},
+  'industrial-building':{wall:0x777e78,window:0x344e59,trim:0xb18a58,roof:0x4d5653},
+  'factory':{wall:0x747c76,window:0x2d5360,trim:0xb17b45,roof:0x434d4c},
+  'tower-a':{wall:0x9aa5aa,window:0x244e65,trim:0xc2c9c7,roof:0x46535e},
+  'sci-room-large':{wall:0x667b8d,window:0x35a6c7,trim:0x9eb6c1,roof:0x273c50},
+  'sci-corridor':{wall:0x5d7183,window:0x36a7c9,trim:0xa3bbc8,roof:0x26394d},
+  'sci-corridor-corner':{wall:0x5d7183,window:0x36a7c9,trim:0xa3bbc8,roof:0x26394d}
+ };
+ const palette=palettes[id];if(!palette||!mesh.isMesh)return false;
+ const source=mesh.geometry;if(!source?.attributes?.position)return false;
+ const geometry=source.clone().toNonIndexed();if(!geometry.attributes.normal)geometry.computeVertexNormals();
+ geometry.computeBoundingBox();const box=geometry.boundingBox,pos=geometry.attributes.position,norm=geometry.attributes.normal;
+ const size=box.getSize(new THREE.Vector3()),height=Math.max(size.y,.001),axisSpan=Math.max(size.x,size.z,.001);
+ const floors=Math.max(2,Math.min(14,Math.round(height*1.05))),columns=Math.max(3,Math.min(22,Math.round(axisSpan*1.15)));
+ const colors=new Float32Array(pos.count*3),base=new THREE.Color(palette.wall),glass=new THREE.Color(palette.window),trim=new THREE.Color(palette.trim),roof=new THREE.Color(palette.roof);
+ const fract=v=>v-Math.floor(v);
+ for(let i=0;i<pos.count;i+=3){
+  const cx=(pos.getX(i)+pos.getX(i+1)+pos.getX(i+2))/3,cy=(pos.getY(i)+pos.getY(i+1)+pos.getY(i+2))/3,cz=(pos.getZ(i)+pos.getZ(i+1)+pos.getZ(i+2))/3;
+  const nx=(norm.getX(i)+norm.getX(i+1)+norm.getX(i+2))/3,ny=(norm.getY(i)+norm.getY(i+1)+norm.getY(i+2))/3,nz=(norm.getZ(i)+norm.getZ(i+1)+norm.getZ(i+2))/3;
+  let color=base;
+  if(Math.abs(ny)>.72)color=roof;
+  else if(Math.abs(ny)<.35){
+   const horizontal=Math.abs(nx)>Math.abs(nz)?cz:cx,minimum=Math.abs(nx)>Math.abs(nz)?box.min.z:box.min.x,span=Math.abs(nx)>Math.abs(nz)?Math.max(size.z,.001):Math.max(size.x,.001);
+   const u=fract((horizontal-minimum)/span*columns),v=fract((cy-box.min.y)/height*floors);
+   const floorLine=v>.84&&v<.96,window=u>.13&&u<.87&&v>.17&&v<.78;
+   color=floorLine?trim:(window?glass:base);
+  }
+  for(let k=0;k<3;k++){colors[(i+k)*3]=color.r;colors[(i+k)*3+1]=color.g;colors[(i+k)*3+2]=color.b;}
+ }
+ geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));mesh.geometry=geometry;
+ const apply=mat=>{const out=mat.clone();out.map=null;out.color.set(0xffffff);out.vertexColors=true;out.roughness=id.startsWith('sci-')?.48:.82;out.metalness=id.startsWith('sci-')?.42:.08;out.needsUpdate=true;return out;};
+ mesh.material=Array.isArray(mesh.material)?mesh.material.map(apply):apply(mesh.material);
+ return true;
+}
 async function loadWorld(){
  const selected=worldAssets.filter((_,i)=>!isTouch||i%7!==0);
  const templates=new Map();
@@ -146,17 +184,21 @@ async function loadWorld(){
    const model=template.clone(true);
    const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
    const max=Math.max(size.x,size.y,size.z)||1;
-   model.scale.setScalar(scale*1.7/max);
-   const groundY=infiniteWorld.getHeight(pos[0],pos[2]);model.position.set(pos[0],groundY,pos[2]);model.updateMatrixWorld(true);
-   model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;const mats=Array.isArray(o.material)?o.material:[o.material];for(const mat of mats){if(mat){for(const key of ['map','emissiveMap'])if(mat[key])mat[key].colorSpace=THREE.SRGBColorSpace;mat.needsUpdate=true;}}}});
+   model.scale.setScalar(scale*1.7/max);model.updateMatrixWorld(true);
+   const localBox=new THREE.Box3().setFromObject(model),localSize=localBox.getSize(new THREE.Vector3());
+   const needsLevelGround=/building|factory|tower|sci-hangar|sci-room|sci-corridor|road-bridge/i.test(id)&&localSize.x>4&&localSize.z>4;
+   if(needsLevelGround)infiniteWorld.addFlatArea(pos[0],pos[2],Math.hypot(localSize.x,localSize.z)*.56,Math.max(5,Math.max(localSize.x,localSize.z)*.18));
+   const groundY=infiniteWorld.getHeight(pos[0],pos[2]);
+   model.position.set(pos[0],groundY-localBox.min.y,pos[2]);model.updateMatrixWorld(true);
+   model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;const mats=Array.isArray(o.material)?o.material:[o.material];for(const mat of mats){if(mat){for(const key of ['map','emissiveMap'])if(mat[key])mat[key].colorSpace=THREE.SRGBColorSpace;mat.needsUpdate=true;}}if(/city-building|industrial-building|factory|tower-a|sci-room-large|sci-corridor/i.test(id)&&!o.material?.map)applyProceduralBuildingColors(o,id);}});
    const modelBox=new THREE.Box3().setFromObject(model),modelSize=modelBox.getSize(new THREE.Vector3());
-   if(/building|factory|tower|sci-hangar|sci-room|sci-corridor|road-bridge/i.test(id)&&modelSize.x>4&&modelSize.z>4){const pad=new THREE.Mesh(new THREE.PlaneGeometry(modelSize.x*1.18,modelSize.z*1.18),new THREE.MeshStandardMaterial({color:0x777b78,roughness:1}));pad.rotation.x=-Math.PI/2;pad.position.set(pos[0],groundY+.025,pos[2]);pad.receiveShadow=true;scene.add(pad);}
    scene.add(model);
    if(!/(tree|bush|grass|palm|cactus|meteor|bat|alien|astronaut|spaceship|craft|monorail|robot-arm|waterfall)/i.test(id)){
     model.traverse(o=>{if(!o.isMesh)return;worldOccluders.push(o);const b=new THREE.Box3().setFromObject(o),s=b.getSize(new THREE.Vector3());if(s.x>.18&&s.z>.18&&s.x<55&&s.z<55&&s.y<35)worldColliders.push({minX:b.min.x,maxX:b.max.x,minY:b.min.y,maxY:b.max.y,minZ:b.min.z,maxZ:b.max.z,id});});
    }
   }catch(error){console.warn('Asset décor ignoré :',id,error);}
  }));
+ infiniteWorld.rebuildTerrain();
 }
 
 let player=null,playerMixer=null,playerActions={},activePlayerAction=null,activeEnemyAction=null,weapon=null,muzzleFlash=null,weaponSocket=null;
