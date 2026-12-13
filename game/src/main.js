@@ -67,6 +67,22 @@ for(let i=0;i<36;i++){
  fireflies.push({bug,phase:Math.random()*Math.PI*2,radius:3+Math.random()*17,height:.8+Math.random()*4.5,speed:.18+Math.random()*.42,angle:Math.random()*Math.PI*2});
 }
 const fireflyLights=[0x63ffd0,0x4bdcff,0xb4ff75].map(color=>{const light=new THREE.PointLight(color,0,11,2);scene.add(light);return light;});
+const enemyGlowCoreGeometry=new THREE.SphereGeometry(.055,7,6);
+const enemyGlowHaloGeometry=new THREE.SphereGeometry(.16,7,6);
+const enemyGlowCoreMaterial=new THREE.MeshBasicMaterial({color:0x65f8ff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+const enemyGlowHaloMaterial=new THREE.MeshBasicMaterial({color:0x38dfff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+const enemyGlowLights=Array.from({length:8},(_,i)=>{const colors=[0x52eaff,0x79ffb5,0xb28cff,0xff6b9d];const light=new THREE.PointLight(colors[i%colors.length],0,13,2);scene.add(light);return light;});
+function attachEnemyNightGlow(enemy){
+ const group=new THREE.Group();group.name='enemy-night-glow';enemy.root.add(group);
+ const orbs=[];
+ for(let i=0;i<3;i++){
+  const orb=new THREE.Group();
+  const core=new THREE.Mesh(enemyGlowCoreGeometry,enemyGlowCoreMaterial);
+  const halo=new THREE.Mesh(enemyGlowHaloGeometry,enemyGlowHaloMaterial);
+  orb.add(core,halo);group.add(orb);orbs.push({orb,phase:i*Math.PI*2/3});
+ }
+ enemy.nightGlow={group,orbs,phase:Math.random()*Math.PI*2};
+}
 function updateFireflies(dt,nightFactor){
  const active=THREE.MathUtils.smoothstep(nightFactor,.12,.72);
  fireflyGroup.visible=active>.015;
@@ -80,6 +96,35 @@ function updateFireflies(dt,nightFactor){
  for(let i=0;i<fireflyLights.length;i++){
   const light=fireflyLights[i],o=offsets[i];light.position.set(player.position.x+o[0],player.position.y+o[1],player.position.z+o[2]);
   light.intensity=active*(i===0?1.7:1.25);
+ }
+
+ // Des lucioles néon suivent aussi chaque créature hostile.
+ const nearbyEnemies=enemyActors.filter(e=>e.health>0&&e.root.visible&&e.nightGlow)
+  .map(e=>({enemy:e,distance:e.root.position.distanceToSquared(player.position)}))
+  .sort((a,b)=>a.distance-b.distance);
+ const lightCount=isTouch?4:8;
+ for(let i=0;i<nearbyEnemies.length;i++){
+  const {enemy,distance}=nearbyEnemies[i],glow=enemy.nightGlow;
+  glow.phase+=dt*(1.15+(i%4)*.17);
+  const visible=active*THREE.MathUtils.clamp(1-distance/(72*72),0,1);
+  glow.group.visible=visible>.015;
+  for(const orbData of glow.orbs){
+   const a=glow.phase+orbData.phase;
+   orbData.orb.position.set(Math.cos(a)*.72,.45+Math.sin(a*1.7)*.35,Math.sin(a)*.72);
+   const pulse=.55+.45*Math.sin(glow.phase*2.1+orbData.phase);
+   orbData.orb.children[0].material=enemyGlowCoreMaterial;
+   orbData.orb.children[1].material=enemyGlowHaloMaterial;
+   enemyGlowCoreMaterial.opacity=visible*pulse*.95;
+   enemyGlowHaloMaterial.opacity=visible*pulse*.22;
+  }
+ }
+ for(let i=0;i<enemyGlowLights.length;i++){
+  const light=enemyGlowLights[i],entry=nearbyEnemies[i];
+  if(entry&&i<lightCount&&entry.distance<72*72&&active>.015){
+   const enemy=entry.enemy,phase=enemy.nightGlow.phase;
+   light.position.set(enemy.root.position.x+Math.cos(phase)*.4,enemy.root.position.y+1.05,enemy.root.position.z+Math.sin(phase)*.4);
+   light.intensity=active*THREE.MathUtils.clamp(1-entry.distance/(72*72),0,1)*(i<3?1.45:.95);
+  }else light.intensity=0;
  }
 }
 const loader=new GLTFLoader();
@@ -255,7 +300,7 @@ async function spawnNextEnemy(){
   if(!spawn){const angle=sector*Math.PI/6,distance=48+Math.random()*28,x=player.position.x+Math.cos(angle)*distance,z=player.position.z+Math.sin(angle)*distance;spawn=new THREE.Vector3(x,infiniteWorld.getHeight(x,z),z);}
   const actor=await loadActor('./assets/world/'+seed.id+'.glb',spawn,seed.height);
   const enemy={...actor,id:seed.id,kind:seed.kind||'mutant',health:seed.hp,maxHealth:seed.hp,speed:seed.speed,sightRange:125,sightFov:170,proximityRadius:4.2,investigationDuration:8,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.4+Math.random()*.5,activeAction:null,rushTimer:0,attackTimer:0,attackAction:null,attackImpactDone:false,attackLunge:0,footstepTimer:Math.random()*.5};
-  enemyActors.push(enemy);setActorMotion(actor.actions,false,'enemy',enemy);
+  enemyActors.push(enemy);attachEnemyNightGlow(enemy);setActorMotion(actor.actions,false,'enemy',enemy);
  }catch(error){console.warn('Apparition ennemie reportée :',error);}finally{enemySpawnBusy=false;}
 }
 
