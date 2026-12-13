@@ -557,7 +557,7 @@ function fire(){
   setTimeout(()=>{scene.remove(impact);impact.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});},450);
   if(hit.health<=0){const fallenAt=hit.root.position.clone();defeatedEnemies++;spawnEnemyDrop(fallenAt);scene.remove(hit.root);if(hit.mixer){const mi=mixers.indexOf(hit.mixer);if(mi>=0)mixers.splice(mi,1);}const ai=enemyActors.indexOf(hit);if(ai>=0)enemyActors.splice(ai,1);message.textContent='CRÉATURE ÉLIMINÉE — '+defeatedEnemies+'/'+(defeatedEnemies+enemyActors.length);}
   else message.textContent=hit.id.toUpperCase()+' — '+hit.health+'/'+hit.maxHealth+' PV';
-  if(defeatedEnemies===enemyActors.length)message.textContent='MISSION 01 TERMINÉE — Les cinq biomes sont sécurisés !';
+  if(enemyActors.length===0)message.textContent='ZONE SÉCURISÉE — RENFORTS EN APPROCHE';
  }else message.textContent='Tir manqué';
 }
 function updatePlayer(dt){
