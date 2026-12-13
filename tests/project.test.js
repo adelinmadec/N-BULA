@@ -130,7 +130,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/function createDodgeWind/,'une traînée de vent doit suivre les esquives');
  assert.match(s,/verticalVelocity=11\.4/,'le saut doit être nettement plus haut');
  assert.match(s,/minY:b\.min\.y,maxY:b\.max\.y/,'les collisions doivent utiliser les volumes 3D des maillages');
- assert.match(s,/new THREE\.PlaneGeometry\(modelSize\.x\*1\.18,modelSize\.z\*1\.18\)/,'les grandes structures doivent avoir une zone plane');
+ assert.match(s,/infiniteWorld\.addFlatArea/,'le terrain doit être aplani sous les grandes structures');
  assert.match(s,/spawnEnemyBolt\(actor\)/);
  assert.match(s,/CHARGE AGRESSIVE/);
  assert.match(s,/ATTAQUE — /);
