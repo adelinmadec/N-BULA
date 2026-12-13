@@ -147,7 +147,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/investigationDuration:8/,'un ennemi doit rechercher la dernière position connue');
  assert.match(s,/actor\.aiState==='investigate'/,'un ennemi perdant le joueur doit enquêter puis se calmer');
  assert.match(s,/raycaster\.far=length/,'les murs et bâtiments doivent bloquer la vision');
- assert.match(s,/defeatedEnemies===enemyActors\.length/);
+ assert.match(s,/enemyActors\.length===0/,'la vague terminée doit annoncer les renforts');
  assert.match(a,/missingImageIndexes/,'les images manquantes ne doivent pas effacer toutes les couleurs');
  assert.match(a,/textureMap/,'les textures encore disponibles doivent être préservées');
  assert.match(a,/CC0/);
