@@ -17,7 +17,7 @@ async function fetchGLB(url,destination){
  }
  const JSON_CHUNK=0x4e4f534a;
  if(!chunks.length||chunks[0].type!==JSON_CHUNK)throw new Error('Chunk JSON GLB absent : '+url);
- const doc=JSON.parse(chunks[0].data.toString('utf8').replace(/\\0+$/,''));
+ const doc=JSON.parse(chunks[0].data.toString('utf8').trimEnd());
  let embedded=0;
  for(const section of ['images','buffers']){
   for(const item of doc[section]||[]){
