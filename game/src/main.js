@@ -177,6 +177,12 @@ const unlockedWeapons=new Set(['blaster']);
 const weaponOrder=['blaster','rifle','shotgun','pistol'];
 const pickups=[],enemyBolts=[];
 let pickupCount=0;
+const dodgeWinds=[];
+function createDodgeWind(v){
+ const group=new THREE.Group();
+ for(let i=0;i<7;i++){const side=(Math.random()-.5)*1.2,up=.35+Math.random()*1.5,length=1.1+Math.random()*1.6;group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(side,up,0),new THREE.Vector3(side-v.x*length,up+.08,-v.z*length)]),new THREE.LineBasicMaterial({color:0x9deeff,transparent:true,opacity:.82})));}
+ group.position.copy(player.position);scene.add(group);dodgeWinds.push({group,life:.42,maxLife:.42,velocity:v.clone().multiplyScalar(-2.4)});
+}
 function updateAmmoHud(){
  const el=document.querySelector('#ammo-text');if(el)el.textContent=weaponSpecs[currentWeapon].label+'  ∞ MUNITIONS';
 }
@@ -239,7 +245,7 @@ function dodge(){
  if(dodgeCooldown>0||!player||!onGround)return;
  const v=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
  if(direction.lengthSq()>.01)v.copy(direction).normalize();
- moveWithCollision(player.position,v.clone().multiplyScalar(3.2),.58);dodgeTimer=.32;dodgeCooldown=1.15;
+ moveWithCollision(player.position,v.clone().multiplyScalar(4.1),.58);createDodgeWind(v);dodgeTimer=.38;dodgeCooldown=1.05;
 }
 function spawnEnemyBolt(actor){
  const start=actor.root.position.clone().add(new THREE.Vector3(0,1.05,0));
