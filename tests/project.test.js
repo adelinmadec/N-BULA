@@ -157,7 +157,7 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/enemy-scorpion/,'un scorpion animé doit être intégré');
  assert.match(s,/enemy-trex/,'un grand prédateur dinosaure doit être intégré');
  assert.match(s,/function updateFireflies/,'les lucioles doivent être animées');
- assert.match(s,/new THREE\.PointLight\(color,0,11,2\)/,'des lumières néon locales doivent éclairer autour du joueur');
+ assert.match(s,/new THREE\.PointLight\(color,0,14,2\)/,'des lumières néon locales doivent éclairer autour du joueur');
  assert.match(s,/ambientLight\.intensity=\.22\+daylight\*1\.72/,'la nuit doit être réellement plus sombre');
  assert.match(s,/actor\.kind==='predator'/,'les prédateurs doivent privilégier leurs animations d’attaque');
  assert.match(s,/function enemyCanSeePlayer/,'chaque ennemi doit utiliser son propre champ de vision');
