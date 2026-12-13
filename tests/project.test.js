@@ -75,7 +75,7 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/function registerProjectileHit/,'les dégâts doivent être appliqués à l’impact réel du projectile');
  assert.match(s,/actor.hitCount%HITS_PER_HEALTH_POINT===0/,'un point de vie doit être retiré toutes les cinq balles touchées');
  assert.match(s,/if\(p.hitActor\)registerProjectileHit\(p.hitActor,p.hitPoint\)/,'la cible ne perd des PV qu’à l’arrivée de la balle');
- assert.match(s,/new THREE.CylinderGeometry\(\.052,\.052,1\.35,8\)/,'les projectiles doivent avoir une traînée lumineuse visible');
+ assert.match(s,/new THREE.CylinderGeometry\(\.065,\.065,1\.55,8\)/,'les projectiles doivent avoir une traînée lumineuse visible');
  assert.match(s,/spawnEnemyDrop/);
  assert.match(s,/function dodge/);
  assert.match(s,/spawnEnemyBolt/);
@@ -105,13 +105,13 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/function findAimTarget/,'la visée doit rechercher automatiquement une cible');
  assert.match(s,/raycaster\.intersectObjects\(live\.map\(a=>a\.root\),true\)/,'la cible doit réellement être touchée par le rayon partant du centre du viseur');
  assert.match(s,/function getActorAimPoint/,'la visée doit viser le centre du corps ennemi');
- assert.match(s,/crosshair\.style\.left=sx\+'px'/,'le viseur doit se déplacer visuellement sur la cible');
+ assert.match(s,/crosshair\.style\.left='50%'/,'le viseur doit rester au centre du rayon de tir');
  assert.doesNotMatch(s,/muzzleFlash|weaponSocket|weaponModels|weaponSpecs|blaster\.glb/i,'aucun modèle d’arme supplémentaire ne doit être chargé : le modèle du soldat garde son arme en main');
  assert.match(s,/function getWeaponMuzzleWorldPosition/,'les projectiles doivent partir du canon de l’arme déjà tenue');
  assert.match(s,/function updateAimAssist/,'l’assistance de visée doit rester active');
  const aimBlock=s.slice(s.indexOf('function updateAimAssist'),s.indexOf('function fire'));
  assert.doesNotMatch(aimBlock,/camera\.quaternion\.slerp|aimHelper\.lookAt/,'l’assistance de visée ne doit jamais faire pivoter brutalement la caméra');
- assert.match(aimBlock,/crosshair\.style\.left=sx\+'px'/,'le viseur doit continuer à suivre visuellement la cible');
+ assert.match(aimBlock,/crosshair\.style\.left='50%'/,'le viseur reste centré sur le rayon de la caméra');
  assert.match(s,/camera\.position\.lerp\(desired/,'la caméra doit conserver son suivi doux derrière le joueur');
  assert.match(s,/findAimTarget\(30\)/,'la visée automatique doit rester limitée à 30 mètres');
  assert.match(s,/raycaster\.far=420/,'le tir manuel conserve sa portée longue');
