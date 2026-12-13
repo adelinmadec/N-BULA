@@ -588,11 +588,9 @@ function updateAimAssist(dt){
    let delta=((desiredYaw-player.rotation.y+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;
    player.rotation.y+=delta*(1-Math.exp(-dt*12));
   }
-  camera.updateMatrixWorld(true);
-  aimScreenPoint.copy(aimTarget.center).project(camera);
-  const sx=THREE.MathUtils.clamp((aimScreenPoint.x*.5+.5)*innerWidth,18,innerWidth-18);
-  const sy=THREE.MathUtils.clamp((-aimScreenPoint.y*.5+.5)*innerHeight,18,innerHeight-18);
-  if(crosshair){crosshair.style.left=sx+'px';crosshair.style.top=sy+'px';crosshair.classList.add('locked');}
+  // Le viseur reste au centre : c'est exactement le rayon de la caméra
+  // utilisé par findAimTarget() et par le départ du projectile.
+  if(crosshair){crosshair.style.left='50%';crosshair.style.top='50%';crosshair.classList.add('locked');}
  }else if(crosshair){
   crosshair.style.left='50%';crosshair.style.top='50%';crosshair.classList.remove('locked');
  }
