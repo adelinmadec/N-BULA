@@ -56,6 +56,7 @@ test('le paquet ne contient aucun modèle d’arme',async()=>{
 test('le catalogue embarque un monde 3D varié et des créatures, sans armes',async()=>{
  const a=await read('../scripts/fetch-assets.mjs');
  const s=await read('../game/src/main.js');
+ const css=await read('../game/styles.css');
  assert.match(a,/const worldModels=/);
  assert.match(a,/enemy-alien/);
  assert.doesNotMatch(a,/weapon-rifle|weapon-shotgun|weapon-pistol|k-blaster-blaster-a/);
