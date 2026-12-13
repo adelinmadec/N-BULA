@@ -68,10 +68,10 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/SECTEUR VIDE — NOUVEAUX ENNEMIS EN APPROCHE/);
  assert.match(s,/energyDamage=34/);
  assert.match(s,/const energyDamage=34,energyRate=260/);
- assert.match(s,/if\\(gameOver\\|\\|!player\\|\\|now-lastShotAt<energyRate\\)return false/);
+ assert.match(s,/if\(gameOver\|\|!player\|\|now-lastShotAt<energyRate\)return false/);
  assert.match(s,/shootButton.addEventListener\\('pointerdown'/);
  assert.match(css,/font-size:11px/);
- assert.match(s,/energyRate=.28/);
+ assert.match(s,/energyRate=260/);
  assert.match(s,/spawnEnemyDrop/);
  assert.match(s,/function dodge/);
  assert.match(s,/spawnEnemyBolt/);
