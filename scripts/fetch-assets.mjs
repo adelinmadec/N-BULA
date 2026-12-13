@@ -26,7 +26,7 @@ async function fetchGLB(url,destination,{stripUnavailableTextures=true,fallbackC
    const resourceUrl=new URL(uri,url);
    const resource=await fetch(resourceUrl,{redirect:'follow'});
    if(!resource.ok){
-    if(stripUnavailableTextures&&section==='images'){missingImage=true;console.warn('Texture absente; remplacement par un matériau cyan autonome : '+resourceUrl.href);continue;}
+    if(stripUnavailableTextures&&section==='images'){missingImage=true;console.warn('Texture absente; matériau de secours autonome : '+resourceUrl.href);continue;}
     throw new Error(`Ressource GLB absente (${resource.status}) : ${resourceUrl.href} référencée par ${url}`);
    }
    const bytes=Buffer.from(await resource.arrayBuffer());
