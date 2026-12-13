@@ -148,8 +148,8 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/function spawnEnemyAttackEffect/,'les coups de mêlée doivent produire un effet visuel');
  assert.match(s,/function playSfx/,'les actions doivent produire des effets sonores générés localement');
  assert.match(s,/new AudioCtx\(\)/,'les effets sonores doivent fonctionner hors ligne avec Web Audio');
- assert.match(s,/playSfx\('enemyAttack'\)/,'les attaques ennemies doivent être audibles');
- assert.match(s,/playSfx\('enemyRanged'\)/,'les tirs ennemis doivent être audibles');
+ assert.match(s,/playSfx\('enemyAttack'(?:,actor)?\)/,'les attaques ennemies doivent être audibles et identifier la créature');
+ assert.match(s,/playSfx\('enemyRanged'(?:,actor)?\)/,'les tirs ennemis doivent être audibles et identifier la créature');
  assert.match(s,/playSfx\('shot'\)/,'les tirs du joueur doivent être audibles');
  assert.match(s,/playSfx\('pickup'\)/,'la collecte doit être audible');
  assert.match(s,/const groundHeight=infiniteWorld\.getHeight\(player\.position\.x,player\.position\.z\)/,'le joueur doit suivre la hauteur du terrain procédural');
