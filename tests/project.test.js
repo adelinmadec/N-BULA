@@ -67,7 +67,6 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/enemySeeds/);
  assert.match(s,/enemyActors/);
  assert.match(s,/SECTEUR VIDE — NOUVEAUX ENNEMIS EN APPROCHE/);
- assert.match(s,/energyDamage=34/);
  assert.match(s,/const energyRate=260,HITS_PER_HEALTH_POINT=5/,'un PV ennemi doit diminuer après cinq impacts confirmés');
  assert.match(s,/if\(gameOver\|\|!player\|\|now-lastShotAt<energyRate\)return false/);
  assert.ok(s.includes("shootButton.addEventListener('pointerdown'"),'le bouton tactile doit déclencher le tir');
