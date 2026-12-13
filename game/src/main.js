@@ -149,8 +149,8 @@ async function loadWorld(){
    model.scale.setScalar(scale*1.7/max);
    const groundY=infiniteWorld.getHeight(pos[0],pos[2]);model.position.set(pos[0],groundY,pos[2]);model.updateMatrixWorld(true);
    model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;const mats=Array.isArray(o.material)?o.material:[o.material];for(const mat of mats){if(mat){for(const key of ['map','emissiveMap'])if(mat[key])mat[key].colorSpace=THREE.SRGBColorSpace;mat.needsUpdate=true;}}}});
-   const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3());
-   if(/building|factory|tower|sci-hangar|sci-room|sci-corridor|road-bridge/i.test(id)&&size.x>4&&size.z>4){const pad=new THREE.Mesh(new THREE.PlaneGeometry(size.x*1.18,size.z*1.18),new THREE.MeshStandardMaterial({color:0x777b78,roughness:1}));pad.rotation.x=-Math.PI/2;pad.position.set(pos[0],groundY+.025,pos[2]);pad.receiveShadow=true;scene.add(pad);}
+   const modelBox=new THREE.Box3().setFromObject(model),modelSize=modelBox.getSize(new THREE.Vector3());
+   if(/building|factory|tower|sci-hangar|sci-room|sci-corridor|road-bridge/i.test(id)&&modelSize.x>4&&modelSize.z>4){const pad=new THREE.Mesh(new THREE.PlaneGeometry(modelSize.x*1.18,modelSize.z*1.18),new THREE.MeshStandardMaterial({color:0x777b78,roughness:1}));pad.rotation.x=-Math.PI/2;pad.position.set(pos[0],groundY+.025,pos[2]);pad.receiveShadow=true;scene.add(pad);}
    scene.add(model);
    if(!/(tree|bush|grass|palm|cactus|meteor|bat|alien|astronaut|spaceship|craft|monorail|robot-arm|waterfall)/i.test(id)){
     model.traverse(o=>{if(!o.isMesh)return;worldOccluders.push(o);const b=new THREE.Box3().setFromObject(o),s=b.getSize(new THREE.Vector3());if(s.x>.18&&s.z>.18&&s.x<55&&s.z<55&&s.y<35)worldColliders.push({minX:b.min.x,maxX:b.max.x,minY:b.min.y,maxY:b.max.y,minZ:b.min.z,maxZ:b.max.z,id});});
@@ -616,7 +616,7 @@ function enemyCanSeePlayer(actor,delta,distance){
 }
 function updateEnemy(dt){
  enemySpawnTimer-=dt;const liveCount=enemyActors.filter(a=>a.health>0&&a.root.visible).length;
- if(enemySpawnTimer<=0&&liveCount<maxActiveEnemies&&!enemySpawnBusy){enemySpawnTimer=3;spawnNextEnemy();}
+ if(enemySpawnTimer<=0){enemySpawnTimer=3;if(liveCount<maxActiveEnemies&&!enemySpawnBusy)spawnNextEnemy();}
  for(const actor of enemyActors){
   if(actor.health<=0||!actor.root.visible)continue;
   actor.root.position.y=infiniteWorld.getHeight(actor.root.position.x,actor.root.position.z);
