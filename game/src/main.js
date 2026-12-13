@@ -69,16 +69,16 @@ for(let i=0;i<36;i++){
 const fireflyLights=[0x63ffd0,0x4bdcff,0xb4ff75].map(color=>{const light=new THREE.PointLight(color,0,11,2);scene.add(light);return light;});
 const enemyGlowCoreGeometry=new THREE.SphereGeometry(.055,7,6);
 const enemyGlowHaloGeometry=new THREE.SphereGeometry(.16,7,6);
-const enemyGlowCoreMaterial=new THREE.MeshBasicMaterial({color:0x65f8ff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
-const enemyGlowHaloMaterial=new THREE.MeshBasicMaterial({color:0x38dfff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
 const enemyGlowLights=Array.from({length:8},(_,i)=>{const colors=[0x52eaff,0x79ffb5,0xb28cff,0xff6b9d];const light=new THREE.PointLight(colors[i%colors.length],0,13,2);scene.add(light);return light;});
 function attachEnemyNightGlow(enemy){
  const group=new THREE.Group();group.name='enemy-night-glow';enemy.root.add(group);
  const orbs=[];
  for(let i=0;i<3;i++){
   const orb=new THREE.Group();
-  const core=new THREE.Mesh(enemyGlowCoreGeometry,enemyGlowCoreMaterial);
-  const halo=new THREE.Mesh(enemyGlowHaloGeometry,enemyGlowHaloMaterial);
+  const coreMaterial=new THREE.MeshBasicMaterial({color:[0x65f8ff,0x79ffb5,0xb28cff][i],transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+  const haloMaterial=new THREE.MeshBasicMaterial({color:[0x38dfff,0x49ffb0,0x9b70ff][i],transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+  const core=new THREE.Mesh(enemyGlowCoreGeometry,coreMaterial);
+  const halo=new THREE.Mesh(enemyGlowHaloGeometry,haloMaterial);
   orb.add(core,halo);group.add(orb);orbs.push({orb,phase:i*Math.PI*2/3});
  }
  enemy.nightGlow={group,orbs,phase:Math.random()*Math.PI*2};
@@ -112,10 +112,8 @@ function updateFireflies(dt,nightFactor){
    const a=glow.phase+orbData.phase;
    orbData.orb.position.set(Math.cos(a)*.72,.45+Math.sin(a*1.7)*.35,Math.sin(a)*.72);
    const pulse=.55+.45*Math.sin(glow.phase*2.1+orbData.phase);
-   orbData.orb.children[0].material=enemyGlowCoreMaterial;
-   orbData.orb.children[1].material=enemyGlowHaloMaterial;
-   enemyGlowCoreMaterial.opacity=visible*pulse*.95;
-   enemyGlowHaloMaterial.opacity=visible*pulse*.22;
+   orbData.orb.children[0].material.opacity=visible*pulse*.95;
+   orbData.orb.children[1].material.opacity=visible*pulse*.22;
   }
  }
  for(let i=0;i<enemyGlowLights.length;i++){
