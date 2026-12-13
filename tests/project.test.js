@@ -132,7 +132,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/minY:b\.min\.y,maxY:b\.max\.y/,'les collisions doivent utiliser les volumes 3D des maillages');
  assert.match(s,/infiniteWorld\.addFlatArea/,'le terrain doit être aplani sous les grandes structures');
  assert.match(s,/spawnEnemyBolt\(actor\)/);
- assert.match(s,/CHARGE AGRESSIVE/);
+ assert.match(s,/COUP PORTÉ/,'les ennemis doivent infliger des dégâts avec leur attaque de mêlée');
  assert.match(s,/actor\.attackTimer<=0/,'une attaque doit conserver son animation jusqu’à sa fin');
  assert.match(s,/function spawnEnemyAttackEffect/,'les coups de mêlée doivent produire un effet visuel');
  assert.match(s,/function playSfx/,'les actions doivent produire des effets sonores générés localement');
