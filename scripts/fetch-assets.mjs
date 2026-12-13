@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 
-async function fetchGLB(url,destination){
+async function fetchGLB(url,destination,{stripUnavailableTextures=false}={}){
  const response=await fetch(url,{redirect:'follow'});
  if(!response.ok)throw new Error(`Téléchargement impossible (${response.status}) : ${url}`);
  const raw=Buffer.from(await response.arrayBuffer());
@@ -18,14 +18,17 @@ async function fetchGLB(url,destination){
  const JSON_CHUNK=0x4e4f534a;
  if(!chunks.length||chunks[0].type!==JSON_CHUNK)throw new Error('Chunk JSON GLB absent : '+url);
  const doc=JSON.parse(chunks[0].data.toString('utf8').trimEnd());
- let embedded=0;
+ let embedded=0,missingImage=false;
  for(const section of ['images','buffers']){
   for(const item of doc[section]||[]){
    const uri=item.uri;
    if(!uri||/^(data|blob):/i.test(uri))continue;
    const resourceUrl=new URL(uri,url);
    const resource=await fetch(resourceUrl,{redirect:'follow'});
-   if(!resource.ok)throw new Error(`Ressource GLB absente (${resource.status}) : ${resourceUrl.href} référencée par ${url}`);
+   if(!resource.ok){
+    if(stripUnavailableTextures&&section==='images'){missingImage=true;console.warn('Texture absente; remplacement par un matériau cyan autonome : '+resourceUrl.href);continue;}
+    throw new Error(`Ressource GLB absente (${resource.status}) : ${resourceUrl.href} référencée par ${url}`);
+   }
    const bytes=Buffer.from(await resource.arrayBuffer());
    const extension=path.extname(resourceUrl.pathname).toLowerCase();
    const fallback=extension==='.png'?'image/png':extension==='.jpg'||extension==='.jpeg'?'image/jpeg':extension==='.webp'?'image/webp':'application/octet-stream';
@@ -34,7 +37,17 @@ async function fetchGLB(url,destination){
    embedded++;
   }
  }
- if(embedded){
+ if(missingImage){
+  doc.images=[];doc.textures=[];delete doc.samplers;
+  for(const material of doc.materials||[]){
+   const pbr=material.pbrMetallicRoughness||(material.pbrMetallicRoughness={});
+   delete pbr.baseColorTexture;delete pbr.metallicRoughnessTexture;
+   delete material.normalTexture;delete material.occlusionTexture;delete material.emissiveTexture;
+   pbr.baseColorFactor=[0.12,0.48,0.64,1];pbr.metallicFactor=0.62;pbr.roughnessFactor=0.32;
+   material.emissiveFactor=[0.015,0.12,0.18];
+  }
+ }
+ if(embedded||missingImage){
   chunks[0]={type:JSON_CHUNK,data:Buffer.from(JSON.stringify(doc))};
  }
  const packed=[];
@@ -75,7 +88,7 @@ for(const [name,url] of files){
   console.log(name,data.length+' octets');
  }
 }
-await fetchGLB(weaponUrl,path.join(weaponOut,'blaster.glb'));
+await fetchGLB(weaponUrl,path.join(weaponOut,'blaster.glb'),{stripUnavailableTextures:true});
 
 const catalogOut=path.join(root,'game/assets/world');
 await mkdir(catalogOut,{recursive:true});
