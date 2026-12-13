@@ -69,7 +69,7 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/energyDamage=34/);
  assert.match(s,/const energyDamage=34,energyRate=260/);
  assert.match(s,/if\(gameOver\|\|!player\|\|now-lastShotAt<energyRate\)return false/);
- assert.match(s,/shootButton.addEventListener\\('pointerdown'/);
+ assert.ok(s.includes("shootButton.addEventListener('pointerdown'"),'le bouton tactile doit déclencher le tir');
  assert.match(css,/font-size:11px/);
  assert.match(s,/energyRate=260/);
  assert.match(s,/spawnEnemyDrop/);
