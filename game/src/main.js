@@ -80,7 +80,7 @@ function refreshEnemyHealthBar(actor){
  if(!actor.healthBar)return;const {ctx,canvas,texture,sprite}=actor.healthBar,ratio=THREE.MathUtils.clamp(actor.health/actor.maxHealth,0,1);
  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='rgba(4,10,18,.92)';ctx.fillRect(0,0,256,48);ctx.strokeStyle='#a8efff';ctx.lineWidth=3;ctx.strokeRect(2,2,252,44);
  ctx.fillStyle='#253746';ctx.fillRect(9,9,238,30);ctx.fillStyle=ratio>.55?'#38e78b':ratio>.25?'#ffc34d':'#ff465f';ctx.fillRect(9,9,238*ratio,30);
- ctx.fillStyle='#fff';ctx.font='bold 20px sans-serif';ctx.textAlign='center';ctx.fillText(Math.ceil(actor.health)+' / '+actor.maxHealth,128,31);
+ ctx.fillStyle='#fff';ctx.font='bold 20px sans-serif';ctx.textAlign='center';ctx.fillText('PV '+Math.ceil(actor.health)+' · '+(actor.hitCount%5)+'/5',128,31);
  texture.needsUpdate=true;sprite.visible=true;actor.healthBar.shownUntil=performance.now()+3500;
 }
 function updateEnemyHealthBars(){const now=performance.now();for(const actor of enemyActors)if(actor.healthBar)actor.healthBar.sprite.visible=now<actor.healthBar.shownUntil&&actor.health>0;}
@@ -305,7 +305,7 @@ async function spawnNextEnemy(){
   }
   if(!spawn){const angle=sector*Math.PI/6,distance=48+Math.random()*28,x=player.position.x+Math.cos(angle)*distance,z=player.position.z+Math.sin(angle)*distance;spawn=new THREE.Vector3(x,infiniteWorld.getHeight(x,z),z);}
   const actor=await loadActor('./assets/world/'+seed.id+'.glb',spawn,seed.height);
-  const enemy={...actor,id:seed.id,height:seed.height,kind:seed.kind||'mutant',health:seed.hp,maxHealth:seed.hp,speed:seed.speed,sightRange:125,sightFov:170,proximityRadius:4.2,investigationDuration:8,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.4+Math.random()*.5,activeAction:null,rushTimer:0,attackTimer:0,attackAction:null,attackImpactDone:false,attackLunge:0,footstepTimer:Math.random()*.5};
+  const enemy={...actor,id:seed.id,height:seed.height,kind:seed.kind||'mutant',health:seed.hp,maxHealth:seed.hp,hitCount:0,speed:seed.speed,sightRange:125,sightFov:170,proximityRadius:4.2,investigationDuration:8,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.4+Math.random()*.5,activeAction:null,rushTimer:0,attackTimer:0,attackAction:null,attackImpactDone:false,attackLunge:0,footstepTimer:Math.random()*.5};
   attachEnemyNightAura(enemy);createEnemyHealthBar(enemy);
   enemyActors.push(enemy);setActorMotion(actor.actions,false,'enemy',enemy);
  }catch(error){console.warn('Apparition ennemie reportée :',error);}finally{enemySpawnBusy=false;}
@@ -315,7 +315,7 @@ let yaw=0,pitch=.12,health=100,verticalVelocity=0,onGround=true,lastShotAt=0,sho
 const keys=new Set(),move={x:0,y:0},cameraDrag={active:false,x:0,y:0};
 const raycaster=new THREE.Raycaster();
 // Le joueur projette une impulsion d'énergie sans arme ni modèle 3D.
-const energyDamage=34,energyRate=260;
+const energyRate=260,HITS_PER_HEALTH_POINT=5;
 let dodgeTimer=0,dodgeCooldown=0;
 const pickups=[],enemyBolts=[];
 const dodgeWinds=[];
@@ -602,6 +602,35 @@ function triggerShootAnimation(moving){
  const action=chooseAction(playerActions,names);
  if(action&&(action!==activePlayerAction||!action.isRunning())){action.reset();action.setEffectiveWeight(1);action.fadeIn(.06);action.play();activePlayerAction=action;}
 }
+function registerProjectileHit(actor,point){
+ if(!actor||actor.health<=0||!actor.root.visible)return;
+ actor.hitCount=(actor.hitCount||0)+1;
+ if(actor.hitCount%HITS_PER_HEALTH_POINT===0)actor.health=Math.max(0,actor.health-1);
+ playSfx('hit');
+ refreshEnemyHealthBar(actor);
+ const impact=new THREE.Group();impact.position.copy(point);scene.add(impact);
+ const flash=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),new THREE.MeshBasicMaterial({color:0xffffff,emissive:0xffa52b,emissiveIntensity:1.8}));
+ impact.add(flash);
+ for(let i=0;i<10;i++){
+  const spark=new THREE.Mesh(new THREE.SphereGeometry(.035,6,5),new THREE.MeshBasicMaterial({color:i%2?0x8beaff:0xffe4a1}));
+  spark.position.set((Math.random()-.5)*.5,(Math.random()-.5)*.5,(Math.random()-.5)*.5);impact.add(spark);
+ }
+ setTimeout(()=>{scene.remove(impact);impact.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});},460);
+ if(actor.health<=0){
+  const fallenAt=actor.root.position.clone();defeatedEnemies++;spawnEnemyExplosion(fallenAt);spawnEnemyDrop(fallenAt);
+  if(actor.healthBar){actor.healthBar.texture.dispose();actor.healthBar.sprite.material.dispose();}
+  scene.remove(actor.root);
+  if(actor.mixer){const mi=mixers.indexOf(actor.mixer);if(mi>=0)mixers.splice(mi,1);}
+  const ai=enemyActors.indexOf(actor);if(ai>=0)enemyActors.splice(ai,1);
+  message.textContent='CRÉATURE ÉLIMINÉE — '+defeatedEnemies+'/'+(defeatedEnemies+enemyActors.length);
+ }else{
+  const remaining=actor.hitCount%HITS_PER_HEALTH_POINT;
+  message.textContent=remaining===0
+   ?actor.id.toUpperCase()+' — -1 PV ('+actor.health+'/'+actor.maxHealth+')'
+   :actor.id.toUpperCase()+' — '+remaining+'/5 impacts · '+actor.health+' PV';
+ }
+ if(enemyActors.length===0)message.textContent='SECTEUR VIDE — NOUVEAUX ENNEMIS EN APPROCHE';
+}
 function fire(){
  const now=performance.now();
  if(gameOver||!player||now-lastShotAt<energyRate)return false;
@@ -613,7 +642,7 @@ function fire(){
  const origin=player.position.clone().add(new THREE.Vector3(0,1.35,0));
  const aim=new THREE.Vector3();
  if(assistedTarget)aim.copy(assistedTarget.center).sub(origin).normalize();else camera.getWorldDirection(aim);
- const flashLight=new THREE.PointLight(0x65dfff,5,4);flashLight.position.copy(origin);scene.add(flashLight);setTimeout(()=>scene.remove(flashLight),85);
+ const flashLight=new THREE.PointLight(0x65dfff,7,5);flashLight.position.copy(origin);scene.add(flashLight);setTimeout(()=>scene.remove(flashLight),100);
  raycaster.set(origin,aim);raycaster.far=420;
  const targets=liveEnemies.length?raycaster.intersectObjects(liveEnemies.map(a=>a.root),true):[];
  const blockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
@@ -621,29 +650,17 @@ function fire(){
  const rayHit=nearestTarget&&(!nearestBlocker||nearestTarget.distance<nearestBlocker.distance)?liveEnemies.find(a=>{let o=nearestTarget.object;while(o){if(o===a.root)return true;o=o.parent;}return false;}):null;
  const assistedShotDistance=assistedTarget?origin.distanceTo(assistedTarget.center):Infinity;
  const assistedVisible=assistedTarget&&(!nearestBlocker||nearestBlocker.distance>=assistedShotDistance-.8);
- const hit=assistedVisible?assistedTarget.actor:rayHit;
- const end=hit?(assistedVisible?assistedTarget.center:nearestTarget.point):nearestBlocker?nearestBlocker.point:origin.clone().addScaledVector(aim,420);
+ const hitActor=assistedVisible?assistedTarget.actor:rayHit;
+ const end=hitActor?(assistedVisible?assistedTarget.center.clone():nearestTarget.point.clone()):nearestBlocker?nearestBlocker.point.clone():origin.clone().addScaledVector(aim,420);
  const travel=end.clone().sub(origin),distance=travel.length();
  const group=new THREE.Group();
- const core=new THREE.Mesh(new THREE.SphereGeometry(.19,12,10),new THREE.MeshBasicMaterial({color:0xffffff}));
- const halo=new THREE.Mesh(new THREE.SphereGeometry(.43,10,8),new THREE.MeshBasicMaterial({color:0x25bfff,transparent:true,opacity:.72}));
- group.add(core,halo);group.position.copy(origin);scene.add(group);
- activeProjectiles.push({group,origin:origin.clone(),travel,duration:Math.max(.08,Math.min(1.6,distance/260)),elapsed:0});
- const beamGeometry=new THREE.BufferGeometry().setFromPoints([origin,end]);
- const beam=new THREE.Line(beamGeometry,new THREE.LineBasicMaterial({color:0x70dfff,transparent:true,opacity:1}));
- scene.add(beam);setTimeout(()=>{scene.remove(beam);beam.geometry.dispose();beam.material.dispose();},220);
- if(hit){
-  playSfx('hit');
-  hit.health=Math.max(0,hit.health-energyDamage);refreshEnemyHealthBar(hit);
-  const impact=new THREE.Group();impact.position.copy(end);scene.add(impact);
-  const flash=new THREE.Mesh(new THREE.SphereGeometry(.13,8,8),new THREE.MeshBasicMaterial({color:0xffc45b}));
-  impact.add(flash);
-  for(let i=0;i<8;i++){const spark=new THREE.Mesh(new THREE.SphereGeometry(.025,5,5),new THREE.MeshBasicMaterial({color:0xffe4a1}));spark.position.set((Math.random()-.5)*.42,(Math.random()-.5)*.42,(Math.random()-.5)*.42);impact.add(spark);}
-  setTimeout(()=>{scene.remove(impact);impact.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});},450);
-  if(hit.health<=0){const fallenAt=hit.root.position.clone();defeatedEnemies++;spawnEnemyExplosion(fallenAt);spawnEnemyDrop(fallenAt);if(hit.healthBar){hit.healthBar.texture.dispose();hit.healthBar.sprite.material.dispose();}scene.remove(hit.root);if(hit.mixer){const mi=mixers.indexOf(hit.mixer);if(mi>=0)mixers.splice(mi,1);}const ai=enemyActors.indexOf(hit);if(ai>=0)enemyActors.splice(ai,1);message.textContent='CRÉATURE ÉLIMINÉE — '+defeatedEnemies+'/'+(defeatedEnemies+enemyActors.length);}
-  else message.textContent=hit.id.toUpperCase()+' — '+hit.health+'/'+hit.maxHealth+' PV';
-  if(enemyActors.length===0)message.textContent='SECTEUR VIDE — NOUVEAUX ENNEMIS EN APPROCHE';
- }else message.textContent='Tir manqué';
+ const core=new THREE.Mesh(new THREE.SphereGeometry(.14,12,10),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}));
+ const halo=new THREE.Mesh(new THREE.SphereGeometry(.31,12,10),new THREE.MeshBasicMaterial({color:0x22cfff,transparent:true,opacity:.82,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
+ const trail=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.9,7),new THREE.MeshBasicMaterial({color:0x78eaff,transparent:true,opacity:.96,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
+ trail.rotation.x=Math.PI/2;trail.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),travel.clone().normalize());
+ const boltLight=new THREE.PointLight(0x43dfff,3.5,5,2);group.add(core,halo,trail,boltLight);group.position.copy(origin);scene.add(group);
+ activeProjectiles.push({group,origin:origin.clone(),travel,duration:Math.max(.12,Math.min(2.8,distance/115)),elapsed:0,hitActor:hitActor||null,hitPoint:end.clone()});
+ if(!hitActor&&distance<419.9)message.textContent='IMPACT';
  return true;
 }
 function updatePlayer(dt){
@@ -843,7 +860,7 @@ function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
  if(!gameOver)for(const mixer of mixers)mixer.update(dt);
- for(let i=activeProjectiles.length-1;i>=0;i--){const p=activeProjectiles[i];p.elapsed+=dt;const t=Math.min(1,p.elapsed/p.duration);p.group.position.copy(p.origin).addScaledVector(p.travel,t);if(t>=1){scene.remove(p.group);p.group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});activeProjectiles.splice(i,1);}}
+ for(let i=activeProjectiles.length-1;i>=0;i--){const p=activeProjectiles[i];p.elapsed+=dt;const t=Math.min(1,p.elapsed/p.duration);p.group.position.copy(p.origin).addScaledVector(p.travel,t);if(t>=1){if(p.hitActor)registerProjectileHit(p.hitActor,p.hitPoint);scene.remove(p.group);p.group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});activeProjectiles.splice(i,1);}}
  if(!gameOver){updatePlayer(dt);updateEnemy(dt);collectPickups(dt);updateEnemyBolts(dt);}
  updateEnemyHealthBars();updateExplosions(dt);
  for(let i=dodgeWinds.length-1;i>=0;i--){const w=dodgeWinds[i];w.life-=dt;w.group.position.addScaledVector(w.velocity,dt);for(const line of w.group.children)line.material.opacity=.82*Math.max(0,w.life/w.maxLife);if(w.life<=0){scene.remove(w.group);w.group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});dodgeWinds.splice(i,1);}}
