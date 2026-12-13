@@ -75,7 +75,7 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/function registerProjectileHit/,'les dégâts doivent être appliqués à l’impact réel du projectile');
  assert.match(s,/actor.hitCount%HITS_PER_HEALTH_POINT===0/,'un point de vie doit être retiré toutes les cinq balles touchées');
  assert.match(s,/if\(p.hitActor\)registerProjectileHit\(p.hitActor,p.hitPoint\)/,'la cible ne perd des PV qu’à l’arrivée de la balle');
- assert.match(s,/new THREE.CylinderGeometry\(\.035,\.035,\.9,7\)/,'les projectiles doivent avoir une traînée lumineuse visible');
+ assert.match(s,/new THREE.CylinderGeometry\(\.052,\.052,1\.35,8\)/,'les projectiles doivent avoir une traînée lumineuse visible');
  assert.match(s,/spawnEnemyDrop/);
  assert.match(s,/function dodge/);
  assert.match(s,/spawnEnemyBolt/);
@@ -106,8 +106,8 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/distance>=nearestDistance/,'la cible automatique doit être l’ennemi visible le plus proche');
  assert.match(s,/function getActorAimPoint/,'la visée doit viser le centre du corps ennemi');
  assert.match(s,/crosshair\.style\.left=sx\+'px'/,'le viseur doit se déplacer visuellement sur la cible');
- assert.doesNotMatch(s,/weapon|muzzleFlash|weaponSocket|weaponModels|weaponSpecs|blaster\.glb/i,'aucun modèle ou système d’arme ne doit subsister dans le jeu');
- assert.match(s,/player\.position\.clone\(\)\.add\(new THREE\.Vector3\(0,1\.35,0\)\)/,'les impulsions d’énergie partent du personnage sans modèle d’arme');
+ assert.doesNotMatch(s,/muzzleFlash|weaponSocket|weaponModels|weaponSpecs|blaster\.glb/i,'aucun modèle d’arme supplémentaire ne doit être chargé : le modèle du soldat garde son arme en main');
+ assert.match(s,/function getWeaponMuzzleWorldPosition/,'les projectiles doivent partir du canon de l’arme déjà tenue');
  assert.match(s,/function updateAimAssist/,'l’assistance de visée doit rester active');
  const aimBlock=s.slice(s.indexOf('function updateAimAssist'),s.indexOf('function fire'));
  assert.doesNotMatch(aimBlock,/camera\.quaternion\.slerp|aimHelper\.lookAt/,'l’assistance de visée ne doit jamais faire pivoter brutalement la caméra');
@@ -198,4 +198,15 @@ test('les façades sans texture retrouvent des couleurs architecturales et les b
  assert.match(w,/flatAreas/);
  assert.match(w,/addFlatArea\(x,z,radius,feather=6\)/);
  assert.match(w,/rebuildTerrain\(\)/);
+});
+
+
+test('les tirs partent du canon de l’arme déjà tenue et suivent le viseur',async()=>{
+ const s=await read('../game/src/main.js');
+ assert.match(s,/function getWeaponMuzzleWorldPosition\(\)/);
+ assert.match(s,/player\.localToWorld\(new THREE\.Vector3\(\.31,1\.42,\.62\)\)/);
+ assert.match(s,/const aimPoint=assistedTarget\?assistedTarget\.center\.clone\(\):camera\.position\.clone\(\)\.addScaledVector\(cameraForward,120\)/);
+ assert.match(s,/player\.rotation\.y=Math\.atan2\(horizontalAim\.x,horizontalAim\.z\)/);
+ assert.match(s,/flash\.position\.copy\(origin\)/);
+ assert.match(s,/duration:Math\.max\(\.16,Math\.min\(2\.8,distance\/62\)\)/);
 });
