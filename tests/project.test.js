@@ -114,6 +114,12 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/distance=38\+Math\.random\(\)\*50/,'les ennemis doivent apparaître à des distances variées tout autour du joueur');
  assert.match(s,/async function spawnNextEnemy/,'les ennemis doivent être répartis autour du joueur');
  assert.match(s,/function resolveWorldCollision/,'les objets solides doivent bloquer le joueur');
+ assert.match(s,/worldCollisionMeshes\.push/,'les collisions doivent utiliser les triangles des modèles 3D');
+ assert.match(s,/raycaster\.intersectObjects\(candidates,false\)/,'les ouvertures des bâtiments doivent rester franchissables');
+ assert.match(s,/function findModelFloorY/,'le joueur doit pouvoir atterrir sur les surfaces des bâtiments');
+ assert.match(s,/function attachEnemyNightAura/,'chaque ennemi doit recevoir sa propre lumière nocturne');
+ assert.match(s,/aura\.light\.intensity=active\*2\.25/,'les lumières des ennemis doivent être limitées à la nuit');
+ assert.match(s,/light\.intensity=active\*\(i===0\?2\.8:2\.1\)/,'la lumière autour du joueur doit être renforcée la nuit');
  assert.match(s,/function moveWithCollision/,'les déplacements doivent être sous-divisés pour éviter de traverser les objets');
  assert.match(s,/worldOccluders\.push/,'les obstacles doivent aussi bloquer les tirs');
  assert.match(s,/function drawMinimap/,'la mini-carte doit montrer le voisinage et les ennemis');
@@ -151,7 +157,7 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/enemy-scorpion/,'un scorpion animé doit être intégré');
  assert.match(s,/enemy-trex/,'un grand prédateur dinosaure doit être intégré');
  assert.match(s,/function updateFireflies/,'les lucioles doivent être animées');
- assert.match(s,/new THREE\.PointLight\(color,0,11,2\)/,'des lumières néon locales doivent éclairer autour du joueur');
+ assert.match(s,/new THREE\.PointLight\(color,0,14,2\)/,'des lumières néon locales doivent éclairer autour du joueur');
  assert.match(s,/ambientLight\.intensity=\.22\+daylight\*1\.72/,'la nuit doit être réellement plus sombre');
  assert.match(s,/actor\.kind==='predator'/,'les prédateurs doivent privilégier leurs animations d’attaque');
  assert.match(s,/function enemyCanSeePlayer/,'chaque ennemi doit utiliser son propre champ de vision');

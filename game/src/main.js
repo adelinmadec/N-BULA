@@ -66,7 +66,15 @@ for(let i=0;i<36;i++){
  const bug=new THREE.Group();bug.add(core,halo);fireflyGroup.add(bug);
  fireflies.push({bug,phase:Math.random()*Math.PI*2,radius:3+Math.random()*17,height:.8+Math.random()*4.5,speed:.18+Math.random()*.42,angle:Math.random()*Math.PI*2});
 }
-const fireflyLights=[0x63ffd0,0x4bdcff,0xb4ff75].map(color=>{const light=new THREE.PointLight(color,0,11,2);scene.add(light);return light;});
+const fireflyLights=[0x63ffd0,0x4bdcff,0xb4ff75].map(color=>{const light=new THREE.PointLight(color,0,14,2);scene.add(light);return light;});
+const enemyAuraColors={ 'enemy-skeleton':0x8bffe8,'enemy-wolf':0x73eaff,'enemy-tiger':0xffa34d,'enemy-lion':0xffd45c,'enemy-dingo':0x8dff85,'enemy-devil':0xff5b8d,'enemy-scorpion':0x9b79ff,'enemy-trex':0xff654f,'enemy-alien':0x55dfff,'enemy-demon':0xff426d,'enemy-orc':0x9dff64,'enemy-yeti':0x9beeff };
+function attachEnemyNightAura(actor){
+ const color=enemyAuraColors[actor.id]||0xff587a;
+ const light=new THREE.PointLight(color,0,10,2);light.position.set(0,Math.max(.8,(actor.height||1.8)*.62),0);actor.root.add(light);
+ const orb=new THREE.Mesh(new THREE.SphereGeometry(.105,8,7),new THREE.MeshBasicMaterial({color,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
+ orb.position.copy(light.position);actor.root.add(orb);
+ actor.nightAura={light,orb,phase:Math.random()*Math.PI*2};
+}
 function updateFireflies(dt,nightFactor){
  const active=THREE.MathUtils.smoothstep(nightFactor,.12,.72);
  fireflyGroup.visible=active>.015;
@@ -79,12 +87,21 @@ function updateFireflies(dt,nightFactor){
  const offsets=[[2.2,2.8,1.1],[-2.4,1.9,-1.5],[.2,3.7,-2.8]];
  for(let i=0;i<fireflyLights.length;i++){
   const light=fireflyLights[i],o=offsets[i];light.position.set(player.position.x+o[0],player.position.y+o[1],player.position.z+o[2]);
-  light.intensity=active*(i===0?1.7:1.25);
+  light.intensity=active*(i===0?2.8:2.1);
+ }
+ for(const actor of enemyActors){
+  if(!actor.nightAura)continue;
+  const aura=actor.nightAura;aura.phase+=dt*2.1;
+  const pulse=.72+.28*(.5+.5*Math.sin(aura.phase));
+  aura.light.intensity=active*2.25*pulse;
+  aura.orb.material.opacity=active*(.38+.24*pulse);
+  aura.light.visible=active>.01;aura.orb.visible=active>.01;
  }
 }
 const loader=new GLTFLoader();
 const mixers=[];
 const worldColliders=[];
+const worldCollisionMeshes=[];
 const worldOccluders=[];
 const actorAssetCache=new Map();
 let aimTarget=null,shootHeld=false;
@@ -217,7 +234,15 @@ async function loadWorld(){
    const modelBox=new THREE.Box3().setFromObject(model),modelSize=modelBox.getSize(new THREE.Vector3());
    scene.add(model);
    if(!/(tree|bush|grass|palm|cactus|meteor|bat|alien|astronaut|spaceship|craft|monorail|robot-arm|waterfall)/i.test(id)){
-    model.traverse(o=>{if(!o.isMesh)return;worldOccluders.push(o);const b=new THREE.Box3().setFromObject(o),s=b.getSize(new THREE.Vector3());if(s.x>.18&&s.z>.18&&s.x<55&&s.z<55&&s.y<35)worldColliders.push({minX:b.min.x,maxX:b.max.x,minY:b.min.y,maxY:b.max.y,minZ:b.min.z,maxZ:b.max.z,id});});
+    model.traverse(o=>{
+     if(!o.isMesh)return;
+     worldOccluders.push(o);
+     const b=new THREE.Box3().setFromObject(o),size=b.getSize(new THREE.Vector3());
+     if(size.x>.18&&size.z>.18&&size.x<55&&size.z<55&&size.y<35){
+      const bounds={minX:b.min.x,maxX:b.max.x,minY:b.min.y,maxY:b.max.y,minZ:b.min.z,maxZ:b.max.z,id};
+      worldColliders.push(bounds);worldCollisionMeshes.push({mesh:o,bounds,id});
+     }
+    });
    }
   }catch(error){console.warn('Asset décor ignoré :',id,error);}
  }));
@@ -255,6 +280,7 @@ async function spawnNextEnemy(){
   if(!spawn){const angle=sector*Math.PI/6,distance=48+Math.random()*28,x=player.position.x+Math.cos(angle)*distance,z=player.position.z+Math.sin(angle)*distance;spawn=new THREE.Vector3(x,infiniteWorld.getHeight(x,z),z);}
   const actor=await loadActor('./assets/world/'+seed.id+'.glb',spawn,seed.height);
   const enemy={...actor,id:seed.id,kind:seed.kind||'mutant',health:seed.hp,maxHealth:seed.hp,speed:seed.speed,sightRange:125,sightFov:170,proximityRadius:4.2,investigationDuration:8,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.4+Math.random()*.5,activeAction:null,rushTimer:0,attackTimer:0,attackAction:null,attackImpactDone:false,attackLunge:0,footstepTimer:Math.random()*.5};
+  attachEnemyNightAura(enemy);
   enemyActors.push(enemy);setActorMotion(actor.actions,false,'enemy',enemy);
  }catch(error){console.warn('Apparition ennemie reportée :',error);}finally{enemySpawnBusy=false;}
 }
@@ -586,10 +612,16 @@ function updatePlayer(dt){
  if(dodgeCooldown>0)dodgeCooldown=Math.max(0,dodgeCooldown-dt);
  if(dodgeTimer>0)dodgeTimer=Math.max(0,dodgeTimer-dt);
  const groundHeight=infiniteWorld.getHeight(player.position.x,player.position.z);
- if(!onGround){const previousY=player.position.y;verticalVelocity-=20*dt;player.position.y+=verticalVelocity*dt;let landingY=groundHeight;
-  if(verticalVelocity<=0)for(const c of worldColliders){if(player.position.x+.42<c.minX||player.position.x-.42>c.maxX||player.position.z+.42<c.minZ||player.position.z-.42>c.maxZ)continue;if(previousY>=c.maxY-.16&&player.position.y<=c.maxY&&c.maxY>landingY)landingY=c.maxY;}
-  if(player.position.y<=landingY){player.position.y=landingY;verticalVelocity=0;onGround=true;}resolveWorldCollision(player.position,.58,1.75);
- }else{player.position.y=groundHeight;}
+ if(!onGround){
+  const previousY=player.position.y;verticalVelocity-=20*dt;player.position.y+=verticalVelocity*dt;
+  let landingY=groundHeight;
+  if(verticalVelocity<=0){const modelFloor=findModelFloorY(player.position.x,player.position.z,previousY,5);if(modelFloor!==null&&modelFloor>landingY)landingY=modelFloor;}
+  if(player.position.y<=landingY){player.position.y=landingY;verticalVelocity=0;onGround=true;}
+  resolveWorldCollision(player.position,.58,1.75);
+ }else{
+  const modelFloor=findModelFloorY(player.position.x,player.position.z,player.position.y+.18,1.2);
+  player.position.y=modelFloor!==null&&modelFloor>=groundHeight-.12?Math.max(groundHeight,modelFloor):groundHeight;
+ }
  const jumpClip=chooseAction(playerActions,['jump']);
  if(!onGround&&jumpClip)playAction(jumpClip);else if(shootTimer>0){const shoot=chooseAction(playerActions,moving?['run_shoot','walk_shoot','idle_shoot']:['idle_shoot']);if(shoot)playAction(shoot,'player');else setActorMotion(playerActions,moving,'player');}else setActorMotion(playerActions,moving,'player');
  temp.copy(player.position).add(new THREE.Vector3(0,2.4,0));
@@ -709,13 +741,36 @@ function updateEnemy(dt){
   }else setActorMotion(actor.actions,false,'enemy',actor);
  }
 }
+const collisionDirections=Array.from({length:8},(_,i)=>new THREE.Vector3(Math.cos(i*Math.PI/4),0,Math.sin(i*Math.PI/4)));
+function nearbyCollisionMeshes(position,radius,actorHeight){
+ return worldCollisionMeshes.filter(({bounds:b})=>b.maxX>=position.x-radius-1&&b.minX<=position.x+radius+1&&b.maxZ>=position.z-radius-1&&b.minZ<=position.z+radius+1&&b.maxY>=position.y-.25&&b.minY<=position.y+actorHeight+.25).map(item=>item.mesh);
+}
+// Tests de collision sur les triangles des GLB : les ouvertures de portes restent franchissables.
 function resolveWorldCollision(position,radius=.58,actorHeight=1.75){
- for(let pass=0;pass<3;pass++){let changed=false;for(const c of worldColliders){
-  if(position.y>c.maxY+.12||position.y+actorHeight<c.minY-.12)continue;
-  const x=THREE.MathUtils.clamp(position.x,c.minX,c.maxX),z=THREE.MathUtils.clamp(position.z,c.minZ,c.maxZ);let dx=position.x-x,dz=position.z-z,distSq=dx*dx+dz*dz;if(distSq>=radius*radius)continue;
-  if(distSq<1e-8){const l=Math.abs(position.x-c.minX),rr=Math.abs(c.maxX-position.x),front=Math.abs(position.z-c.minZ),back=Math.abs(c.maxZ-position.z),edge=Math.min(l,rr,front,back);if(edge===l)position.x=c.minX-radius;else if(edge===rr)position.x=c.maxX+radius;else if(edge===front)position.z=c.minZ-radius;else position.z=c.maxZ+radius;}
-  else{const dist=Math.sqrt(distSq),push=(radius-dist)/dist;position.x+=dx*push;position.z+=dz*push;}changed=true;
- }if(!changed)break;}
+ const candidates=nearbyCollisionMeshes(position,radius,actorHeight);if(!candidates.length)return;
+ for(let pass=0;pass<2;pass++){
+  let changed=false;
+  for(const dir of collisionDirections){
+   for(const height of [.28,Math.min(1.28,actorHeight*.72)]){
+    const origin=new THREE.Vector3(position.x+dir.x*(radius+.16),position.y+height,position.z+dir.z*(radius+.16));
+    raycaster.set(origin,dir.clone().negate());raycaster.near=0;raycaster.far=radius+.16;
+    const hit=raycaster.intersectObjects(candidates,false)[0];
+    if(!hit||hit.distance>=radius+.1)continue;
+    const normal=hit.face?hit.face.normal.clone().transformDirection(hit.object.matrixWorld):dir.clone();
+    normal.y=0;if(normal.lengthSq()<.01)normal.copy(dir);normal.normalize();
+    const push=radius+.08-hit.distance;position.x+=normal.x*push;position.z+=normal.z*push;changed=true;
+   }
+  }
+  if(!changed)break;
+ }
+}
+function findModelFloorY(x,z,fromY,range=3){
+ const candidates=worldCollisionMeshes.filter(({bounds:b})=>x>=b.minX-.02&&x<=b.maxX+.02&&z>=b.minZ-.02&&z<=b.maxZ+.02&&b.maxY>=fromY-range&&b.minY<=fromY+.5).map(item=>item.mesh);
+ if(!candidates.length)return null;
+ raycaster.set(new THREE.Vector3(x,fromY+.28,z),new THREE.Vector3(0,-1,0));raycaster.near=0;raycaster.far=range+.28;
+ const hits=raycaster.intersectObjects(candidates,false);
+ for(const hit of hits){if(hit.point.y<=fromY+.18)return hit.point.y;}
+ return null;
 }
 function moveWithCollision(position,delta,radius=.58,actorHeight=1.75){
  const steps=Math.max(1,Math.ceil(Math.max(Math.abs(delta.x),Math.abs(delta.z))/.18)),sx=delta.x/steps,sz=delta.z/steps;
