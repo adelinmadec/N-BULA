@@ -72,7 +72,11 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/if\(gameOver\|\|!player\|\|now-lastShotAt<energyRate\)return false/);
  assert.ok(s.includes("shootButton.addEventListener('pointerdown'"),'le bouton tactile doit déclencher le tir');
  assert.match(css,/font-size:7px/,'le viseur doit être encore plus petit');
- assert.match(s,/energyRate=260/);\n assert.match(s,/function registerProjectileHit/,'les dégâts doivent être appliqués à l’impact réel du projectile');\n assert.match(s,/actor.hitCount%HITS_PER_HEALTH_POINT===0/,'un point de vie doit être retiré toutes les cinq balles touchées');\n assert.match(s,/if\(p.hitActor\)registerProjectileHit\(p.hitActor,p.hitPoint\)/,'la cible ne perd des PV qu’à l’arrivée de la balle');\n assert.match(s,/new THREE.CylinderGeometry\(\.035,\.035,\.9,7\)/,'les projectiles doivent avoir une traînée lumineuse visible');
+ assert.match(s,/energyRate=260/);
+ assert.match(s,/function registerProjectileHit/,'les dégâts doivent être appliqués à l’impact réel du projectile');
+ assert.match(s,/actor.hitCount%HITS_PER_HEALTH_POINT===0/,'un point de vie doit être retiré toutes les cinq balles touchées');
+ assert.match(s,/if\(p.hitActor\)registerProjectileHit\(p.hitActor,p.hitPoint\)/,'la cible ne perd des PV qu’à l’arrivée de la balle');
+ assert.match(s,/new THREE.CylinderGeometry\(\.035,\.035,\.9,7\)/,'les projectiles doivent avoir une traînée lumineuse visible');
  assert.match(s,/spawnEnemyDrop/);
  assert.match(s,/function dodge/);
  assert.match(s,/spawnEnemyBolt/);
