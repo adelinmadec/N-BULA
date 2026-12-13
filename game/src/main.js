@@ -147,13 +147,13 @@ async function loadWorld(){
    const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
    const max=Math.max(size.x,size.y,size.z)||1;
    model.scale.setScalar(scale*1.7/max);
-   model.position.set(pos[0],infiniteWorld.getHeight(pos[0],pos[2]),pos[2]);
+   const groundY=infiniteWorld.getHeight(pos[0],pos[2]);model.position.set(pos[0],groundY,pos[2]);model.updateMatrixWorld(true);
    model.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=true;const mats=Array.isArray(o.material)?o.material:[o.material];for(const mat of mats){if(mat){for(const key of ['map','emissiveMap'])if(mat[key])mat[key].colorSpace=THREE.SRGBColorSpace;mat.needsUpdate=true;}}}});
+   const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3());
+   if(/building|factory|tower|sci-hangar|sci-room|sci-corridor|road-bridge/i.test(id)&&size.x>4&&size.z>4){const pad=new THREE.Mesh(new THREE.PlaneGeometry(size.x*1.18,size.z*1.18),new THREE.MeshStandardMaterial({color:0x777b78,roughness:1}));pad.rotation.x=-Math.PI/2;pad.position.set(pos[0],groundY+.025,pos[2]);pad.receiveShadow=true;scene.add(pad);}
    scene.add(model);
    if(!/(tree|bush|grass|palm|cactus|meteor|bat|alien|astronaut|spaceship|craft|monorail|robot-arm|waterfall)/i.test(id)){
-    model.traverse(o=>{if(o.isMesh)worldOccluders.push(o);});
-    const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3());
-    if(size.x>.65&&size.z>.65&&size.x<55&&size.z<55)worldColliders.push({minX:box.min.x,maxX:box.max.x,minZ:box.min.z,maxZ:box.max.z,id});
+    model.traverse(o=>{if(!o.isMesh)return;worldOccluders.push(o);const b=new THREE.Box3().setFromObject(o),s=b.getSize(new THREE.Vector3());if(s.x>.18&&s.z>.18&&s.x<55&&s.z<55&&s.y<35)worldColliders.push({minX:b.min.x,maxX:b.max.x,minY:b.min.y,maxY:b.max.y,minZ:b.min.z,maxZ:b.max.z,id});});
    }
   }catch(error){console.warn('Asset décor ignoré :',id,error);}
  }));
@@ -657,26 +657,17 @@ function updateEnemy(dt){
   }else setActorMotion(actor.actions,false,'enemy',actor);
  }
 }
-function resolveWorldCollision(position,radius=.58){
- for(let pass=0;pass<3;pass++){
-  let changed=false;
-  for(const c of worldColliders){
-   const closestX=THREE.MathUtils.clamp(position.x,c.minX,c.maxX),closestZ=THREE.MathUtils.clamp(position.z,c.minZ,c.maxZ);
-   let dx=position.x-closestX,dz=position.z-closestZ,distSq=dx*dx+dz*dz;
-   if(distSq>=radius*radius)continue;
-   if(distSq<1e-8){
-    const left=Math.abs(position.x-c.minX),right=Math.abs(c.maxX-position.x),front=Math.abs(position.z-c.minZ),back=Math.abs(c.maxZ-position.z),m=Math.min(left,right,front,back);
-    if(m===left)position.x=c.minX-radius;else if(m===right)position.x=c.maxX+radius;else if(m===front)position.z=c.minZ-radius;else position.z=c.maxZ+radius;
-   }else{const dist=Math.sqrt(distSq),push=(radius-dist)/dist;position.x+=dx*push;position.z+=dz*push;}
-   changed=true;
-  }
-  if(!changed)break;
- }
+function resolveWorldCollision(position,radius=.58,actorHeight=1.75){
+ for(let pass=0;pass<3;pass++){let changed=false;for(const c of worldColliders){
+  if(position.y>c.maxY+.12||position.y+actorHeight<c.minY-.12)continue;
+  const x=THREE.MathUtils.clamp(position.x,c.minX,c.maxX),z=THREE.MathUtils.clamp(position.z,c.minZ,c.maxZ);let dx=position.x-x,dz=position.z-z,distSq=dx*dx+dz*dz;if(distSq>=radius*radius)continue;
+  if(distSq<1e-8){const l=Math.abs(position.x-c.minX),rr=Math.abs(c.maxX-position.x),front=Math.abs(position.z-c.minZ),back=Math.abs(c.maxZ-position.z),edge=Math.min(l,rr,front,back);if(edge===l)position.x=c.minX-radius;else if(edge===rr)position.x=c.maxX+radius;else if(edge===front)position.z=c.minZ-radius;else position.z=c.maxZ+radius;}
+  else{const dist=Math.sqrt(distSq),push=(radius-dist)/dist;position.x+=dx*push;position.z+=dz*push;}changed=true;
+ }if(!changed)break;}
 }
-function moveWithCollision(position,delta,radius=.58){
- const steps=Math.max(1,Math.ceil(Math.max(Math.abs(delta.x),Math.abs(delta.z))/.18));
- const sx=delta.x/steps,sz=delta.z/steps;
- for(let i=0;i<steps;i++){position.x+=sx;resolveWorldCollision(position,radius);position.z+=sz;resolveWorldCollision(position,radius);}
+function moveWithCollision(position,delta,radius=.58,actorHeight=1.75){
+ const steps=Math.max(1,Math.ceil(Math.max(Math.abs(delta.x),Math.abs(delta.z))/.18)),sx=delta.x/steps,sz=delta.z/steps;
+ for(let i=0;i<steps;i++){position.x+=sx;resolveWorldCollision(position,radius,actorHeight);position.z+=sz;resolveWorldCollision(position,radius,actorHeight);}
 }
 const mapCanvas=document.querySelector('#minimap'),mapCtx=mapCanvas?.getContext('2d');
 function drawMinimap(){
