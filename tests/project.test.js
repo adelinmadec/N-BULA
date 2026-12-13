@@ -210,3 +210,17 @@ test('les tirs partent du canon de l’arme déjà tenue et suivent le viseur',a
  assert.match(s,/flash\.position\.copy\(origin\)/);
  assert.match(s,/duration:Math\.max\(\.12,Math\.min\(1\.8,distance\/78\)\)/);
 });
+
+
+test('la bande-son d’action reste en boucle et les monstres ont des voix dédiées',async()=>{
+ const s=await read('../game/src/main.js');
+ assert.match(s,/function startCinematicMusic\(\)/);
+ assert.match(s,/musicTimer=setInterval\(tick,beat\*250\)/,'la musique doit continuer en boucle pendant la partie');
+ assert.match(s,/function playMonsterVoice\(actor,kind='growl'\)/,'les créatures doivent avoir des vocalisations');
+ assert.match(s,/function getNoiseBuffer\(ctx\)/,'les sons doivent être générés localement sans téléchargement');
+ assert.match(s,/playSfx\('enemyAttack',actor\)/,'une attaque au corps à corps doit déclencher un cri');
+ assert.match(s,/playSfx\('enemyRanged',actor\)/,'une attaque à distance doit déclencher un son de monstre');
+ assert.match(s,/playSfx\('enemyGrowl',actor\)/,'les monstres proches doivent grogner pendant la poursuite');
+ assert.match(s,/playSfx\('enemyDeath',actor\)/,'la mort d’un ennemi doit déclencher un son dédié');
+ assert.match(s,/voiceTimer:3\+Math\.random\(\)\*5/,'chaque ennemi doit avoir son propre délai vocal');
+});
