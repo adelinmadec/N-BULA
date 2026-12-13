@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { InfiniteWorld } from './infinite-world.js';
 
@@ -115,6 +116,10 @@ function updateFireflies(dt,nightFactor){
  }
 }
 const loader=new GLTFLoader();
+const ktx2Loader=new KTX2Loader();
+ktx2Loader.setTranscoderPath('./assets/basis/');
+ktx2Loader.detectSupport(renderer);
+loader.setKTX2Loader(ktx2Loader);
 const mixers=[];
 const worldColliders=[];
 const worldCollisionMeshes=[];
@@ -305,6 +310,7 @@ async function spawnNextEnemy(){
   }
   if(!spawn){const angle=sector*Math.PI/6,distance=48+Math.random()*28,x=player.position.x+Math.cos(angle)*distance,z=player.position.z+Math.sin(angle)*distance;spawn=new THREE.Vector3(x,infiniteWorld.getHeight(x,z),z);}
   const actor=await loadActor('./assets/world/'+seed.id+'.glb',spawn,seed.height);
+   if(!actor?.root||!actor.root.isObject3D)throw new Error('Modèle ennemi invalide : '+seed.id);
   const enemy={...actor,id:seed.id,height:seed.height,kind:seed.kind||'mutant',health:seed.hp,maxHealth:seed.hp,hitCount:0,speed:seed.speed,sightRange:125,sightFov:170,proximityRadius:4.2,investigationDuration:8,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.4+Math.random()*.5,activeAction:null,rushTimer:0,attackTimer:0,attackAction:null,attackImpactDone:false,attackLunge:0,footstepTimer:Math.random()*.5};
   attachEnemyNightAura(enemy);createEnemyHealthBar(enemy);
   enemyActors.push(enemy);setActorMotion(actor.actions,false,'enemy',enemy);
@@ -314,6 +320,8 @@ async function spawnNextEnemy(){
 let yaw=0,pitch=.12,health=100,verticalVelocity=0,onGround=true,lastShotAt=0,shotCooldown=.28,shootTimer=0,gameOver=false;
 const keys=new Set(),move={x:0,y:0},cameraDrag={active:false,x:0,y:0};
 const raycaster=new THREE.Raycaster();
+// Les barres de vie sont des Sprites : Three.js a besoin de la caméra pour leur raycast.
+raycaster.camera=camera;
 // Le joueur projette une impulsion d'énergie sans arme ni modèle 3D.
 const energyRate=260,HITS_PER_HEALTH_POINT=5;
 let dodgeTimer=0,dodgeCooldown=0;
@@ -510,6 +518,7 @@ function loadActor(url,position,targetHeight){
  let cached=actorAssetCache.get(url);
  if(!cached){cached=loadGLB(url);actorAssetCache.set(url,cached);}
  return cached.then(g=>{
+  if(!g?.scene?.isObject3D)throw new Error('GLB sans scène 3D valide : '+url);
   const root=cloneSkeleton(g.scene);root.updateMatrixWorld(true);
   const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3());
   root.scale.multiplyScalar(targetHeight/Math.max(size.y,.001));root.position.copy(position);
