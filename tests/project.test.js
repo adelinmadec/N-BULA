@@ -210,3 +210,17 @@ test('les tirs partent du canon de l’arme déjà tenue et suivent le viseur',a
  assert.match(s,/flash\.position\.copy\(origin\)/);
  assert.match(s,/duration:Math\.max\(\.12,Math\.min\(1\.8,distance\/78\)\)/);
 });
+
+
+test('les GLB KTX2 sont décodés hors ligne et les raycasts connaissent la caméra',async()=>{
+ const s=await read('../game/src/main.js');
+ assert.match(s,/import \{ KTX2Loader \} from 'three\/addons\/loaders\/KTX2Loader\.js'/);
+ assert.match(s,/ktx2Loader\.setTranscoderPath\('\.\/assets\/basis\/'\)/);
+ assert.match(s,/ktx2Loader\.detectSupport\(renderer\)/);
+ assert.match(s,/loader\.setKTX2Loader\(ktx2Loader\)/);
+ assert.match(s,/raycaster\.camera=camera/,'les health bars en Sprite ne doivent plus casser les raycasts');
+ assert.match(s,/GLB sans scène 3D valide/,'un GLB invalide doit produire une erreur explicite');
+ const p=await read('../scripts/package.mjs');
+ assert.match(p,/three\/examples\/jsm\/libs\/basis/);
+ assert.match(p,/cp\(basisSource,basisTarget/,'le transcoder Basis doit être inclus dans le paquet offline');
+});
