@@ -106,8 +106,8 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/distance>=nearestDistance/,'la cible automatique doit être l’ennemi visible le plus proche');
  assert.match(s,/function getActorAimPoint/,'la visée doit viser le centre du corps ennemi');
  assert.match(s,/crosshair\.style\.left=sx\+'px'/,'le viseur doit se déplacer visuellement sur la cible');
- assert.doesNotMatch(s,/weapon|muzzleFlash|weaponSocket|weaponModels|weaponSpecs|blaster\.glb/i,'aucun modèle ou système d’arme ne doit subsister dans le jeu');
- assert.match(s,/player\.position\.clone\(\)\.add\(new THREE\.Vector3\(0,1\.35,0\)\)/,'les impulsions d’énergie partent du personnage sans modèle d’arme');
+ assert.doesNotMatch(s,/muzzleFlash|weaponSocket|weaponModels|weaponSpecs|assets\\/weapons\\/|blaster\\.glb/i,'aucun modèle d’arme supplémentaire ne doit être chargé : le modèle du soldat garde son arme en main');
+ assert.match(s,/function getWeaponMuzzleWorldPosition/,'les projectiles doivent partir du canon de l’arme déjà tenue');
  assert.match(s,/function updateAimAssist/,'l’assistance de visée doit rester active');
  const aimBlock=s.slice(s.indexOf('function updateAimAssist'),s.indexOf('function fire'));
  assert.doesNotMatch(aimBlock,/camera\.quaternion\.slerp|aimHelper\.lookAt/,'l’assistance de visée ne doit jamais faire pivoter brutalement la caméra');
