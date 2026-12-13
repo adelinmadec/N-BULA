@@ -330,12 +330,6 @@ function setActorMotion(actions,moving,actor='player',owner=null){
  if(activePlayerAction){activePlayerAction.fadeOut(.12);activePlayerAction=null;}
  if(playerMixer)playerMixer.stopAllAction();
 }
-function findHandBone(root){
- const bones=[];root.traverse(o=>{if(o.isBone)bones.push(o);});
- const patterns=[/(right|r)[_ .:-]*(hand|wrist)/i,/(hand|wrist)[_ .:-]*(right|r)/i,/mixamorig[:_ .-]*right[:_ .-]*hand/i,/hand[._-]?r$/i,/rhand$/i,/lowerarm[._ -]?r$/i];
- for(const pattern of patterns){const found=bones.find(b=>pattern.test(b.name));if(found)return found;}
- return null;
-}
 function playAction(next,actor='player',owner=null){
  if(!next)return;
  if(actor==='enemy'&&owner){
@@ -564,7 +558,6 @@ function updatePlayer(dt){
  const desired=temp.clone().add(cameraOffset);
  camera.position.lerp(desired,1-Math.exp(-dt*5));
  camera.lookAt(temp);updateAimAssist(dt);
- if(weapon?.userData.basePosition){weapon.position.copy(weapon.userData.basePosition);weapon.position.z+=(weapon.userData.recoil||0);}
 }
 function spawnEnemyImpact(position,color=0xff4f78){
  const ring=new THREE.Mesh(new THREE.TorusGeometry(1.05,.075,8,28),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9}));ring.rotation.x=Math.PI/2;ring.position.copy(position);ring.position.y=.09;scene.add(ring);
