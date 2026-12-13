@@ -662,7 +662,6 @@ function fire(){
  flash.add(flashCore,flashHalo);
  const flashLight=new THREE.PointLight(0x65dfff,12,7);flash.add(flashLight);
  setTimeout(()=>{scene.remove(flash);flash.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});},125);
- const blockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
  raycaster.set(origin,aim);raycaster.near=0;raycaster.far=420;
  const muzzleBlockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
  const targetDistance=assistedTarget?origin.distanceTo(assistedTarget.hitPoint):Infinity;
