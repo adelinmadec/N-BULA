@@ -207,7 +207,7 @@ test('les tirs partent du canon de l’arme déjà tenue et suivent le viseur',a
  const s=await read('../game/src/main.js');
  assert.match(s,/function getWeaponMuzzleWorldPosition\(\)/);
  assert.match(s,/player\.localToWorld\(new THREE\.Vector3\(\.31,1\.42,\.62\)\)/);
- assert.match(s,/const aimPoint=assistedTarget\?assistedTarget\.hitPoint\.clone\(\):camera\.position\.clone\(\)\.addScaledVector\(cameraForward,120\)/);
+ assert.match(s,/const aimPoint=assistedTarget\?assistedTarget\.center\.clone\(\):camera\.position\.clone\(\)\.addScaledVector\(cameraForward,120\)/,'le projectile vise le centre de la cible verrouillée automatiquement');
  assert.match(s,/player\.rotation\.y=Math\.atan2\(horizontalAim\.x,horizontalAim\.z\)/);
  assert.match(s,/flash\.position\.copy\(origin\)/);
  assert.match(s,/duration:Math\.max\(\.12,Math\.min\(1\.8,distance\/78\)\)/);
