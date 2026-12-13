@@ -152,3 +152,17 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(a,/textureMap/,'les textures encore disponibles doivent être préservées');
  assert.match(a,/CC0/);
 });
+
+test('les façades sans texture retrouvent des couleurs architecturales et les bâtiments reposent sur un terrain aplani',async()=>{
+ const s=await read('../game/src/main.js');
+ const w=await read('../game/src/infinite-world.js');
+ assert.match(s,/function applyProceduralBuildingColors/);
+ assert.match(s,/city-building-a.*wall:0xc8b99d/);
+ assert.match(s,/vertexColors=true/);
+ assert.match(s,/model\.position\.set\(pos\[0\],groundY-localBox\.min\.y,pos\[2\]\)/);
+ assert.match(s,/infiniteWorld\.addFlatArea/);
+ assert.match(s,/infiniteWorld\.rebuildTerrain\(\)/);
+ assert.match(w,/flatAreas/);
+ assert.match(w,/addFlatArea\(x,z,radius,feather=6\)/);
+ assert.match(w,/rebuildTerrain\(\)/);
+});
