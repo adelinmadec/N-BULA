@@ -755,10 +755,10 @@ function resolveWorldCollision(position,radius=.58,actorHeight=1.75){
     const origin=new THREE.Vector3(position.x+dir.x*(radius+.16),position.y+height,position.z+dir.z*(radius+.16));
     raycaster.set(origin,dir.clone().negate());raycaster.near=0;raycaster.far=radius+.16;
     const hit=raycaster.intersectObjects(candidates,false)[0];
-    if(!hit||hit.distance>=radius+.1)continue;
+    if(!hit||hit.distance<=.08)continue;
     const normal=hit.face?hit.face.normal.clone().transformDirection(hit.object.matrixWorld):dir.clone();
     normal.y=0;if(normal.lengthSq()<.01)normal.copy(dir);normal.normalize();
-    const push=radius+.08-hit.distance;position.x+=normal.x*push;position.z+=normal.z*push;changed=true;
+    const push=Math.max(0,hit.distance-.08);position.x+=normal.x*push;position.z+=normal.z*push;changed=true;
    }
   }
   if(!changed)break;
