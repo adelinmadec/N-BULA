@@ -145,7 +145,7 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/enemy-skeleton/);
  assert.match(s,/function enemyCanSeePlayer/,'chaque ennemi doit utiliser son propre champ de vision');
  assert.match(s,/sightRange:110/,'les ennemis doivent détecter le joueur à longue distance');
- assert.match(s,/sightFov:150/,'la vision des renforts doit couvrir une zone large');
+ assert.match(s,/sightFov:170/,'la vision des renforts doit couvrir une zone large');
  assert.match(s,/proximityRadius:4\.2/,'une petite zone de proximité doit détecter les joueurs proches');
  assert.match(s,/investigationDuration:8/,'un ennemi doit rechercher la dernière position connue');
  assert.match(s,/actor\.aiState==='investigate'/,'un ennemi perdant le joueur doit enquêter puis se calmer');
