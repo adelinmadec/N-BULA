@@ -18,33 +18,34 @@ async function fetchGLB(url,destination,{stripUnavailableTextures=true,fallbackC
  const JSON_CHUNK=0x4e4f534a;
  if(!chunks.length||chunks[0].type!==JSON_CHUNK)throw new Error('Chunk JSON GLB absent : '+url);
  const doc=JSON.parse(chunks[0].data.toString('utf8').trimEnd());
- let embedded=0,missingImage=false;
+ let embedded=0;const missingImageIndexes=new Set();
  for(const section of ['images','buffers']){
-  for(const item of doc[section]||[]){
-   const uri=item.uri;
+  const resources=doc[section]||[];
+  for(let index=0;index<resources.length;index++){
+   const item=resources[index],uri=item.uri;
    if(!uri||/^(data|blob):/i.test(uri))continue;
-   const resourceUrl=new URL(uri,url);
-   const resource=await fetch(resourceUrl,{redirect:'follow'});
+   const resourceUrl=new URL(uri,url),resource=await fetch(resourceUrl,{redirect:'follow'});
    if(!resource.ok){
-    if(stripUnavailableTextures&&section==='images'){missingImage=true;console.warn('Texture absente; matériau de secours autonome : '+resourceUrl.href);continue;}
+    if(stripUnavailableTextures&&section==='images'){missingImageIndexes.add(index);console.warn('Texture absente; les autres textures et couleurs restent actives : '+resourceUrl.href);continue;}
     throw new Error(`Ressource GLB absente (${resource.status}) : ${resourceUrl.href} référencée par ${url}`);
    }
-   const bytes=Buffer.from(await resource.arrayBuffer());
-   const extension=path.extname(resourceUrl.pathname).toLowerCase();
+   const bytes=Buffer.from(await resource.arrayBuffer()),extension=path.extname(resourceUrl.pathname).toLowerCase();
    const fallback=extension==='.png'?'image/png':extension==='.jpg'||extension==='.jpeg'?'image/jpeg':extension==='.webp'?'image/webp':'application/octet-stream';
-   const mime=(resource.headers.get('content-type')||fallback).split(';')[0];
-   item.uri='data:'+mime+';base64,'+bytes.toString('base64');
-   embedded++;
+   const mime=(resource.headers.get('content-type')||fallback).split(';')[0];item.uri='data:'+mime+';base64,'+bytes.toString('base64');embedded++;
   }
  }
- if(missingImage){
-  doc.images=[];doc.textures=[];delete doc.samplers;
+ let missingImage=false;
+ if(missingImageIndexes.size){
+  missingImage=true;
+  const imageMap=new Map(),keptImages=[];(doc.images||[]).forEach((item,index)=>{if(!missingImageIndexes.has(index)){imageMap.set(index,keptImages.length);keptImages.push(item);}});
+  const missingTextureIndexes=new Set();(doc.textures||[]).forEach((texture,index)=>{if(missingImageIndexes.has(texture.source))missingTextureIndexes.add(index);});
+  const textureMap=new Map(),keptTextures=[];(doc.textures||[]).forEach((texture,index)=>{if(missingTextureIndexes.has(index))return;if(Number.isInteger(texture.source))texture.source=imageMap.get(texture.source);textureMap.set(index,keptTextures.length);keptTextures.push(texture);});
+  doc.images=keptImages;doc.textures=keptTextures;
+  const slots=[['pbrMetallicRoughness','baseColorTexture'],['pbrMetallicRoughness','metallicRoughnessTexture'],[null,'normalTexture'],[null,'occlusionTexture'],[null,'emissiveTexture']];
   for(const material of doc.materials||[]){
-   const pbr=material.pbrMetallicRoughness||(material.pbrMetallicRoughness={});
-   delete pbr.baseColorTexture;delete pbr.metallicRoughnessTexture;
-   delete material.normalTexture;delete material.occlusionTexture;delete material.emissiveTexture;
-   pbr.baseColorFactor=fallbackColor;pbr.metallicFactor=0.42;pbr.roughnessFactor=0.58;
-   material.emissiveFactor=[0.015,0.12,0.18];
+   const pbr=material.pbrMetallicRoughness||(material.pbrMetallicRoughness={});let lostBaseColor=false;
+   for(const [parent,key] of slots){const owner=parent?(material[parent]||(material[parent]={})):material,info=owner[key];if(!info)continue;if(missingTextureIndexes.has(info.index)){if(key==='baseColorTexture')lostBaseColor=true;delete owner[key];}else if(textureMap.has(info.index))info.index=textureMap.get(info.index);}
+   if(lostBaseColor){const factor=pbr.baseColorFactor;if(!factor||factor.every((v,i)=>Math.abs(v-[1,1,1,1][i])<.001))pbr.baseColorFactor=fallbackColor;}
   }
  }
  if(embedded||missingImage){
