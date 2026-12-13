@@ -354,7 +354,7 @@ function dodge(){
  moveWithCollision(player.position,v.clone().multiplyScalar(4.1),.58);createDodgeWind(v);playSfx('dodge');dodgeTimer=.38;dodgeCooldown=1.05;
 }
 function spawnEnemyBolt(actor){
- playSfx('enemyRanged');
+ playSfx('enemyRanged',actor);
  const start=actor.root.position.clone().add(new THREE.Vector3(0,1.05,0));
  const target=player.position.clone().add(new THREE.Vector3(0,.9,0));
  const delta=target.sub(start),distance=delta.length();
@@ -855,14 +855,15 @@ function updateEnemy(dt){
    actor.root.rotation.y=Math.atan2(delta.x,delta.z);
    actor.attackAction=chooseAction(actor.actions,['cast','spell','shoot','attack']);
    if(actor.attackAction)playAction(actor.attackAction,'enemy',actor);
-   spawnEnemyBolt(actor);playSfx('enemyRanged',actor);actor.attackCooldown=actor.id==='enemy-alien'?2.15:2.65;
+   spawnEnemyBolt(actor);actor.attackCooldown=actor.id==='enemy-alien'?2.15:2.65;
    actor.attackTimer=.48;actor.attackImpactDone=true;continue;
   }
   if(dist>1.42){
    delta.normalize();const aggressiveSpeed=actor.speed*(dist<22?2.25:1.55);
    moveWithCollision(actor.root.position,delta.clone().multiplyScalar(dt*aggressiveSpeed),.52);
    actor.root.rotation.y=Math.atan2(delta.x,delta.z);setActorMotion(actor.actions,true,'enemy',actor);
-   actor.footstepTimer-=dt;if(actor.footstepTimer<=0){if(dist<18)playSfx('enemyStep');actor.footstepTimer=.78+Math.random()*.38;}\n   actor.voiceTimer-=dt;if(actor.voiceTimer<=0){if(dist<28)playSfx('enemyGrowl',actor);actor.voiceTimer=5+Math.random()*8;}
+   actor.footstepTimer-=dt;if(actor.footstepTimer<=0){if(dist<18)playSfx('enemyStep');actor.footstepTimer=.78+Math.random()*.38;}
+   actor.voiceTimer-=dt;if(actor.voiceTimer<=0){if(dist<28)playSfx('enemyGrowl',actor);actor.voiceTimer=5+Math.random()*8;}
   }else if(actor.attackCooldown<=0){
    actor.root.rotation.y=Math.atan2(delta.x,delta.z);
    // Ne pas confondre une animation de dégâts "hit" avec une vraie attaque.
