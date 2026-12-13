@@ -556,25 +556,44 @@ async function start(){
 function getActorAimPoint(actor){
  return actor.root.position.clone().add(new THREE.Vector3(0,actor.id==='enemy-yeti'?1.35:1.05,0));
 }
-function findAimTarget(maxRange=420){
+function findAimTarget(maxRange=30){
  if(!player||!enemyActors.length)return null;
- // La cible doit réellement se trouver sous le réticule central : ne jamais
- // sélectionner arbitrairement l'ennemi simplement parce qu'il est proche.
- camera.updateMatrixWorld(true);
- const cameraDirection=new THREE.Vector3();
- camera.getWorldDirection(cameraDirection);
- raycaster.set(camera.position,cameraDirection);raycaster.near=0;raycaster.far=maxRange;
+ camera.updateMatrixWorld(true);player.updateMatrixWorld(true);
  const live=enemyActors.filter(a=>a.health>0&&a.root.visible);
  if(!live.length)return null;
+ const cameraDirection=new THREE.Vector3();camera.getWorldDirection(cameraDirection);
+ // Priorité à une cible réellement touchée par le rayon du viseur central.
+ raycaster.set(camera.position,cameraDirection);raycaster.near=0;raycaster.far=maxRange;
  const hits=raycaster.intersectObjects(live.map(a=>a.root),true);
- if(!hits.length)return null;
- const hit=hits[0];
- const actor=live.find(a=>{let node=hit.object;while(node){if(node===a.root)return true;node=node.parent;}return false;});
- if(!actor)return null;
- const blockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
- if(blockers.length&&blockers[0].distance<hit.distance-.05)return null;
- const center=getActorAimPoint(actor);
- return {actor,center,hitPoint:hit.point.clone(),distance:hit.distance,playerDistance:player.position.distanceTo(center)};
+ if(hits.length){
+  const hit=hits[0];
+  const actor=live.find(a=>{let node=hit.object;while(node){if(node===a.root)return true;node=node.parent;}return false;});
+  if(actor){
+   const blockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
+   if(!blockers.length||blockers[0].distance>=hit.distance-.05){
+    const center=getActorAimPoint(actor);
+    return {actor,center,hitPoint:hit.point.clone(),distance:hit.distance,playerDistance:player.position.distanceTo(center),lockedBy:'crosshair'};
+   }
+  }
+ }
+ // Acquisition automatique de l'ennemi visible le plus proche du centre écran.
+ const candidates=[];
+ for(const actor of live){
+  const center=getActorAimPoint(actor),playerDistance=player.position.distanceTo(center);
+  if(playerDistance>maxRange)continue;
+  const toTarget=center.clone().sub(camera.position),distance=toTarget.length();
+  if(distance<.01)continue;
+  const directionToTarget=toTarget.clone().normalize();
+  if(cameraDirection.dot(directionToTarget)<.55)continue;
+  const screen=center.clone().project(camera);
+  if(screen.z<0||Math.abs(screen.x)>.82||Math.abs(screen.y)>.82)continue;
+  raycaster.set(camera.position,directionToTarget);raycaster.near=0;raycaster.far=distance;
+  const blockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
+  if(blockers.length&&blockers[0].distance<distance-.25)continue;
+  candidates.push({actor,center,hitPoint:center.clone(),distance,playerDistance,screenScore:screen.x*screen.x+screen.y*screen.y});
+ }
+ candidates.sort((a,b)=>a.screenScore-b.screenScore||a.playerDistance-b.playerDistance);
+ return candidates[0]||null;
 }
 function updateAimAssist(dt){
  aimTarget=findAimTarget(30);
@@ -646,7 +665,7 @@ function fire(){
  const cameraForward=new THREE.Vector3();camera.getWorldDirection(cameraForward);
  // Si le réticule touche une créature, la balle vise le point réellement
  // touché sur son modèle. Sinon elle suit exactement le centre de l'écran.
- const aimPoint=assistedTarget?assistedTarget.hitPoint.clone():camera.position.clone().addScaledVector(cameraForward,120);
+ const aimPoint=assistedTarget?assistedTarget.center.clone():camera.position.clone().addScaledVector(cameraForward,120);
  const horizontalAim=aimPoint.clone().sub(player.position);horizontalAim.y=0;
  if(horizontalAim.lengthSq()>.0001)player.rotation.y=Math.atan2(horizontalAim.x,horizontalAim.z);
  player.updateMatrixWorld(true);
