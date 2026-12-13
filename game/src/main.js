@@ -163,6 +163,8 @@ let player=null,playerMixer=null,playerActions={},activePlayerAction=null,active
 const weaponModels=new Map();
 const enemyActors=[];const activeProjectiles=[];let defeatedEnemies=0;
 let yaw=0,pitch=.12,health=100,verticalVelocity=0,onGround=true,lastShotAt=0,shotCooldown=.28,shootTimer=0;
+const enemySeeds=[{id:'enemy-alien',height:1.9,speed:1.75,hp:105},{id:'enemy-demon',height:2.15,speed:1.7,hp:125},{id:'enemy-orc',height:2.05,speed:1.65,hp:145},{id:'enemy-yeti',height:2.35,speed:1.6,hp:180},{id:'enemy-skeleton',height:1.95,speed:1.85,hp:100}];
+const maxActiveEnemies=isTouch?7:13;let enemySpawnTimer=3,enemySpawnBusy=false,enemySpawnIndex=0;
 const keys=new Set(),move={x:0,y:0},cameraDrag={active:false,x:0,y:0};
 const raycaster=new THREE.Raycaster();
 // Équipement, butin et ressources
@@ -239,7 +241,7 @@ function dodge(){
  if(dodgeCooldown>0||!player||!onGround)return;
  const v=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
  if(direction.lengthSq()>.01)v.copy(direction).normalize();
- moveWithCollision(player.position,v.clone().multiplyScalar(3.2),.58);dodgeTimer=.32;dodgeCooldown=1.15;
+ moveWithCollision(player.position,v.clone().multiplyScalar(4.1),.58);dodgeTimer=.38;dodgeCooldown=1.05;
 }
 function spawnEnemyBolt(actor){
  const start=actor.root.position.clone().add(new THREE.Vector3(0,1.05,0));
@@ -415,32 +417,29 @@ async function start(){
   setStatus('Placement des armes et du ravitaillement…');
   await spawnPickups();
   setStatus('Déploiement des adversaires…');
-  const enemySeeds=[
-   {id:'enemy-alien',pos:[-9,0,-17],height:1.9,speed:1.55,hp:100},
-   {id:'enemy-demon',pos:[9,0,-22],height:2.15,speed:1.45,hp:120},
-   {id:'enemy-orc',pos:[0,0,-31],height:2.05,speed:1.35,hp:140},
-   {id:'enemy-alien',pos:[-205,0,-190],height:1.9,speed:1.55,hp:110},
-   {id:'enemy-demon',pos:[220,0,210],height:2.15,speed:1.5,hp:145},
-   {id:'enemy-orc',pos:[-215,0,205],height:2.05,speed:1.4,hp:155},
-   {id:'enemy-yeti',pos:[230,0,-205],height:2.35,speed:1.35,hp:180},
-   {id:'enemy-skeleton',pos:[20,0,260],height:1.95,speed:1.65,hp:95},
-  ];
-  const enemyRoster=enemySeeds.flatMap((seed,index)=>Array.from({length:10},(_,n)=>{
-   const angle=(n/10)*Math.PI*2+index*.37,radius=n===0?0:5+(n%3)*3.4;
-   return {...seed,pos:[seed.pos[0]+Math.cos(angle)*radius,0,seed.pos[2]+Math.sin(angle)*radius],hp:seed.hp+(n%4)*8,alertRadius:90};
-  }));
-  setStatus('Déploiement de '+enemyRoster.length+' créatures agressives…');
-  const actors=await Promise.all(enemyRoster.map(spec=>loadActor(spec.asset||('./assets/world/'+spec.id+'.glb'),new THREE.Vector3(...spec.pos),spec.height)));
-  actors.forEach((actor,i)=>{
-   const spec=enemyRoster[i],enemyActor={...actor,id:spec.id,health:spec.hp,maxHealth:spec.hp,speed:spec.speed,sightRange:34,sightFov:110,proximityRadius:4.2,investigationDuration:4.5,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.5+Math.random()*.9,activeAction:null,rushTimer:0};
-   enemyActors.push(enemyActor);setActorMotion(actor.actions,false,'enemy',enemyActor);
-  });
+  setStatus('Apparition progressive des ennemis toutes les 3 secondes…');
+  enemySpawnTimer=3;
+  for(let i=0;i<3;i++)await spawnNextEnemy();
   camera.position.set(0,4.5,8);camera.lookAt(0,1.2,0);
   boot.hidden=true;hud.hidden=false;
   message.textContent='MISSION 01 — Éliminer les '+enemyActors.length+' créatures hostiles dans les cinq biomes';
   updateAmmoHud();
   animate();
  }catch(err){fail(new Error('Impossible de charger les vrais modèles GLB. '+err.message));}
+}
+async function spawnNextEnemy(){
+ if(enemySpawnBusy||!player||enemyActors.filter(a=>a.health>0&&a.root.visible).length>=maxActiveEnemies)return;
+ enemySpawnBusy=true;
+ try{const seed=enemySeeds[enemySpawnIndex++%enemySeeds.length];let spawn=null;
+  for(let attempt=0;attempt<28;attempt++){const angle=Math.random()*Math.PI*2,distance=38+Math.random()*34,x=player.position.x+Math.cos(angle)*distance,z=player.position.z+Math.sin(angle)*distance;
+   const crowded=enemyActors.some(a=>a.health>0&&a.root.visible&&Math.hypot(a.root.position.x-x,a.root.position.z-z)<13);
+   if(!crowded){spawn=new THREE.Vector3(x,infiniteWorld.getHeight(x,z),z);break;}
+  }
+  if(!spawn){const angle=Math.random()*Math.PI*2,x=player.position.x+Math.cos(angle)*55,z=player.position.z+Math.sin(angle)*55;spawn=new THREE.Vector3(x,infiniteWorld.getHeight(x,z),z);}
+  const actor=await loadActor('./assets/world/'+seed.id+'.glb',spawn,seed.height);
+  const enemy={...actor,id:seed.id,health:seed.hp,maxHealth:seed.hp,speed:seed.speed,sightRange:90,sightFov:150,proximityRadius:4.2,investigationDuration:8,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.4+Math.random()*.5,activeAction:null,rushTimer:0};
+  enemyActors.push(enemy);setActorMotion(actor.actions,false,'enemy',enemy);
+ }catch(error){console.warn('Apparition ennemie reportée :',error);}finally{enemySpawnBusy=false;}
 }
 function getActorAimPoint(actor){
  return actor.root.position.clone().add(new THREE.Vector3(0,actor.id==='enemy-yeti'?1.35:1.05,0));
@@ -606,6 +605,8 @@ function enemyCanSeePlayer(actor,delta,distance){
  return !blockers.length||blockers[0].distance>=length-.45;
 }
 function updateEnemy(dt){
+ enemySpawnTimer-=dt;const liveCount=enemyActors.filter(a=>a.health>0&&a.root.visible).length;
+ if(enemySpawnTimer<=0&&liveCount<maxActiveEnemies&&!enemySpawnBusy){enemySpawnTimer=3;spawnNextEnemy();}
  for(const actor of enemyActors){
   if(actor.health<=0||!actor.root.visible)continue;
   actor.root.position.y=infiniteWorld.getHeight(actor.root.position.x,actor.root.position.z);
@@ -635,7 +636,7 @@ function updateEnemy(dt){
   if(actor.aiState!=='chase'){setActorMotion(actor.actions,false,'enemy',actor);continue;}
   actor.attackCooldown-=dt;
   if(dist>1.85){
-   delta.normalize();const aggressiveSpeed=actor.speed*(dist<16?2.65:1.65);
+   delta.normalize();const aggressiveSpeed=actor.speed*(dist<22?3.35:2.15);
    moveWithCollision(actor.root.position,delta.clone().multiplyScalar(dt*aggressiveSpeed),.52);
    actor.root.rotation.y=Math.atan2(delta.x,delta.z);setActorMotion(actor.actions,true,'enemy',actor);
   }else if(actor.attackCooldown<=0){
@@ -731,7 +732,7 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
 window.addEventListener('mousedown',e=>{if(e.button===0&&document.pointerLockElement===canvas)shootHeld=true;});
 window.addEventListener('mouseup',e=>{if(e.button===0)shootHeld=false;});
 window.addEventListener('keydown',e=>{if(e.code==='Space'&&document.pointerLockElement===canvas)fire();});
-function jump(){if(onGround&&player){verticalVelocity=7;onGround=false;playAction(chooseAction(playerActions,['jump']));}}
+function jump(){if(onGround&&player){verticalVelocity=11.4;onGround=false;playAction(chooseAction(playerActions,['jump']));}}
 function resetInputs(){keys.clear();move.x=0;move.y=0;shootHeld=false;joyId=null;lookId=null;if(stick)stick.style.transform='translate(0,0)';}
 window.addEventListener('blur',resetInputs);window.addEventListener('pagehide',resetInputs);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInputs();});window.addEventListener('pointercancel',resetInputs);
