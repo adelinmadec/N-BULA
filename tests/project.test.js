@@ -165,7 +165,7 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/enemy-scorpion/,'un scorpion animé doit être intégré');
  assert.match(s,/enemy-trex/,'un grand prédateur dinosaure doit être intégré');
  assert.match(s,/function updateFireflies/,'les lucioles doivent être animées');
- assert.match(s,/function createEnemyHealthBar/);assert.match(s,/refreshEnemyHealthBar\(hit\)/);
+ assert.match(s,/function createEnemyHealthBar/);assert.match(s,/refreshEnemyHealthBar\(actor\)/);
  assert.match(s,/function spawnEnemyExplosion/);assert.match(s,/playSfx\('explosion'\)/);
  assert.match(s,/function startCinematicMusic/);assert.match(s,/function showGameOver/);
  assert.match(s,/nebula-reborn-save-v1/);assert.match(s,/if\(nowDist<1\.72&&inFront\)/);
