@@ -117,7 +117,7 @@ const worldModels=[
  ['enemy-demon','enemies/q-toonshooter-b-demon.glb'],
  ['enemy-orc','enemies/q-toonshooter-b-orc.glb'],
  ['enemy-yeti','enemies/q-toonshooter-b-yeti.glb'],
- ['enemy-skeleton','enemies/q-monsters-skeleton.glb'],
+ ['enemy-skeleton','https://tevy.dev/models/skeleton/v1/lod0.glb'],
  ['sci-gate-lasers','sci-fi/k-modular-space-gate-lasers.glb'],
  ['sci-room-large','sci-fi/k-modular-space-room-large.glb'],
  ['sci-corridor','sci-fi/k-modular-space-corridor.glb'],
@@ -149,7 +149,7 @@ const worldModels=[
  ['street-light-double','buildings/q-street-streetlight-double.glb'],
  ['workbench','props/k-survival-workbench-grind.glb'],
  // Nouveaux prédateurs riggés Gobkit : clips idle, walk, attack et dead (CC0).
- ['enemy-wolf','https://gobkit.com/freebies/animal008/Tiger.glb'],
+ ['enemy-wolf','https://gobkit.com/freebies/human011/WerewolfCaptain.glb'],
  ['enemy-tiger','https://gobkit.com/freebies/animal008/Tiger.glb'],
  ['enemy-lion','https://gobkit.com/freebies/animal006/Lion.glb'],
  ['enemy-dingo','https://gobkit.com/freebies/animal007/Dingo.glb'],
