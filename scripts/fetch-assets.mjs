@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 
-async function fetchGLB(url,destination,{stripUnavailableTextures=false}={}){
+async function fetchGLB(url,destination,{stripUnavailableTextures=true,fallbackColor=[0.36,0.4,0.46,1]}={}){
  const response=await fetch(url,{redirect:'follow'});
  if(!response.ok)throw new Error(`Téléchargement impossible (${response.status}) : ${url}`);
  const raw=Buffer.from(await response.arrayBuffer());
@@ -43,7 +43,7 @@ async function fetchGLB(url,destination,{stripUnavailableTextures=false}={}){
    const pbr=material.pbrMetallicRoughness||(material.pbrMetallicRoughness={});
    delete pbr.baseColorTexture;delete pbr.metallicRoughnessTexture;
    delete material.normalTexture;delete material.occlusionTexture;delete material.emissiveTexture;
-   pbr.baseColorFactor=[0.12,0.48,0.64,1];pbr.metallicFactor=0.62;pbr.roughnessFactor=0.32;
+   pbr.baseColorFactor=fallbackColor;pbr.metallicFactor=0.42;pbr.roughnessFactor=0.58;
    material.emissiveFactor=[0.015,0.12,0.18];
   }
  }
@@ -88,7 +88,7 @@ for(const [name,url] of files){
   console.log(name,data.length+' octets');
  }
 }
-await fetchGLB(weaponUrl,path.join(weaponOut,'blaster.glb'),{stripUnavailableTextures:true});
+await fetchGLB(weaponUrl,path.join(weaponOut,'blaster.glb'),{fallbackColor:[0.12,0.48,0.64,1]});
 
 const catalogOut=path.join(root,'game/assets/world');
 await mkdir(catalogOut,{recursive:true});
@@ -159,7 +159,9 @@ const worldModels=[
 const base='https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/';
 const index=[];
 for(const [id,rel] of worldModels){
- const file=id+'.glb';await fetchGLB(base+rel,path.join(catalogOut,file));
+ const file=id+'.glb';
+ const fallbackColor=id.startsWith('tree')||id==='bush'||id==='grass-patch'?[0.16,0.38,0.2,1]:id.startsWith('rock')||id==='cliff'||id==='waterfall-rock'?[0.42,0.45,0.46,1]:id.startsWith('sci-')?[0.14,0.32,0.48,1]:id.startsWith('enemy')||id.startsWith('monster')||id==='zombie-prop'?[0.52,0.18,0.15,1]:id.startsWith('car')||id==='truck'?[0.25,0.4,0.58,1]:id.startsWith('city')||id.includes('building')||id==='factory'?[0.43,0.47,0.51,1]:[0.48,0.4,0.3,1];
+ await fetchGLB(base+rel,path.join(catalogOut,file),{fallbackColor});
  index.push({id,file,source:'Touhid-HZ/shooter-asset-library/'+rel,license:'CC0 1.0'});
 }
 await writeFile(path.join(catalogOut,'asset-index.json'),JSON.stringify(index,null,2));
