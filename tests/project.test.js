@@ -75,7 +75,7 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/function registerProjectileHit/,'les dégâts doivent être appliqués à l’impact réel du projectile');
  assert.match(s,/actor.hitCount%HITS_PER_HEALTH_POINT===0/,'un point de vie doit être retiré toutes les cinq balles touchées');
  assert.match(s,/if\(p.hitActor\)registerProjectileHit\(p.hitActor,p.hitPoint\)/,'la cible ne perd des PV qu’à l’arrivée de la balle');
- assert.match(s,/new THREE.CylinderGeometry\(\.035,\.035,\.9,7\)/,'les projectiles doivent avoir une traînée lumineuse visible');
+ assert.match(s,/new THREE.CylinderGeometry\(\.052,\.052,1\.35,8\)/,'les projectiles doivent avoir une traînée lumineuse visible');
  assert.match(s,/spawnEnemyDrop/);
  assert.match(s,/function dodge/);
  assert.match(s,/spawnEnemyBolt/);
@@ -201,8 +201,8 @@ test('les façades sans texture retrouvent des couleurs architecturales et les b
 });
 
 
-test('les tirs partent du canon de l’arme déjà tenue et suivent le viseur',()=>{
- const s=read('game/src/main.js');
+test('les tirs partent du canon de l’arme déjà tenue et suivent le viseur',async()=>{
+ const s=await read('../game/src/main.js');
  assert.match(s,/function getWeaponMuzzleWorldPosition\(\)/);
  assert.match(s,/player\.localToWorld\(new THREE\.Vector3\(\.31,1\.42,\.62\)\)/);
  assert.match(s,/const aimPoint=assistedTarget\?assistedTarget\.center\.clone\(\):camera\.position\.clone\(\)\.addScaledVector\(cameraForward,120\)/);
