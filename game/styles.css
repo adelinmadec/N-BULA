@@ -45,3 +45,10 @@
  #character-menu #start-game{padding:7px 22px;font-size:10px;}
  #character-menu-status{font-size:9px;margin:0;}
 }
+
+.game-over{z-index:20;background:rgba(2,6,15,.88);backdrop-filter:blur(12px)}
+.game-over-panel{width:min(560px,calc(100vw - 34px));padding:clamp(22px,5vw,42px);border:1px solid #61dfff;border-radius:22px;background:linear-gradient(145deg,#142b45f5,#070d1cf8);box-shadow:0 0 44px #20bfff42;text-align:center}
+.game-over-panel h1{margin:20px 0 10px;color:#ff6b79;letter-spacing:.18em;font-size:clamp(28px,6vw,44px)}
+.game-over-panel p{color:#c4d9e8;line-height:1.55}.game-over-actions{display:grid;gap:10px;margin-top:24px}
+.game-over-actions button{min-height:46px;border:1px solid #64dfff;border-radius:12px;background:#103b58;color:#effbff;font-weight:800;letter-spacing:.06em}
+.game-over-actions button:active{transform:scale(.98);background:#176487}#save-no{border-color:#ff9a78;background:#49283a}#save-cancel{border-color:#7d91a8;background:#202c3d}
