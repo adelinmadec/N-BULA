@@ -611,16 +611,16 @@ function updatePlayer(dt){
  shootTimer=Math.max(0,shootTimer-dt);
  if(dodgeCooldown>0)dodgeCooldown=Math.max(0,dodgeCooldown-dt);
  if(dodgeTimer>0)dodgeTimer=Math.max(0,dodgeTimer-dt);
- const terrainHeight=infiniteWorld.getHeight(player.position.x,player.position.z);
+ const groundHeight=infiniteWorld.getHeight(player.position.x,player.position.z);
  if(!onGround){
   const previousY=player.position.y;verticalVelocity-=20*dt;player.position.y+=verticalVelocity*dt;
-  let landingY=terrainHeight;
+  let landingY=groundHeight;
   if(verticalVelocity<=0){const modelFloor=findModelFloorY(player.position.x,player.position.z,previousY,5);if(modelFloor!==null&&modelFloor>landingY)landingY=modelFloor;}
   if(player.position.y<=landingY){player.position.y=landingY;verticalVelocity=0;onGround=true;}
   resolveWorldCollision(player.position,.58,1.75);
  }else{
   const modelFloor=findModelFloorY(player.position.x,player.position.z,player.position.y+.18,1.2);
-  player.position.y=modelFloor!==null&&modelFloor>=terrainHeight-.12?Math.max(terrainHeight,modelFloor):terrainHeight;
+  player.position.y=modelFloor!==null&&modelFloor>=groundHeight-.12?Math.max(groundHeight,modelFloor):groundHeight;
  }
  const jumpClip=chooseAction(playerActions,['jump']);
  if(!onGround&&jumpClip)playAction(jumpClip);else if(shootTimer>0){const shoot=chooseAction(playerActions,moving?['run_shoot','walk_shoot','idle_shoot']:['idle_shoot']);if(shoot)playAction(shoot,'player');else setActorMotion(playerActions,moving,'player');}else setActorMotion(playerActions,moving,'player');
