@@ -305,7 +305,7 @@ async function spawnNextEnemy(){
   }
   if(!spawn){const angle=sector*Math.PI/6,distance=48+Math.random()*28,x=player.position.x+Math.cos(angle)*distance,z=player.position.z+Math.sin(angle)*distance;spawn=new THREE.Vector3(x,infiniteWorld.getHeight(x,z),z);}
   const actor=await loadActor('./assets/world/'+seed.id+'.glb',spawn,seed.height);
-  const enemy={...actor,id:seed.id,kind:seed.kind||'mutant',health:seed.hp,maxHealth:seed.hp,speed:seed.speed,sightRange:125,sightFov:170,proximityRadius:4.2,investigationDuration:8,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.4+Math.random()*.5,activeAction:null,rushTimer:0,attackTimer:0,attackAction:null,attackImpactDone:false,attackLunge:0,footstepTimer:Math.random()*.5};
+  const enemy={...actor,id:seed.id,height:seed.height,kind:seed.kind||'mutant',health:seed.hp,maxHealth:seed.hp,speed:seed.speed,sightRange:125,sightFov:170,proximityRadius:4.2,investigationDuration:8,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.4+Math.random()*.5,activeAction:null,rushTimer:0,attackTimer:0,attackAction:null,attackImpactDone:false,attackLunge:0,footstepTimer:Math.random()*.5};
   attachEnemyNightAura(enemy);createEnemyHealthBar(enemy);
   enemyActors.push(enemy);setActorMotion(actor.actions,false,'enemy',enemy);
  }catch(error){console.warn('Apparition ennemie reportée :',error);}finally{enemySpawnBusy=false;}
@@ -535,7 +535,7 @@ async function start(){
   characterMenu.hidden=true;boot.hidden=false;
   setStatus('Chargement du personnage 3D…');
   ensureAudio();const p=await loadActor('./assets/characters/player.glb',new THREE.Vector3(0,0,0),1.85);
-  player=p.root;const saved=readGameSave();if(saved){player.position.set(saved.x,infiniteWorld.getHeight(saved.x,saved.z),saved.z);defeatedEnemies=Math.max(0,Math.floor(saved.defeatedEnemies||0));health=100;}else player.position.y=infiniteWorld.getHeight(player.position.x,player.position.z);playerMixer=p.mixer;playerActions=p.actions;
+  player=p.root;const saved=readGameSave();if(saved){const restoredGround=infiniteWorld.getHeight(saved.x,saved.z);player.position.set(saved.x,Math.max(restoredGround,Number.isFinite(saved.y)?saved.y:restoredGround),saved.z);defeatedEnemies=Math.max(0,Math.floor(saved.defeatedEnemies||0));health=100;}else player.position.y=infiniteWorld.getHeight(player.position.x,player.position.z);playerMixer=p.mixer;playerActions=p.actions;
   setStatus('Activation du noyau énergétique…');
   if(!p.clips.length)console.warn('[NÉBULA] Le modèle soldat ne fournit pas de clips d’animation intégrés.');
   setActorMotion(playerActions,false,'player');
