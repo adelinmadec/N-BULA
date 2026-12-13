@@ -77,7 +77,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/function cycleWeapon/);
  assert.match(s,/unlockedWeapons\.add\(p\.weapon\)/,'une arme ramassée doit être déverrouillée');
  assert.match(s,/async function selectWeaponVisual/,'chaque arme débloquée doit avoir son modèle 3D visible');
- assert.ok(s.includes("defeatedEnemies+'/'+enemyActors.length"),'le compteur de mission doit utiliser le nombre réel d’ennemis');
+ assert.ok(s.includes("defeatedEnemies+'/'+(defeatedEnemies+enemyActors.length)"),'le compteur doit inclure les renforts apparus au fil de la partie');
  const w=await read('../game/src/infinite-world.js');
  assert.match(s,/import \{ InfiniteWorld \} from '\.\/infinite-world\.js'/,'le jeu doit utiliser le moteur de monde infini');
  assert.match(s,/new InfiniteWorld\(THREE,scene,isTouch/,'le monde infini doit être initialisé pour mobile et PC');
