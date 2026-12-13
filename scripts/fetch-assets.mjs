@@ -68,7 +68,6 @@ async function fetchGLB(url,destination,{stripUnavailableTextures=true,fallbackC
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const out=path.join(root,'game/assets/characters');
-const weaponOut=path.join(root,'game/assets/weapons');
 const kh='e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea';
 const three='ac926522cc6c56dbf89c9d914791da28367b4b31';
 const files=[
@@ -76,9 +75,7 @@ const files=[
  ['enemy.glb',`https://raw.githubusercontent.com/mrdoob/three.js/${three}/examples/models/gltf/RobotExpressive/RobotExpressive.glb`],
  ['enemy-README.md',`https://raw.githubusercontent.com/mrdoob/three.js/${three}/examples/models/gltf/RobotExpressive/README.md`]
 ];
-const weaponUrl='https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/weapons/k-blaster-blaster-a.glb';
 await mkdir(out,{recursive:true});
-await mkdir(weaponOut,{recursive:true});
 for(const [name,url] of files){
  if(name.endsWith('.glb'))await fetchGLB(url,path.join(out,name));
  else{
@@ -89,8 +86,6 @@ for(const [name,url] of files){
   console.log(name,data.length+' octets');
  }
 }
-await fetchGLB(weaponUrl,path.join(weaponOut,'blaster.glb'),{fallbackColor:[0.12,0.48,0.64,1]});
-
 const catalogOut=path.join(root,'game/assets/world');
 await mkdir(catalogOut,{recursive:true});
 const worldModels=[
@@ -118,9 +113,6 @@ const worldModels=[
  ['crate','props/k-survival-barrel-open.glb'],
  ['military-fence','props/k-survival-fence-fortified.glb'],
  ['signpost','props/k-survival-signpost.glb'],
- ['weapon-rifle','weapons/q-guns50-assaultrifle-1.glb'],
- ['weapon-shotgun','weapons/k-weapon-shotgun.glb'],
- ['weapon-pistol','weapons/k-weapon-pistol.glb'],
  ['enemy-alien','enemies/q-toonshooter-b-alien.glb'],
  ['enemy-demon','enemies/q-toonshooter-b-demon.glb'],
  ['enemy-orc','enemies/q-toonshooter-b-orc.glb'],
