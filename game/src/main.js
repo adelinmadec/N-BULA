@@ -465,7 +465,7 @@ function findAimTarget(maxRange=420){
  return nearest;
 }
 function updateAimAssist(dt){
- aimTarget=findAimTarget(15);
+ aimTarget=findAimTarget(30);
  const crosshair=document.querySelector('#crosshair');
  if(aimTarget){
   // L'assistance de visée ne doit jamais piloter la caméra : elle reste contrôlée
@@ -512,7 +512,7 @@ function triggerShootAnimation(moving){
 function fire(){
  const spec=weaponSpecs[currentWeapon];
  const now=performance.now();if(!player||now-lastShotAt<spec.rate)return;lastShotAt=now;shootTimer=.5;updateAmmoHud();
- const assistedTarget=findAimTarget(15);aimTarget=assistedTarget;
+ const assistedTarget=findAimTarget(30);aimTarget=assistedTarget;
  const liveEnemies=enemyActors.filter(a=>a.health>0&&a.root.visible);
  if(assistedTarget){aimWeaponAt(assistedTarget.center,0);player.rotation.y=Math.atan2(assistedTarget.center.x-player.position.x,assistedTarget.center.z-player.position.z);}
  triggerShootAnimation(direction.lengthSq()>.02);
