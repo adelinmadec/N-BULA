@@ -10,8 +10,6 @@ const hud=document.querySelector('#hud');
 const fatal=document.querySelector('#fatal');
 const fatalText=document.querySelector('#fatal-text');
 const characterMenu=document.querySelector('#character-menu');
-let xonoticCatalog={player:null,enemies:[]};
-let selectedCharacter='default';
 const message=document.querySelector('#message');
 const isTouch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0||('ontouchstart' in window)||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 document.documentElement.classList.toggle('touch-device',isTouch);
@@ -370,7 +368,6 @@ function loadGLB(url){
   }).catch(error=>reject(new Error('Impossible de lire le modèle GLB et ses textures locales : '+absoluteURL+' — '+error.message)));
  });
 }
-function loadXonoticCatalog(){return new Promise(resolve=>{const xhr=new XMLHttpRequest();xhr.open('GET','./assets/xonotic/catalog.json',true);xhr.onload=()=>{try{resolve(xhr.status===200?JSON.parse(xhr.responseText):{player:null,enemies:[]});}catch{resolve({player:null,enemies:[]});}};xhr.onerror=()=>resolve({player:null,enemies:[]});xhr.send();});}
 function loadActor(url,position,targetHeight){
  let cached=actorAssetCache.get(url);
  if(!cached){cached=loadGLB(url);actorAssetCache.set(url,cached);}
@@ -385,25 +382,12 @@ function loadActor(url,position,targetHeight){
   mixers.push(mixer);return {root,mixer,actions,clips:g.animations.map(c=>c.name)};
  });
 }
-async function switchPlayerCharacter(url,label){
- if(!player||!url)return;
- try{
-  const position=player.position.clone(),oldPlayer=player;
-  const next=await loadActor(url,position,1.85);
-  if(weapon?.parent)weapon.parent.remove(weapon);
-  scene.remove(oldPlayer);player=next.root;playerMixer=next.mixer;playerActions=next.actions;
-  const hand=findHandBone(player);weaponSocket=hand||player;
-  if(weapon){weaponSocket.add(weapon);const forearm=!!hand&&/lowerarm/i.test(hand.name);weapon.position.set(0,hand?(forearm?-.28:0):1.12,hand?(forearm?.015:0):-.35);weapon.rotation.set(-Math.PI/2,0,Math.PI/2);weapon.userData.basePosition=weapon.position.clone();weapon.userData.baseQuaternion=weapon.quaternion.clone();weapon.updateMatrixWorld(true);}
-  setActorMotion(playerActions,false,'player');message.textContent='PERSONNAGE ÉQUIPÉ : '+label;
- }catch(error){message.textContent='Personnage Xonotic indisponible';console.warn(error);}
-}
-async function start(character='default'){
+async function start(){
  requestLandscape();
  try{
   characterMenu.hidden=true;boot.hidden=false;
   setStatus('Chargement du personnage 3D…');
-  const chosenUrl=character==='xonotic'&&xonoticCatalog.player?'./assets/xonotic/player.glb':'./assets/characters/player.glb';
-  const p=await loadActor(chosenUrl,new THREE.Vector3(0,0,0),1.85);
+  const p=await loadActor('./assets/characters/player.glb',new THREE.Vector3(0,0,0),1.85);
   player=p.root;player.position.y=infiniteWorld.getHeight(player.position.x,player.position.z);playerMixer=p.mixer;playerActions=p.actions;
   setStatus('Équipement de l’arme…');
   const gun=await loadGLB('./assets/weapons/blaster.glb');weapon=gun.scene;
@@ -430,7 +414,6 @@ async function start(character='default'){
   await loadWorld();
   setStatus('Placement des armes et du ravitaillement…');
   await spawnPickups();
-  if(xonoticCatalog.player){const button=document.querySelector('#character');if(button){button.hidden=false;button.addEventListener('pointerdown',e=>{e.preventDefault();void switchPlayerCharacter('./assets/xonotic/player.glb','XONOTIC');});}window.addEventListener('keydown',e=>{if(e.code==='KeyC'&&!e.repeat)void switchPlayerCharacter('./assets/xonotic/player.glb','XONOTIC');});}
   setStatus('Déploiement des adversaires…');
   const enemySeeds=[
    {id:'enemy-alien',pos:[-9,0,-17],height:1.9,speed:1.55,hp:100},
@@ -441,9 +424,8 @@ async function start(character='default'){
    {id:'enemy-orc',pos:[-215,0,205],height:2.05,speed:1.4,hp:155},
    {id:'enemy-yeti',pos:[230,0,-205],height:2.35,speed:1.35,hp:180},
    {id:'enemy-skeleton',pos:[20,0,260],height:1.95,speed:1.65,hp:95},
-   ...xonoticCatalog.enemies.slice(0,4).map((model,i)=>({id:'xonotic-'+i,asset:'./assets/xonotic/'+model.file,pos:[-18+i*12,0,-45-i*4],height:1.9+(i%2)*.25,speed:1.45+i*.08,hp:105+i*12}))
   ];
-  const enemyRoster=enemySeeds.flatMap((seed,index)=>Array.from({length:seed.asset?5:10},(_,n)=>{
+  const enemyRoster=enemySeeds.flatMap((seed,index)=>Array.from({length:10},(_,n)=>{
    const angle=(n/10)*Math.PI*2+index*.37,radius=n===0?0:5+(n%3)*3.4;
    return {...seed,pos:[seed.pos[0]+Math.cos(angle)*radius,0,seed.pos[2]+Math.sin(angle)*radius],hp:seed.hp+(n%4)*8,alertRadius:90};
   }));
@@ -483,7 +465,7 @@ function findAimTarget(maxRange=420){
  return nearest;
 }
 function updateAimAssist(dt){
- aimTarget=findAimTarget(15);
+ aimTarget=findAimTarget(30);
  const crosshair=document.querySelector('#crosshair');
  if(aimTarget){
   // L'assistance de visée ne doit jamais piloter la caméra : elle reste contrôlée
@@ -530,7 +512,7 @@ function triggerShootAnimation(moving){
 function fire(){
  const spec=weaponSpecs[currentWeapon];
  const now=performance.now();if(!player||now-lastShotAt<spec.rate)return;lastShotAt=now;shootTimer=.5;updateAmmoHud();
- const assistedTarget=findAimTarget(15);aimTarget=assistedTarget;
+ const assistedTarget=findAimTarget(30);aimTarget=assistedTarget;
  const liveEnemies=enemyActors.filter(a=>a.health>0&&a.root.visible);
  if(assistedTarget){aimWeaponAt(assistedTarget.center,0);player.rotation.y=Math.atan2(assistedTarget.center.x-player.position.x,assistedTarget.center.z-player.position.z);}
  triggerShootAnimation(direction.lengthSq()>.02);
@@ -776,21 +758,9 @@ window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camer
 async function prepareCharacterMenu(){
  requestLandscape();
  boot.hidden=false;setStatus('Préparation du menu des personnages…');
- xonoticCatalog=await loadXonoticCatalog();
- const xButton=document.querySelector('#xonotic-choice'),xStatus=document.querySelector('#xonotic-status'),xAvailability=document.querySelector('#xonotic-availability');
- if(xonoticCatalog.player){
-  xButton.disabled=false;xStatus.textContent='Modèle Xonotic converti disponible';xAvailability.textContent='DISPONIBLE';
- }else{
-  xButton.disabled=true;xStatus.textContent='Le modèle sera proposé après conversion';xAvailability.textContent='NON DISPONIBLE';
- }
- document.querySelectorAll('.character-card').forEach(button=>button.addEventListener('click',()=>{
-  if(button.disabled)return;
-  selectedCharacter=button.dataset.character;
-  document.querySelectorAll('.character-card').forEach(card=>card.classList.toggle('selected',card===button));
- }));
  const play=document.querySelector('#start-game');
- play.addEventListener('click',()=>{play.disabled=true;void start(selectedCharacter);});
- document.querySelector('#character-menu-status').textContent='Choisis ton personnage puis lance la mission.';
+ play.addEventListener('click',()=>{play.disabled=true;void start();});
+ document.querySelector('#character-menu-status').textContent='Personnage prêt. Lance la mission.';
  boot.hidden=true;characterMenu.hidden=false;
 }
 prepareCharacterMenu();

@@ -10,16 +10,16 @@ test('le manifeste déclare un point d’entrée HTML valide',async()=>{
  assert.match(m,/^ENTRYPOINT=index\.html$/m);
  assert.match(m,/^ORIENTATION=LANDSCAPE$/m,'le runtime Android doit recevoir l’orientation paysage');
 });
-test('le jeu charge le soldat Quaternius et les modèles GLB',async()=>{
+test('le jeu charge le personnage autonome et les modèles GLB',async()=>{
  const s=await read('../game/src/main.js');
  assert.match(s,/GLTFLoader/);
  assert.match(s,/function requestLandscape/,'Android doit demander le verrouillage paysage');
  assert.match(s,/orientation\.lock\('landscape'\)/,'le jeu doit demander le mode paysage');
  assert.match(s,/function inlineGLBResources/,'les textures externes des GLB doivent être intégrées avant le parseur Three.js');
- assert.match(s,/loadActor\(spec\.asset\|\|\('\.\/assets\/world\/'\+spec\.id\+'\.glb'\)/,'les chemins Xonotic ne doivent pas être préfixés deux fois par assets/world');
  assert.match(s,/function xhrArrayBuffer/,'les ressources locales doivent être lues via XHR et non Fetch file://');
  assert.match(s,/navigator\.maxTouchPoints/,'la détection tactile doit fonctionner même si WebView annonce pointer:fine');
  assert.match(s,/player\.glb/);
+ assert.equal(s.toLowerCase().includes('xonotic'),false,'aucune dépendance Xonotic ne doit rester');
  assert.match(s,/enemyRoster/);
  assert.match(s,/assets\/weapons\/blaster\.glb/);
  assert.match(s,/function resetInputs/);
@@ -111,11 +111,10 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.doesNotMatch(aimBlock,/camera\.quaternion\.slerp|aimHelper\.lookAt/,'l’assistance de visée ne doit jamais faire pivoter brutalement la caméra');
  assert.match(aimBlock,/crosshair\.style\.left=sx\+'px'/,'le viseur doit continuer à suivre visuellement la cible');
  assert.match(s,/camera\.position\.lerp\(desired/,'la caméra doit conserver son suivi doux derrière le joueur');
- assert.match(s,/findAimTarget\(15\)/,'la visée automatique doit rester limitée à 15 mètres');
+ assert.match(s,/findAimTarget\(30\)/,'la visée automatique doit rester limitée à 30 mètres');
  assert.match(s,/raycaster\.far=420/,'le tir manuel conserve sa portée longue');
  assert.match(s,/∞ MUNITIONS/,'les munitions doivent être illimitées');
  assert.match(s,/enemySeeds\.flatMap/,'le nombre de créatures doit être multiplié par dix');
- assert.match(s,/length:seed\.asset\?5:10/,'chaque zone doit déployer dix créatures locales (cinq modèles Xonotic pour limiter le coût)');
  assert.match(s,/function resolveWorldCollision/,'les objets solides doivent bloquer le joueur');
  assert.match(s,/function moveWithCollision/,'les déplacements doivent être sous-divisés pour éviter de traverser les objets');
  assert.match(s,/worldOccluders\.push/,'les obstacles doivent aussi bloquer les tirs');

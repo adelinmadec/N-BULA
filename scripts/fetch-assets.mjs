@@ -2,6 +2,69 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+
+async function fetchGLB(url,destination,{stripUnavailableTextures=true,fallbackColor=[0.36,0.4,0.46,1]}={}){
+ const response=await fetch(url,{redirect:'follow'});
+ if(!response.ok)throw new Error(`Téléchargement impossible (${response.status}) : ${url}`);
+ const raw=Buffer.from(await response.arrayBuffer());
+ if(raw.length<20||raw.toString('ascii',0,4)!=='glTF'||raw.readUInt32LE(4)!==2||raw.readUInt32LE(8)!==raw.length)throw new Error('GLB 2.0 invalide : '+url);
+ const chunks=[];let offset=12;
+ while(offset<raw.length){
+  if(offset+8>raw.length)throw new Error('Chunk GLB tronqué : '+url);
+  const length=raw.readUInt32LE(offset),type=raw.readUInt32LE(offset+4),start=offset+8,end=start+length;
+  if(end>raw.length)throw new Error('Chunk GLB hors limites : '+url);
+  chunks.push({type,data:raw.subarray(start,end)});offset=end;
+ }
+ const JSON_CHUNK=0x4e4f534a;
+ if(!chunks.length||chunks[0].type!==JSON_CHUNK)throw new Error('Chunk JSON GLB absent : '+url);
+ const doc=JSON.parse(chunks[0].data.toString('utf8').trimEnd());
+ let embedded=0,missingImage=false;
+ for(const section of ['images','buffers']){
+  for(const item of doc[section]||[]){
+   const uri=item.uri;
+   if(!uri||/^(data|blob):/i.test(uri))continue;
+   const resourceUrl=new URL(uri,url);
+   const resource=await fetch(resourceUrl,{redirect:'follow'});
+   if(!resource.ok){
+    if(stripUnavailableTextures&&section==='images'){missingImage=true;console.warn('Texture absente; matériau de secours autonome : '+resourceUrl.href);continue;}
+    throw new Error(`Ressource GLB absente (${resource.status}) : ${resourceUrl.href} référencée par ${url}`);
+   }
+   const bytes=Buffer.from(await resource.arrayBuffer());
+   const extension=path.extname(resourceUrl.pathname).toLowerCase();
+   const fallback=extension==='.png'?'image/png':extension==='.jpg'||extension==='.jpeg'?'image/jpeg':extension==='.webp'?'image/webp':'application/octet-stream';
+   const mime=(resource.headers.get('content-type')||fallback).split(';')[0];
+   item.uri='data:'+mime+';base64,'+bytes.toString('base64');
+   embedded++;
+  }
+ }
+ if(missingImage){
+  doc.images=[];doc.textures=[];delete doc.samplers;
+  for(const material of doc.materials||[]){
+   const pbr=material.pbrMetallicRoughness||(material.pbrMetallicRoughness={});
+   delete pbr.baseColorTexture;delete pbr.metallicRoughnessTexture;
+   delete material.normalTexture;delete material.occlusionTexture;delete material.emissiveTexture;
+   pbr.baseColorFactor=fallbackColor;pbr.metallicFactor=0.42;pbr.roughnessFactor=0.58;
+   material.emissiveFactor=[0.015,0.12,0.18];
+  }
+ }
+ if(embedded||missingImage){
+  chunks[0]={type:JSON_CHUNK,data:Buffer.from(JSON.stringify(doc))};
+ }
+ const packed=[];
+ for(const chunk of chunks){
+  const padding=(4-(chunk.data.length%4))%4;
+  const payload=padding?Buffer.concat([chunk.data,Buffer.alloc(padding,chunk.type===JSON_CHUNK?0x20:0)]):chunk.data;
+  const header=Buffer.alloc(8);header.writeUInt32LE(payload.length,0);header.writeUInt32LE(chunk.type,4);
+  packed.push(header,payload);
+ }
+ const body=Buffer.concat(packed);
+ const header=Buffer.alloc(12);header.write('glTF',0,'ascii');header.writeUInt32LE(2,4);header.writeUInt32LE(12+body.length,8);
+ const output=Buffer.concat([header,body]);
+ await mkdir(path.dirname(destination),{recursive:true});
+ await writeFile(destination,output);
+ console.log(path.basename(destination),output.length+' octets',embedded?'('+embedded+' ressources intégrées)':'(autonome)');
+}
+
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const out=path.join(root,'game/assets/characters');
 const weaponOut=path.join(root,'game/assets/weapons');
@@ -16,19 +79,16 @@ const weaponUrl='https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-libra
 await mkdir(out,{recursive:true});
 await mkdir(weaponOut,{recursive:true});
 for(const [name,url] of files){
- const response=await fetch(url,{redirect:'follow'});
- if(!response.ok)throw new Error(`Téléchargement impossible (${response.status}) : ${url}`);
- const data=new Uint8Array(await response.arrayBuffer());
- if(name.endsWith('.glb')&&(data.length<20||new TextDecoder().decode(data.slice(0,4))!=='glTF'))throw new Error('GLB invalide : '+name);
- await writeFile(path.join(out,name),data);
- console.log(name,data.length+' octets');
+ if(name.endsWith('.glb'))await fetchGLB(url,path.join(out,name));
+ else{
+  const response=await fetch(url,{redirect:'follow'});
+  if(!response.ok)throw new Error(`Téléchargement impossible (${response.status}) : ${url}`);
+  const data=new Uint8Array(await response.arrayBuffer());
+  await writeFile(path.join(out,name),data);
+  console.log(name,data.length+' octets');
+ }
 }
-const weaponResponse=await fetch(weaponUrl,{redirect:'follow'});
-if(!weaponResponse.ok)throw new Error('Téléchargement de l’arme impossible : '+weaponResponse.status);
-const weaponData=new Uint8Array(await weaponResponse.arrayBuffer());
-if(weaponData.length<20||new TextDecoder().decode(weaponData.slice(0,4))!=='glTF')throw new Error('GLB arme invalide');
-await writeFile(path.join(weaponOut,'blaster.glb'),weaponData);
-console.log('blaster.glb',weaponData.length+' octets');
+await fetchGLB(weaponUrl,path.join(weaponOut,'blaster.glb'),{fallbackColor:[0.12,0.48,0.64,1]});
 
 const catalogOut=path.join(root,'game/assets/world');
 await mkdir(catalogOut,{recursive:true});
@@ -99,12 +159,9 @@ const worldModels=[
 const base='https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main/assets/';
 const index=[];
 for(const [id,rel] of worldModels){
- const response=await fetch(base+rel,{redirect:'follow'});
- if(!response.ok)throw new Error('Asset monde introuvable '+rel+' ('+response.status+')');
- const data=new Uint8Array(await response.arrayBuffer());
- if(data.length<20||new TextDecoder().decode(data.slice(0,4))!=='glTF')throw new Error('GLB invalide : '+rel);
- const file=id+'.glb';await writeFile(path.join(catalogOut,file),data);
+ const file=id+'.glb';
+ const fallbackColor=id.startsWith('tree')||id==='bush'||id==='grass-patch'?[0.16,0.38,0.2,1]:id.startsWith('rock')||id==='cliff'||id==='waterfall-rock'?[0.42,0.45,0.46,1]:id.startsWith('sci-')?[0.14,0.32,0.48,1]:id.startsWith('enemy')||id.startsWith('monster')||id==='zombie-prop'?[0.52,0.18,0.15,1]:id.startsWith('car')||id==='truck'?[0.25,0.4,0.58,1]:id.startsWith('city')||id.includes('building')||id==='factory'?[0.43,0.47,0.51,1]:[0.48,0.4,0.3,1];
+ await fetchGLB(base+rel,path.join(catalogOut,file),{fallbackColor});
  index.push({id,file,source:'Touhid-HZ/shooter-asset-library/'+rel,license:'CC0 1.0'});
- console.log('world/'+file,data.length+' octets');
 }
 await writeFile(path.join(catalogOut,'asset-index.json'),JSON.stringify(index,null,2));

@@ -5,11 +5,10 @@
 #character-menu h1{margin:22px 0 0;font-size:clamp(21px,4vw,34px);letter-spacing:.12em}
 .menu-subtitle,#character-menu-status{margin:0;color:#9eb8d2;font-size:13px}
 .character-cards{display:flex;justify-content:center;gap:18px;width:min(760px,100%);margin:22px auto}
-.character-card{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(300px,45%);min-height:220px;padding:20px 14px;border:1px solid #41647e;border-radius:18px;background:linear-gradient(155deg,#132b47eF,#0a1425f2);color:#eaf6ff;cursor:pointer}
+.character-card{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(300px,80%);min-height:220px;padding:20px 14px;border:1px solid #41647e;border-radius:18px;background:linear-gradient(155deg,#132b47eF,#0a1425f2);color:#eaf6ff;cursor:pointer}
 .character-card.selected{border:2px solid #58ddff;box-shadow:0 0 28px #26bfff45,inset 0 0 24px #26bfff18}
 .character-card:disabled{opacity:.48;cursor:not-allowed}
 .character-portrait{display:grid;place-items:center;width:88px;height:88px;border-radius:50%;border:2px solid #73dcff;background:radial-gradient(circle,#2a7196,#10243c 70%);font-size:42px;font-weight:900;color:#d8f8ff;box-shadow:0 0 24px #39bfff55}
-.xonotic-portrait{border-color:#ffbd6b;background:radial-gradient(circle,#965c36,#25172a 70%)}
 .character-card strong{font-size:13px;letter-spacing:.08em}
 .character-card small{color:#9fb6ce}
 .character-card em{font-style:normal;font-size:10px;letter-spacing:.12em;color:#6fe6ff}
