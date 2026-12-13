@@ -65,7 +65,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/sci-spaceship-a/);
  assert.match(s,/enemySeeds/);
  assert.match(s,/enemyActors/);
- assert.match(s,/MISSION 01 TERMINÉE/);
+ assert.match(s,/RENFORTS EN APPROCHE/);
  assert.match(s,/weaponSpecs/);
  assert.match(s,/spawnPickups/);
  assert.match(s,/spawnEnemyDrop/);
