@@ -21,7 +21,7 @@ test('le jeu charge le personnage autonome et les modèles GLB',async()=>{
  assert.match(s,/player\.glb/);
  assert.equal(s.toLowerCase().includes('xonotic'),false,'aucune dépendance Xonotic ne doit rester');
  assert.match(s,/enemySeeds/);
- assert.match(s,/assets\/weapons\/blaster\.glb/);
+ assert.doesNotMatch(s,/assets\/(?:weapons|world)\/weapon-[^'\"]+\.glb|assets\/weapons\/blaster\.glb/,'aucun modèle d’arme ne doit être chargé');
  assert.match(s,/function resetInputs/);
  assert.match(s,/lostpointercapture/);
  assert.match(s,/function playAction\(next,actor='player',owner=null\)/);
@@ -32,7 +32,7 @@ test('les contrôles tactiles et PC sont présents',async()=>{
  const h=await read('../game/index.html');
  assert.match(h,/id="minimap"/);
  const s=await read('../game/src/main.js');
- for(const id of ['joystick','look-pad','shoot','jump','reload','dodge','weapon'])assert.ok(h.includes('id="'+id+'"'));
+ for(const id of ['joystick','look-pad','shoot','jump','dodge'])assert.ok(h.includes('id="'+id+'"'));
  assert.match(s,/KeyW/);assert.match(s,/pointermove/);assert.match(s,/pointerdown/);
 });
 test('les deux modèles distribués sont des GLB valides',async()=>{
@@ -46,37 +46,32 @@ test('les deux modèles distribués sont des GLB valides',async()=>{
  }
 });
 
-test('le paquet exige une arme 3D hors-ligne',async()=>{
+test('le paquet ne contient aucun modèle d’arme',async()=>{
  const p=await read('../scripts/package.mjs');
  const a=await read('../scripts/fetch-assets.mjs');
- assert.match(p,/assets\/weapons\/blaster\.glb/);
- assert.match(a,/k-blaster-blaster-a\.glb/);
+ assert.doesNotMatch(p,/assets\/weapons\/blaster\.glb/);
+ assert.doesNotMatch(a,/k-blaster-blaster-a\.glb|weapon-rifle|weapon-shotgun|weapon-pistol/);
 });
 
-test('le catalogue embarque un monde 3D varié, des armes et des créatures',async()=>{
+test('le catalogue embarque un monde 3D varié et des créatures, sans armes',async()=>{
  const a=await read('../scripts/fetch-assets.mjs');
  const s=await read('../game/src/main.js');
  assert.match(a,/const worldModels=/);
  assert.match(a,/enemy-alien/);
- assert.match(a,/weapon-rifle/);
+ assert.doesNotMatch(a,/weapon-rifle|weapon-shotgun|weapon-pistol|k-blaster-blaster-a/);
  assert.match(a,/sci-gate-lasers/);
  assert.match(a,/sci-hangar/);
  assert.match(a,/monster-dragon/);
  assert.match(s,/sci-spaceship-a/);
  assert.match(s,/enemySeeds/);
  assert.match(s,/enemyActors/);
- assert.match(s,/RENFORTS EN APPROCHE/);
- assert.match(s,/weaponSpecs/);
- assert.match(s,/spawnPickups/);
+ assert.match(s,/SECTEUR VIDE — NOUVEAUX ENNEMIS EN APPROCHE/);
+ assert.match(s,/energyDamage=34/);
+ assert.match(s,/energyRate=.28/);
  assert.match(s,/spawnEnemyDrop/);
- assert.match(s,/function reload/);
  assert.match(s,/function dodge/);
  assert.match(s,/spawnEnemyBolt/);
  assert.match(s,/updateEnemyBolts/);
- assert.match(s,/unlockedWeapons/);
- assert.match(s,/function cycleWeapon/);
- assert.match(s,/unlockedWeapons\.add\(p\.weapon\)/,'une arme ramassée doit être déverrouillée');
- assert.match(s,/async function selectWeaponVisual/,'chaque arme débloquée doit avoir son modèle 3D visible');
  assert.ok(s.includes("defeatedEnemies+'/'+(defeatedEnemies+enemyActors.length)"),'le compteur doit inclure les renforts apparus au fil de la partie');
  const w=await read('../game/src/infinite-world.js');
  assert.match(s,/import \{ InfiniteWorld \} from '\.\/infinite-world\.js'/,'le jeu doit utiliser le moteur de monde infini');
@@ -104,7 +99,6 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/function getActorAimPoint/,'la visée doit viser le centre du corps ennemi');
  assert.match(s,/crosshair\.style\.left=sx\+'px'/,'le viseur doit se déplacer visuellement sur la cible');
  assert.match(s,/function aimWeaponAt/,'le modèle 3D de l’arme doit pivoter vers la cible');
- assert.match(s,/weaponAimWorldQ\.setFromUnitVectors/,'le canon de l’arme doit être aligné avec la direction de visée');
  assert.match(s,/muzzleFlash\.getWorldPosition\(origin\)/,'le projectile doit partir de la bouche réelle de l’arme');
  assert.match(s,/function updateAimAssist/,'l’assistance de visée doit rester active');
  const aimBlock=s.slice(s.indexOf('function updateAimAssist'),s.indexOf('function aimWeaponAt'));
@@ -113,9 +107,11 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/camera\.position\.lerp\(desired/,'la caméra doit conserver son suivi doux derrière le joueur');
  assert.match(s,/findAimTarget\(30\)/,'la visée automatique doit rester limitée à 30 mètres');
  assert.match(s,/raycaster\.far=420/,'le tir manuel conserve sa portée longue');
- assert.match(s,/∞ MUNITIONS/,'les munitions doivent être illimitées');
- assert.match(s,/enemySpawnTimer=3/,'les ennemis doivent apparaître progressivement toutes les trois secondes');
- assert.match(s,/const maxActiveEnemies=isTouch\?7:13/,'le nombre simultané doit être limité pour les performances');
+ assert.match(s,/ÉNERGIE ∞/,'le joueur doit tirer des impulsions d’énergie illimitées sans arme');
+ assert.match(s,/enemySpawnTimer=2\.1/,'les ennemis doivent apparaître continuellement par vagues rapprochées');
+ assert.match(s,/const maxActiveEnemies=isTouch\?9:18/,'le nombre simultané doit être limité pour les performances');
+ assert.match(s,/enemySpawnSector=\(enemySpawnSector\+5\)%12/,'les renforts doivent tourner autour du joueur et apparaître dans des secteurs différents');
+ assert.match(s,/distance=38\+Math\.random\(\)\*50/,'les ennemis doivent apparaître à des distances variées tout autour du joueur');
  assert.match(s,/async function spawnNextEnemy/,'les ennemis doivent être répartis autour du joueur');
  assert.match(s,/function resolveWorldCollision/,'les objets solides doivent bloquer le joueur');
  assert.match(s,/function moveWithCollision/,'les déplacements doivent être sous-divisés pour éviter de traverser les objets');
@@ -148,7 +144,7 @@ test('le catalogue embarque un monde 3D varié, des armes et des créatures',asy
  assert.match(s,/enemy-yeti/);
  assert.match(s,/enemy-skeleton/);
  assert.match(s,/function enemyCanSeePlayer/,'chaque ennemi doit utiliser son propre champ de vision');
- assert.match(s,/sightRange:90/,'les ennemis doivent détecter le joueur à longue distance');
+ assert.match(s,/sightRange:110/,'les ennemis doivent détecter le joueur à longue distance');
  assert.match(s,/sightFov:150/,'la vision des renforts doit couvrir une zone large');
  assert.match(s,/proximityRadius:4\.2/,'une petite zone de proximité doit détecter les joueurs proches');
  assert.match(s,/investigationDuration:8/,'un ennemi doit rechercher la dernière position connue');
