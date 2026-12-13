@@ -35,7 +35,7 @@ renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.18;
-scene.add(new THREE.HemisphereLight(0xc9eaff,0x34404b,2.1));
+const ambientLight=new THREE.HemisphereLight(0xc9eaff,0x18212b,1.9);scene.add(ambientLight);
 const sun=new THREE.DirectionalLight(0xffe4c1,3.0);
 sun.position.set(-35,65,25);sun.castShadow=!isTouch;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
 
@@ -55,6 +55,33 @@ for(let i=0;i<88;i++){
  rock.position.set(Math.cos(angle)*r,h/2-1,Math.sin(angle)*r);rock.scale.set(w,h,w);rock.rotation.set(i*.31,i*.71,i*.19);rock.castShadow=true;arena.add(rock);
 }
 const glow=new THREE.PointLight(0x47caff,24,38);glow.position.set(0,5,-12);scene.add(glow);
+// Lucioles néon : particules additives et quelques lumières locales économiques.
+const fireflyGroup=new THREE.Group();scene.add(fireflyGroup);
+const fireflies=[];
+const fireflyColors=[0x69ffbd,0x52eaff,0xb5ff72,0x8c8bff];
+for(let i=0;i<36;i++){
+ const color=fireflyColors[i%fireflyColors.length];
+ const core=new THREE.Mesh(new THREE.SphereGeometry(.045+(i%3)*.012,7,6),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false}));
+ const halo=new THREE.Mesh(new THREE.SphereGeometry(.13+(i%4)*.018,7,6),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false}));
+ const bug=new THREE.Group();bug.add(core,halo);fireflyGroup.add(bug);
+ fireflies.push({bug,phase:Math.random()*Math.PI*2,radius:3+Math.random()*17,height:.8+Math.random()*4.5,speed:.18+Math.random()*.42,angle:Math.random()*Math.PI*2});
+}
+const fireflyLights=[0x63ffd0,0x4bdcff,0xb4ff75].map(color=>{const light=new THREE.PointLight(color,0,11,2);scene.add(light);return light;});
+function updateFireflies(dt,nightFactor){
+ const active=THREE.MathUtils.smoothstep(nightFactor,.12,.72);
+ fireflyGroup.visible=active>.015;
+ for(let i=0;i<fireflies.length;i++){
+  const f=fireflies[i];f.angle+=dt*f.speed;f.phase+=dt*(1.4+i%5*.13);
+  f.bug.position.set(player.position.x+Math.cos(f.angle)*f.radius+Math.sin(f.phase*.7)*.65,player.position.y+f.height+Math.sin(f.phase)*.48,player.position.z+Math.sin(f.angle)*f.radius+Math.cos(f.phase*.8)*.65);
+  const pulse=.45+.55*(.5+.5*Math.sin(f.phase*2.3));
+  f.bug.children[0].material.opacity=active*pulse;f.bug.children[1].material.opacity=active*(.08+.18*pulse);
+ }
+ const offsets=[[2.2,2.8,1.1],[-2.4,1.9,-1.5],[.2,3.7,-2.8]];
+ for(let i=0;i<fireflyLights.length;i++){
+  const light=fireflyLights[i],o=offsets[i];light.position.set(player.position.x+o[0],player.position.y+o[1],player.position.z+o[2]);
+  light.intensity=active*(i===0?1.7:1.25);
+ }
+}
 const loader=new GLTFLoader();
 const mixers=[];
 const worldColliders=[];
@@ -199,7 +226,19 @@ async function loadWorld(){
 
 let player=null,playerMixer=null,playerActions={},activePlayerAction=null,activeEnemyAction=null;
 const enemyActors=[];const activeProjectiles=[];let defeatedEnemies=0;
-const enemySeeds=[{id:'enemy-alien',height:1.9,speed:1.75,hp:105},{id:'enemy-demon',height:2.15,speed:1.7,hp:125},{id:'enemy-orc',height:2.05,speed:1.65,hp:145},{id:'enemy-yeti',height:2.35,speed:1.6,hp:180},{id:'enemy-skeleton',height:1.95,speed:1.85,hp:100}];
+const enemySeeds=[
+ {id:'enemy-alien',height:1.9,speed:1.75,hp:105},{id:'enemy-demon',height:2.15,speed:1.7,hp:125},
+ {id:'enemy-orc',height:2.05,speed:1.65,hp:145},{id:'enemy-yeti',height:2.35,speed:1.6,hp:180},
+ {id:'enemy-skeleton',height:1.95,speed:1.85,hp:100},
+ // Prédateurs quadrupèdes riggés : chasse rapide et attaques de morsure.
+ {id:'enemy-wolf',height:1.35,speed:2.45,hp:95,kind:'predator'},
+ {id:'enemy-tiger',height:1.55,speed:2.2,hp:145,kind:'predator'},
+ {id:'enemy-lion',height:1.65,speed:2.05,hp:160,kind:'predator'},
+ {id:'enemy-dingo',height:1.3,speed:2.35,hp:90,kind:'predator'},
+ {id:'enemy-devil',height:1.25,speed:2.55,hp:110,kind:'predator'},
+ {id:'enemy-scorpion',height:1.2,speed:1.85,hp:135,kind:'predator'},
+ {id:'enemy-trex',height:2.7,speed:1.9,hp:230,kind:'predator'}
+];
 const maxActiveEnemies=isTouch?9:18;let enemySpawnTimer=2.1,enemySpawnBusy=false,enemySpawnIndex=0,enemySpawnSector=0;
 async function spawnNextEnemy(){
  if(enemySpawnBusy||!player||enemyActors.filter(a=>a.health>0&&a.root.visible).length>=maxActiveEnemies)return;
@@ -215,7 +254,7 @@ async function spawnNextEnemy(){
   }
   if(!spawn){const angle=sector*Math.PI/6,distance=48+Math.random()*28,x=player.position.x+Math.cos(angle)*distance,z=player.position.z+Math.sin(angle)*distance;spawn=new THREE.Vector3(x,infiniteWorld.getHeight(x,z),z);}
   const actor=await loadActor('./assets/world/'+seed.id+'.glb',spawn,seed.height);
-  const enemy={...actor,id:seed.id,health:seed.hp,maxHealth:seed.hp,speed:seed.speed,sightRange:110,sightFov:170,proximityRadius:4.2,investigationDuration:8,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.4+Math.random()*.5,activeAction:null,rushTimer:0,attackTimer:0,attackAction:null,attackImpactDone:false,attackLunge:0,footstepTimer:Math.random()*.5};
+  const enemy={...actor,id:seed.id,kind:seed.kind||'mutant',health:seed.hp,maxHealth:seed.hp,speed:seed.speed,sightRange:125,sightFov:170,proximityRadius:4.2,investigationDuration:8,aiState:'idle',lastKnownPlayerPosition:null,investigationTimer:0,attackCooldown:.4+Math.random()*.5,activeAction:null,rushTimer:0,attackTimer:0,attackAction:null,attackImpactDone:false,attackLunge:0,footstepTimer:Math.random()*.5};
   enemyActors.push(enemy);setActorMotion(actor.actions,false,'enemy',enemy);
  }catch(error){console.warn('Apparition ennemie reportée :',error);}finally{enemySpawnBusy=false;}
 }
@@ -661,7 +700,7 @@ function updateEnemy(dt){
   }else if(actor.attackCooldown<=0){
    actor.root.rotation.y=Math.atan2(delta.x,delta.z);
    // Ne pas confondre une animation de dégâts "hit" avec une vraie attaque.
-   actor.attackAction=chooseAction(actor.actions,['attack','punch','slash','bite','claw','strike','melee']);
+   actor.attackAction=chooseAction(actor.actions,actor.kind==='predator'?['attack','bite','claw','strike','melee','slash']:['attack','punch','slash','bite','claw','strike','melee']);
    actor.attackTimer=.78;actor.attackImpactDone=false;actor.attackLunge=.38;
    if(actor.attackAction)playAction(actor.attackAction,'enemy',actor);
    else{actor.root.rotation.x=-.12;}
@@ -701,11 +740,13 @@ function animate(){
  for(let i=dodgeWinds.length-1;i>=0;i--){const w=dodgeWinds[i];w.life-=dt;w.group.position.addScaledVector(w.velocity,dt);for(const line of w.group.children)line.material.opacity=.82*Math.max(0,w.life/w.maxLife);if(w.life<=0){scene.remove(w.group);w.group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});dodgeWinds.splice(i,1);}}
  if(shootHeld)fire();drawMinimap();
  const sunTime=clock.elapsedTime*.04+.8,sunY=Math.sin(sunTime);
- const daylight=THREE.MathUtils.clamp((sunY+.2)/.8,0,1);
+ const daylight=THREE.MathUtils.clamp((sunY+.2)/.8,0,1),nightFactor=1-daylight;
  sun.position.set(Math.cos(sunTime)*85,sunY*90,30);
- sun.intensity=.35+daylight*2.8;
- scene.background.setRGB(.05+daylight*.42,.08+daylight*.62,.16+daylight*.78);
- if(scene.fog)scene.fog.color.copy(scene.background);
+ sun.intensity=.06+daylight*2.8;
+ ambientLight.intensity=.22+daylight*1.72;
+ scene.background.setRGB(.012+daylight*.48,.018+daylight*.68,.045+daylight*.82);
+ if(scene.fog){scene.fog.color.copy(scene.background);scene.fog.near=45+daylight*45;scene.fog.far=230+daylight*200;}
+ updateFireflies(dt,nightFactor);
  renderer.render(scene,camera);
 }
 window.addEventListener('keydown',e=>{keys.add(e.code);if(e.code==='Space'){e.preventDefault();jump();}if(e.code==='Escape')document.exitPointerLock?.();});
