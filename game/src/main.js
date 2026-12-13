@@ -567,14 +567,17 @@ function updatePlayer(dt){
  forward.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));
  direction.set(0,0,0).addScaledVector(forward,y).addScaledVector(right,x);
  const moving=direction.lengthSq()>.02;
- if(moving){direction.normalize();moveWithCollision(player.position,direction.clone().multiplyScalar(dt*4.4),.58);player.rotation.y=Math.atan2(direction.x,direction.z);}
+ if(moving){direction.normalize();moveWithCollision(player.position,direction.clone().multiplyScalar(dt*4.4),.58,1.75);player.rotation.y=Math.atan2(direction.x,direction.z);}
  infiniteWorld.update(player.position,dt);
  shootTimer=Math.max(0,shootTimer-dt);
  if(dodgeCooldown>0)dodgeCooldown=Math.max(0,dodgeCooldown-dt);
  if(dodgeTimer>0)dodgeTimer=Math.max(0,dodgeTimer-dt);
  if(reloading){reloadTimer-=dt;if(reloadTimer<=0){const need=weaponSpecs[currentWeapon].mag-ammo,take=Math.min(need,reserveAmmo);ammo+=take;reserveAmmo-=take;reloading=false;updateAmmoHud();message.textContent='RECHARGÉ';}}
  const groundHeight=infiniteWorld.getHeight(player.position.x,player.position.z);
- if(!onGround){verticalVelocity-=18*dt;player.position.y+=verticalVelocity*dt;if(player.position.y<=groundHeight){player.position.y=groundHeight;verticalVelocity=0;onGround=true;}}else{player.position.y=groundHeight;}
+ if(!onGround){const previousY=player.position.y;verticalVelocity-=20*dt;player.position.y+=verticalVelocity*dt;let landingY=groundHeight;
+  if(verticalVelocity<=0)for(const c of worldColliders){if(player.position.x+.42<c.minX||player.position.x-.42>c.maxX||player.position.z+.42<c.minZ||player.position.z-.42>c.maxZ)continue;if(previousY>=c.maxY-.16&&player.position.y<=c.maxY&&c.maxY>landingY)landingY=c.maxY;}
+  if(player.position.y<=landingY){player.position.y=landingY;verticalVelocity=0;onGround=true;}resolveWorldCollision(player.position,.58,1.75);
+ }else{player.position.y=groundHeight;}
  const jumpClip=chooseAction(playerActions,['jump']);
  if(!onGround&&jumpClip)playAction(jumpClip);else if(shootTimer>0){const shoot=chooseAction(playerActions,moving?['run_shoot','walk_shoot','idle_shoot']:['idle_shoot']);if(shoot)playAction(shoot,'player');else setActorMotion(playerActions,moving,'player');}else setActorMotion(playerActions,moving,'player');
  temp.copy(player.position).add(new THREE.Vector3(0,2.4,0));
