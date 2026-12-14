@@ -350,8 +350,8 @@ const keys=new Set(),move={x:0,y:0},cameraDrag={active:false,x:0,y:0};
 const raycaster=new THREE.Raycaster();
 
 // 🔧 FIX : cadence plus rapide, dégâts directs
-const energyRate=160;          // 6.25 tirs/s
-const HIT_DAMAGE=5;            // 1 tir = 5 PV perdus
+const energyRate=260,HITS_PER_HEALTH_POINT=5; // 1 PV ennemi toutes les cinq touches
+
 
 // ✨ NOUVEAUX GLOBALS
 let pickupCount=0;             // 🔧 FIX : évite ReferenceError
