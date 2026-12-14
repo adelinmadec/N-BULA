@@ -859,7 +859,7 @@ function fire(){
  const aimDir=aimPoint.clone().sub(origin).normalize();
 
  // 4) Raycast depuis le canon (sprites ignorés)
- raycaster.set(origin,aimDir);raycaster.near=0;raycaster.far=140;
+ raycaster.set(origin,aimDir);raycaster.near=0;raycaster.far=420;
  const live=enemyActors.filter(a=>a.health>0&&a.root.visible);
  let hitActor=null,hitPoint=null;
  const enemyHits=raycaster.intersectObjects(live.map(a=>a.root),true);
