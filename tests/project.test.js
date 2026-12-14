@@ -118,11 +118,12 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/function getWeaponMuzzleWorldPosition/,'les projectiles doivent partir du canon de l’arme déjà tenue');
  assert.match(s,/function updateAimAssist/,'l’assistance de visée doit rester active');
  const aimBlock=s.slice(s.indexOf('function updateAimAssist'),s.indexOf('function fire'));
- assert.doesNotMatch(aimBlock,/camera\.quaternion\.slerp|aimHelper\.lookAt/,'l’assistance de visée ne doit jamais faire pivoter brutalement la caméra');
+ assert.match(aimBlock,/camera\.lookAt\(aimTarget\.center\)/,'la caméra doit centrer réellement le viseur sur la cible verrouillée');
+ assert.match(aimBlock,/findAimTarget\(30\)/,'la visée assistée doit rester active à 30 mètres');
  assert.match(aimBlock,/crosshair\.style\.left='50%'/,'le viseur reste centré sur le rayon de la caméra');
  assert.match(s,/camera\.position\.lerp\(desired/,'la caméra doit conserver son suivi doux derrière le joueur');
- assert.match(s,/findAimTarget\(140\)/,'la visée automatique doit utiliser la portée prévue par la version actuelle');
- assert.match(s,/raycaster\.far=140/,'le raycast du tir doit conserver la portée de la version actuelle');
+ assert.match(s,/findAimTarget\(30\)/,'la visée automatique doit verrouiller les ennemis dans un rayon de 30 mètres');
+ assert.match(s,/function findAimTarget\(maxRange=30\)/,'la sélection automatique est limitée à 30 mètres');
  assert.match(s,/ÉNERGIE ∞/,'le joueur doit tirer des impulsions d’énergie illimitées sans arme');
  assert.match(s,/enemySpawnTimer=2\.1/,'les ennemis doivent apparaître continuellement par vagues rapprochées');
  assert.match(s,/const maxActiveEnemies=isTouch\?9:18/,'le nombre simultané doit être limité pour les performances');
@@ -175,7 +176,7 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/function updateFireflies/,'les lucioles doivent être animées');
  assert.match(s,/function createEnemyHealthBar/);assert.match(s,/refreshEnemyHealthBar\(actor\)/);
  assert.match(s,/function spawnEnemyExplosion/);assert.match(s,/playSfx\('explosion'\)/);
- assert.match(s,/function startCinematicMusic/);assert.match(s,/function showGameOver/);
+ assert.match(s,/function startCinematicMusic/);assert.match(s,/function stopCinematicMusic/,'la musique doit pouvoir être arrêtée proprement');assert.match(s,/clearInterval\(musicTimer\)/,'aucune boucle musicale ne doit continuer après l’arrêt');assert.match(s,/musicNodes\.clear\(\)/,'les oscillateurs persistants doivent être libérés');assert.match(s,/stopCinematicMusic\(\)/,'la musique doit s’arrêter à la fin de partie et à la fermeture');assert.match(s,/function showGameOver/);
  assert.match(s,/nebula-reborn-save-v1/);assert.match(s,/if\(nowDist<1\.72&&inFront\)/);
  assert.match(s,/function applyVehicleColors/);
  assert.match(s,/new THREE\.PointLight\(color,0,14,2\)/,'des lumières néon locales doivent éclairer autour du joueur');
@@ -216,5 +217,5 @@ test('les tirs partent du canon de l’arme déjà tenue et suivent le viseur',a
  assert.match(s,/const aimPoint=assisted\?assisted\.center\.clone\(\):camera\.position\.clone\(\)\.addScaledVector\(cameraForward,140\)/,'le tir vise le centre de la cible assistée');
  assert.match(s,/player\.rotation\.y=Math\.atan2\(horizontalAim\.x,horizontalAim\.z\)/);
  assert.match(s,/flash\.position\.copy\(origin\)/);
- assert.match(s,/duration:Math\.max\(\.08,Math\.min\(\.35,distance\/260\)\)/,'les projectiles conservent leur nouvelle vitesse visible');
+ assert.match(s,/duration:Math\.max\(\.12,Math\.min\(\.65,distance\/90\)\)/,'les projectiles restent visibles plus longtemps à l’écran');
 });
