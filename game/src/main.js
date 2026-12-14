@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { InfiniteWorld } from './infinite-world.js';
 
@@ -149,6 +150,10 @@ function updateFireflies(dt,nightFactor){
 }
 
 const loader=new GLTFLoader();
+const ktx2Loader=new KTX2Loader();
+ktx2Loader.setTranscoderPath('./assets/basis/');
+ktx2Loader.detectSupport(renderer);
+loader.setKTX2Loader(ktx2Loader);
 const mixers=[];
 const worldColliders=[];
 const worldCollisionMeshes=[];
@@ -348,6 +353,8 @@ async function spawnNextEnemy(){
 let yaw=0,pitch=.12,health=100,verticalVelocity=0,onGround=true,lastShotAt=0,shootTimer=0,gameOver=false;
 const keys=new Set(),move={x:0,y:0},cameraDrag={active:false,x:0,y:0};
 const raycaster=new THREE.Raycaster();
+// Les barres de vie sont des Sprites : le raycaster doit connaître la caméra.
+raycaster.camera=camera;
 
 // 🔧 FIX : cadence plus rapide, dégâts directs
 const energyRate=160;          // 6.25 tirs/s
@@ -427,7 +434,7 @@ function updateEnemyBolts(dt){
 const forward=new THREE.Vector3(),right=new THREE.Vector3(),direction=new THREE.Vector3();
 const temp=new THREE.Vector3();
 
-let audioContext=null,lastPlayerStep=0,musicStarted=false,musicTimer=null,musicStep=0;
+let audioContext=null,lastPlayerStep=0,musicStarted=false,musicTimer=null,musicStep=0,musicMaster=null;const musicNodes=new Set();
 function ensureAudio(){
  const AudioCtx=window.AudioContext||window.webkitAudioContext;
  if(!AudioCtx)return null;
@@ -437,11 +444,23 @@ function ensureAudio(){
 }
 function startCinematicMusic(){
  const ctx=ensureAudio();if(!ctx||musicStarted)return;musicStarted=true;
- const master=ctx.createGain();master.gain.value=.0001;master.connect(ctx.destination);master.gain.setTargetAtTime(.16,ctx.currentTime,2.8);
- for(const [frequency,type,volume] of [[55,'sine',.36],[82.41,'triangle',.16],[110,'sine',.11]]){const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=type;osc.frequency.value=frequency;gain.gain.value=volume;osc.connect(gain);gain.connect(master);osc.start();}
+ musicMaster=ctx.createGain();musicMaster.gain.setValueAtTime(.0001,ctx.currentTime);musicMaster.connect(ctx.destination);musicMaster.gain.setTargetAtTime(.16,ctx.currentTime,2.8);
+ const keep=osc=>{musicNodes.add(osc);osc.onended=()=>{musicNodes.delete(osc);try{osc.disconnect();}catch{}};return osc;};
+ for(const [frequency,type,volume] of [[55,'sine',.36],[82.41,'triangle',.16],[110,'sine',.11]]){const osc=keep(ctx.createOscillator()),gain=ctx.createGain();osc.type=type;osc.frequency.value=frequency;gain.gain.value=volume;osc.connect(gain);gain.connect(musicMaster);osc.start();}
  const notes=[110,130.81,164.81,146.83,98,123.47,164.81,196];let step=0;
- const playNote=()=>{const now=ctx.currentTime,note=notes[step++%notes.length],osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();osc.type='sine';osc.frequency.setValueAtTime(note,now);filter.type='lowpass';filter.frequency.value=900;gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.055,now+.12);gain.gain.exponentialRampToValueAtTime(.0001,now+1.75);osc.connect(filter);filter.connect(gain);gain.connect(master);osc.start(now);osc.stop(now+1.8);};
+ const playNote=()=>{if(!musicStarted||ctx.state==='closed')return;const now=ctx.currentTime,note=notes[step++%notes.length],osc=keep(ctx.createOscillator()),gain=ctx.createGain(),filter=ctx.createBiquadFilter();osc.type='sine';osc.frequency.setValueAtTime(note,now);filter.type='lowpass';filter.frequency.value=900;gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.055,now+.12);gain.gain.exponentialRampToValueAtTime(.0001,now+1.75);osc.connect(filter);filter.connect(gain);gain.connect(musicMaster);osc.start(now);osc.stop(now+1.8);};
  playNote();musicTimer=setInterval(playNote,1450);
+}
+function stopCinematicMusic(){
+ if(musicTimer!==null){clearInterval(musicTimer);musicTimer=null;}
+ if(!musicStarted)return;
+ musicStarted=false;
+ const ctx=audioContext,now=ctx?.currentTime||0;
+ try{if(musicMaster&&ctx&&ctx.state!=='closed'){musicMaster.gain.cancelScheduledValues(now);musicMaster.gain.setTargetAtTime(.0001,now,.035);}}catch{}
+ for(const osc of musicNodes){try{osc.stop(now+.12);}catch{}}
+ musicNodes.clear();
+ const oldMaster=musicMaster;musicMaster=null;
+ setTimeout(()=>{try{oldMaster?.disconnect();}catch{}},220);
 }
 function playSfx(kind='ui'){
  const ctx=ensureAudio();if(!ctx)return;
@@ -568,7 +587,10 @@ function loadActor(url,position,targetHeight){
   actorAssetCache.set(url,cached);
  }
  return cached.then(g=>{
-  const root=cloneSkeleton(g.scene);root.updateMatrixWorld(true);
+  if(!g?.scene?.isObject3D)throw new Error('GLB sans scène 3D valide : '+url);
+  const root=cloneSkeleton(g.scene);
+  if(!root?.isObject3D)throw new Error('Impossible de cloner la scène GLB : '+url);
+  root.updateMatrixWorld(true);
   const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3());
   root.scale.multiplyScalar(targetHeight/Math.max(size.y,.001));root.position.copy(position);
   root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.side=THREE.FrontSide;}}});
@@ -581,7 +603,7 @@ function loadActor(url,position,targetHeight){
 const SAVE_KEY='nebula-reborn-save-v1';
 function readGameSave(){try{const v=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');return v&&Number.isFinite(v.x)&&Number.isFinite(v.z)?v:null;}catch{return null;}}
 function saveGameProgress(){if(player)localStorage.setItem(SAVE_KEY,JSON.stringify({version:1,x:player.position.x,y:player.position.y,z:player.position.z,defeatedEnemies,health:100,savedAt:Date.now()}));}
-function showGameOver(){if(gameOver)return;gameOver=true;health=0;resetInputs();document.exitPointerLock?.();const modal=document.querySelector('#game-over');if(modal)modal.hidden=false;}
+function showGameOver(){if(gameOver)return;gameOver=true;health=0;resetInputs();stopCinematicMusic();document.exitPointerLock?.();const modal=document.querySelector('#game-over');if(modal)modal.hidden=false;}
 function bindGameOverActions(){
  document.querySelector('#save-yes')?.addEventListener('click',()=>{saveGameProgress();location.reload();});
  document.querySelector('#save-no')?.addEventListener('click',()=>{localStorage.removeItem(SAVE_KEY);location.reload();});
@@ -616,65 +638,39 @@ async function start(){
    ✨ AIM ASSIST AMÉLIORÉE (140 u, cône 30°, sprites ignorés)
    ═══════════════════════════════════════════════════════════════ */
 function getActorAimPoint(actor){
- return actor.root.position.clone().add(new THREE.Vector3(0,actor.id==='enemy-yeti'?1.35:1.05,0));
+ const height=Number.isFinite(actor.height)&&actor.height>0?actor.height:1.8;
+ return actor.root.position.clone().add(new THREE.Vector3(0,Math.max(.65,height*.52),0));
 }
-function findAimTarget(maxRange=140){
+function findAimTarget(maxRange=30){
  if(!player||!enemyActors.length)return null;
  camera.updateMatrixWorld(true);
- const cameraDirection=new THREE.Vector3();
- camera.getWorldDirection(cameraDirection);
- raycaster.set(camera.position,cameraDirection);raycaster.near=0;raycaster.far=maxRange;
+ const cameraDirection=new THREE.Vector3();camera.getWorldDirection(cameraDirection);
  const live=enemyActors.filter(a=>a.health>0&&a.root.visible);
- if(!live.length)return null;
-
- // 1) Raycast direct (sprites ignorés !)
- const hits=raycaster.intersectObjects(live.map(a=>a.root),true);
- let best=null;
- for(const hit of hits){
-  if(hit.object.isSprite)continue; // 🔧 FIX clé : les barres de vie ne bloquent plus le tir
-  const actor=live.find(a=>{let n=hit.object;while(n){if(n===a.root)return true;n=n.parent;}return false;});
-  if(!actor)continue;
+ let best=null,bestScore=Infinity;
+ for(const actor of live){
+  const center=getActorAimPoint(actor),toTarget=center.clone().sub(camera.position),distance=toTarget.length();
+  if(distance<=.01||distance>maxRange)continue;
+  const dot=cameraDirection.dot(toTarget.normalize());
+  if(dot<.819)continue;
+  raycaster.set(camera.position,center.clone().sub(camera.position).normalize());raycaster.near=0;raycaster.far=distance;
   const blockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
-  if(blockers.length&&blockers[0].distance<hit.distance-.05)continue;
-  best={actor,hitPoint:hit.point.clone(),distance:hit.distance};
-  break;
+  if(blockers.length&&blockers[0].distance<distance-.12)continue;
+  const score=(1-dot)*8+distance*.002;
+  if(score<bestScore){bestScore=score;best={actor,center,distance};}
  }
-
- // 2) Fallback : cône de 30° devant la caméra
- if(!best){
-  let bestScore=Infinity,bestActor=null;
-  for(const a of live){
-   const center=getActorAimPoint(a);
-   const toTarget=center.clone().sub(camera.position);
-   const dist=toTarget.length();
-   if(dist>maxRange||dist<.5)continue;
-   toTarget.normalize();
-   const dot=cameraDirection.dot(toTarget);
-   if(dot<.86)continue; // ~30° d'ouverture
-   raycaster.set(camera.position,toTarget.clone());raycaster.far=dist-.25;
-   const blockers=worldOccluders.length?raycaster.intersectObjects(worldOccluders,false):[];
-   if(blockers.length)continue;
-   const score=dist*(2-dot);
-   if(score<bestScore){bestScore=score;bestActor=a;}
-  }
-  if(bestActor){
-   const center=getActorAimPoint(bestActor);
-   best={actor:bestActor,hitPoint:center,distance:camera.position.distanceTo(center)};
-  }
- }
- if(!best)return null;
- const center=getActorAimPoint(best.actor);
- return {actor:best.actor,center,hitPoint:best.hitPoint,distance:best.distance,playerDistance:player.position.distanceTo(center)};
+ return best?{...best,hitPoint:best.center.clone(),playerDistance:player.position.distanceTo(best.center)}:null;
 }
 function updateAimAssist(dt){
- aimTarget=findAimTarget(140);
+ aimTarget=findAimTarget(30);
  const crosshair=document.querySelector('#crosshair');
  if(aimTarget){
   if(shootHeld||shootTimer>0){
    const dx=aimTarget.center.x-player.position.x,dz=aimTarget.center.z-player.position.z;
    const desiredYaw=Math.atan2(dx,dz);
-   let delta=((desiredYaw-player.rotation.y+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;
-   player.rotation.y+=delta*(1-Math.exp(-dt*12));
+   const delta=((desiredYaw-player.rotation.y+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;
+   player.rotation.y+=delta*(1-Math.exp(-dt*14));
+   camera.lookAt(aimTarget.center);
+   camera.updateMatrixWorld(true);
   }
   if(crosshair){crosshair.style.left='50%';crosshair.style.top='50%';crosshair.classList.add('locked');}
  }else if(crosshair){
@@ -827,11 +823,12 @@ function fire(){
  const now=performance.now();
  if(gameOver||!player||now-lastShotAt<energyRate)return false;
  lastShotAt=now;shootTimer=.5;updateAmmoHud();
+ ensureAudio();playSfx('shot');
  camera.updateMatrixWorld(true);player.updateMatrixWorld(true);
 
  // 1) Assistance caméra
  const cameraForward=new THREE.Vector3();camera.getWorldDirection(cameraForward);
- const assisted=findAimTarget(140);aimTarget=assisted;
+ const assisted=findAimTarget(30);aimTarget=assisted;
 
  // 2) Direction de visée
  const aimPoint=assisted?assisted.center.clone():camera.position.clone().addScaledVector(cameraForward,140);
@@ -889,7 +886,7 @@ function fire(){
 
  activeProjectiles.push({
   group,origin:origin.clone(),travel,
-  duration:Math.max(.08,Math.min(.35,distance/260)), // 🔧 FIX : ultra rapide
+  duration:Math.max(.12,Math.min(.65,distance/90)), // Projectile assez lent pour rester visible à l'écran
   elapsed:0,hitActor,hitPoint:end.clone()
  });
  return true;
@@ -1189,7 +1186,7 @@ window.addEventListener('mouseup',e=>{if(e.button===0)shootHeld=false;});
 window.addEventListener('keydown',e=>{if(e.code==='Space'&&document.pointerLockElement===canvas)fire();});
 function jump(){if(onGround&&player){ensureAudio();playSfx('jump');verticalVelocity=11.4;onGround=false;playAction(chooseAction(playerActions,['jump']));}}
 function resetInputs(){keys.clear();move.x=0;move.y=0;shootHeld=false;joyId=null;lookId=null;if(stick)stick.style.transform='translate(0,0)';}
-window.addEventListener('blur',resetInputs);window.addEventListener('pagehide',resetInputs);
+window.addEventListener('blur',resetInputs);window.addEventListener('pagehide',()=>{resetInputs();stopCinematicMusic();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInputs();});window.addEventListener('pointercancel',resetInputs);
 const shootButton=document.querySelector('#shoot');
 shootButton.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();shootHeld=true;if(shootButton.setPointerCapture)shootButton.setPointerCapture(e.pointerId);fire();});
