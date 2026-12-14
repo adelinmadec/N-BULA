@@ -133,7 +133,7 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/worldOccluders\.push/,'les obstacles doivent aussi bloquer les tirs');
  assert.match(s,/function drawMinimap/,'la mini-carte doit montrer le voisinage et les ennemis');
  assert.match(s,/shootHeld\)fire\(\)/,'le tir doit fonctionner en continu tant que le bouton est maintenu');
- assert.match(s,/triggerShootAnimation/,'le tir doit déclencher une animation dédiée');
+ assert.doesNotMatch(s,/triggerShootAnimation\(/,'aucun appel à une fonction de tir inexistante ne doit interrompre fire()');
  assert.match(s,/colorSpace=THREE\.SRGBColorSpace/,'les textures GLB doivent conserver leurs couleurs originales');
  assert.match(s,/\['car-sedan',\[14,0,-25\],3\.1\]/,'la petite voiture doit être agrandie');
  assert.match(s,/worldColliders\.push/,'les obstacles du monde doivent être enregistrés');
@@ -167,7 +167,7 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/function updateFireflies/,'les lucioles doivent être animées');
  assert.match(s,/function createEnemyHealthBar/);assert.match(s,/refreshEnemyHealthBar\(actor\)/);
  assert.match(s,/function spawnEnemyExplosion/);assert.match(s,/playSfx\('explosion'\)/);
- assert.match(s,/function startCinematicMusic/);assert.match(s,/function showGameOver/);
+ assert.match(s,/function startCinematicMusic/);assert.match(s,/new Audio\('\.\/src\/Sci-Fi-Dramatic-Theme\(chosic\.com\)\.mp3'\)/,'la bande-son importée doit être utilisée');assert.match(s,/musicAudio\.loop=true/,'la bande-son doit se répéter sans coupure');assert.match(s,/musicAudio\.volume=\.12/,'la musique doit rester discrète pour laisser entendre les effets');assert.match(s,/function stopCinematicMusic/);assert.match(s,/stopCinematicMusic\(\)/,'la musique doit s’arrêter en fin de partie ou à la fermeture');assert.match(s,/playSfx\('playerStep'\)/,'les pas du joueur doivent être audibles');assert.match(s,/lastPlayerStep=\.42/,'les pas doivent être cadencés pendant la marche');assert.match(s,/function showGameOver/);
  assert.match(s,/nebula-reborn-save-v1/);assert.match(s,/if\(nowDist<1\.72&&inFront\)/);
  assert.match(s,/function applyVehicleColors/);
  assert.match(s,/new THREE\.PointLight\(color,0,14,2\)/,'des lumières néon locales doivent éclairer autour du joueur');
