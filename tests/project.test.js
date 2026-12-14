@@ -13,6 +13,11 @@ test('le manifeste déclare un point d’entrée HTML valide',async()=>{
 test('le jeu charge le personnage autonome et les modèles GLB',async()=>{
  const s=await read('../game/src/main.js');
  assert.match(s,/GLTFLoader/);
+ assert.match(s,/KTX2Loader/,'les textures KTX2 doivent être prises en charge');
+ assert.match(s,/setTranscoderPath\('\.\/assets\/basis\/'\)/,'le décodeur Basis doit être chargé depuis le paquet local');
+ assert.match(s,/loader\.setKTX2Loader\(ktx2Loader\)/);
+ assert.match(s,/raycaster\.camera=camera/,'le raycaster doit recevoir la caméra pour les Sprites');
+ assert.match(s,/GLB sans scène 3D valide/,'une scène GLB invalide doit être rejetée explicitement');
  assert.match(s,/function requestLandscape/,'Android doit demander le verrouillage paysage');
  assert.match(s,/orientation\.lock\('landscape'\)/,'le jeu doit demander le mode paysage');
  assert.match(s,/function inlineGLBResources/,'les textures externes des GLB doivent être intégrées avant le parseur Three.js');
@@ -48,6 +53,7 @@ test('les deux modèles distribués sont des GLB valides',async()=>{
 
 test('le paquet ne contient aucun modèle d’arme',async()=>{
  const p=await read('../scripts/package.mjs');
+ assert.match(p,/node_modules\/three\/examples\/jsm\/libs\/basis/,'le transcoder Basis doit être inclus dans le MDC hors ligne');
  const a=await read('../scripts/fetch-assets.mjs');
  assert.doesNotMatch(p,/assets\/weapons\/blaster\.glb/);
  assert.doesNotMatch(a,/k-blaster-blaster-a\.glb|weapon-rifle|weapon-shotgun|weapon-pistol/);
@@ -67,15 +73,17 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/enemySeeds/);
  assert.match(s,/enemyActors/);
  assert.match(s,/SECTEUR VIDE — NOUVEAUX ENNEMIS EN APPROCHE/);
- assert.match(s,/const energyRate=260,HITS_PER_HEALTH_POINT=5/,'un PV ennemi doit diminuer après cinq impacts confirmés');
+ assert.match(s,/const energyRate=160/,'la cadence de tir doit respecter la nouvelle cadence de 160 ms');
+ assert.match(s,/const HIT_DAMAGE=5/,'chaque impact confirmé doit retirer cinq points de vie');
  assert.match(s,/if\(gameOver\|\|!player\|\|now-lastShotAt<energyRate\)return false/);
  assert.ok(s.includes("shootButton.addEventListener('pointerdown'"),'le bouton tactile doit déclencher le tir');
  assert.match(css,/font-size:7px/,'le viseur doit être encore plus petit');
- assert.match(s,/energyRate=260/);
+ assert.match(s,/energyRate=160/);
  assert.match(s,/function registerProjectileHit/,'les dégâts doivent être appliqués à l’impact réel du projectile');
- assert.match(s,/actor.hitCount%HITS_PER_HEALTH_POINT===0/,'un point de vie doit être retiré toutes les cinq balles touchées');
+ assert.match(s,/actor.hitCount=\(actor.hitCount\|\|0\)\+1/,'chaque impact réel doit être comptabilisé');
+ assert.match(s,/actor\.health=Math\.max\(0,actor\.health-HIT_DAMAGE\)/,'les dégâts ne sont appliqués qu’après un impact confirmé');
  assert.match(s,/if\(p.hitActor\)registerProjectileHit\(p.hitActor,p.hitPoint\)/,'la cible ne perd des PV qu’à l’arrivée de la balle');
- assert.match(s,/new THREE.CylinderGeometry\(\.065,\.065,1\.55,8\)/,'les projectiles doivent avoir une traînée lumineuse visible');
+ assert.match(s,/new THREE.CylinderGeometry\(\.07,\.07,1\.8,8\)/,'les projectiles doivent avoir une traînée lumineuse visible');
  assert.match(s,/spawnEnemyDrop/);
  assert.match(s,/function dodge/);
  assert.match(s,/spawnEnemyBolt/);
@@ -113,8 +121,8 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.doesNotMatch(aimBlock,/camera\.quaternion\.slerp|aimHelper\.lookAt/,'l’assistance de visée ne doit jamais faire pivoter brutalement la caméra');
  assert.match(aimBlock,/crosshair\.style\.left='50%'/,'le viseur reste centré sur le rayon de la caméra');
  assert.match(s,/camera\.position\.lerp\(desired/,'la caméra doit conserver son suivi doux derrière le joueur');
- assert.match(s,/findAimTarget\(30\)/,'la visée automatique doit rester limitée à 30 mètres');
- assert.match(s,/raycaster\.far=420/,'le tir manuel conserve sa portée longue');
+ assert.match(s,/findAimTarget\(140\)/,'la visée automatique doit utiliser la portée prévue par la version actuelle');
+ assert.match(s,/raycaster\.far=140/,'le raycast du tir doit conserver la portée de la version actuelle');
  assert.match(s,/ÉNERGIE ∞/,'le joueur doit tirer des impulsions d’énergie illimitées sans arme');
  assert.match(s,/enemySpawnTimer=2\.1/,'les ennemis doivent apparaître continuellement par vagues rapprochées');
  assert.match(s,/const maxActiveEnemies=isTouch\?9:18/,'le nombre simultané doit être limité pour les performances');
@@ -205,8 +213,8 @@ test('les tirs partent du canon de l’arme déjà tenue et suivent le viseur',a
  const s=await read('../game/src/main.js');
  assert.match(s,/function getWeaponMuzzleWorldPosition\(\)/);
  assert.match(s,/player\.localToWorld\(new THREE\.Vector3\(\.31,1\.42,\.62\)\)/);
- assert.match(s,/const aimPoint=assistedTarget\?assistedTarget\.hitPoint\.clone\(\):camera\.position\.clone\(\)\.addScaledVector\(cameraForward,120\)/);
+ assert.match(s,/const aimPoint=assisted\?assisted\.center\.clone\(\):camera\.position\.clone\(\)\.addScaledVector\(cameraForward,140\)/,'le tir vise le centre de la cible assistée');
  assert.match(s,/player\.rotation\.y=Math\.atan2\(horizontalAim\.x,horizontalAim\.z\)/);
  assert.match(s,/flash\.position\.copy\(origin\)/);
- assert.match(s,/duration:Math\.max\(\.12,Math\.min\(1\.8,distance\/78\)\)/);
+ assert.match(s,/duration:Math\.max\(\.08,Math\.min\(\.35,distance\/260\)\)/,'les projectiles conservent leur nouvelle vitesse visible');
 });

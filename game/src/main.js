@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { InfiniteWorld } from './infinite-world.js';
 
@@ -149,6 +150,10 @@ function updateFireflies(dt,nightFactor){
 }
 
 const loader=new GLTFLoader();
+const ktx2Loader=new KTX2Loader();
+ktx2Loader.setTranscoderPath('./assets/basis/');
+ktx2Loader.detectSupport(renderer);
+loader.setKTX2Loader(ktx2Loader);
 const mixers=[];
 const worldColliders=[];
 const worldCollisionMeshes=[];
@@ -348,6 +353,8 @@ async function spawnNextEnemy(){
 let yaw=0,pitch=.12,health=100,verticalVelocity=0,onGround=true,lastShotAt=0,shootTimer=0,gameOver=false;
 const keys=new Set(),move={x:0,y:0},cameraDrag={active:false,x:0,y:0};
 const raycaster=new THREE.Raycaster();
+// Les barres de vie sont des Sprites : le raycaster doit connaître la caméra.
+raycaster.camera=camera;
 
 // 🔧 FIX : cadence plus rapide, dégâts directs
 const energyRate=160;          // 6.25 tirs/s
@@ -568,7 +575,10 @@ function loadActor(url,position,targetHeight){
   actorAssetCache.set(url,cached);
  }
  return cached.then(g=>{
-  const root=cloneSkeleton(g.scene);root.updateMatrixWorld(true);
+  if(!g?.scene?.isObject3D)throw new Error('GLB sans scène 3D valide : '+url);
+  const root=cloneSkeleton(g.scene);
+  if(!root?.isObject3D)throw new Error('Impossible de cloner la scène GLB : '+url);
+  root.updateMatrixWorld(true);
   const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3());
   root.scale.multiplyScalar(targetHeight/Math.max(size.y,.001));root.position.copy(position);
   root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.side=THREE.FrontSide;}}});
@@ -827,6 +837,7 @@ function fire(){
  const now=performance.now();
  if(gameOver||!player||now-lastShotAt<energyRate)return false;
  lastShotAt=now;shootTimer=.5;updateAmmoHud();
+ ensureAudio();playSfx('shot');
  camera.updateMatrixWorld(true);player.updateMatrixWorld(true);
 
  // 1) Assistance caméra
