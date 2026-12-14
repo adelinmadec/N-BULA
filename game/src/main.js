@@ -779,12 +779,13 @@ function flashEnemyHit(actor){
 function registerProjectileHit(actor,point){
  if(!actor||actor.health<=0||!actor.root.visible)return;
  actor.hitCount=(actor.hitCount||0)+1;
- actor.health=Math.max(0,actor.health-HIT_DAMAGE);   // 🔧 FIX : 1 tir = 5 PV
+ const healthPointLost=actor.hitCount%HITS_PER_HEALTH_POINT===0;
+ if(healthPointLost)actor.health=Math.max(0,actor.health-1);
 
  // ✨ Hitmarker + damage number
  showHitmarker();
  playSfx('hitmarker');
- spawnDamageNumber(point,'-'+HIT_DAMAGE,0xffe680);
+ if(healthPointLost)spawnDamageNumber(point,'-1 PV',0xffe680);
 
  playSfx('hit');
  refreshEnemyHealthBar(actor);
@@ -845,10 +846,10 @@ function fire(){
 
  // 1) Assistance caméra
  const cameraForward=new THREE.Vector3();camera.getWorldDirection(cameraForward);
- const assisted=findAimTarget(140);aimTarget=assisted;
+ const assistedTarget=findAimTarget(140);aimTarget=assistedTarget;
 
  // 2) Direction de visée
- const aimPoint=assisted?assisted.center.clone():camera.position.clone().addScaledVector(cameraForward,140);
+ const aimPoint=assistedTarget?assistedTarget.hitPoint.clone():camera.position.clone().addScaledVector(cameraForward,120);
  const horizontalAim=aimPoint.clone().sub(player.position);horizontalAim.y=0;
  if(horizontalAim.lengthSq()>.0001)player.rotation.y=Math.atan2(horizontalAim.x,horizontalAim.z);
  player.updateMatrixWorld(true);
@@ -871,7 +872,7 @@ function fire(){
   hitActor=actor;hitPoint=h.point.clone();break;
  }
  // 5) Fallback : la caméra a verrouillé mais le canon a raté
- if(!hitActor&&assisted){hitActor=assisted.actor;hitPoint=assisted.center.clone();}
+ if(!hitActor&&assistedTarget){hitActor=assistedTarget.actor;hitPoint=assistedTarget.hitPoint.clone();}
 
  // 6) Point d'arrivée
  let end;
@@ -896,14 +897,14 @@ function fire(){
  const group=new THREE.Group();
  const core=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}));
  const halo=new THREE.Mesh(new THREE.SphereGeometry(.42,12,10),new THREE.MeshBasicMaterial({color:0x22cfff,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
- const trail=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,1.8,8),new THREE.MeshBasicMaterial({color:0x9af4ff,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
+ const trail=new THREE.Mesh(new THREE.CylinderGeometry(.065,.065,1.55,8),new THREE.MeshBasicMaterial({color:0x9af4ff,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
  trail.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),travel.clone().normalize());
  group.add(core,halo,trail,new THREE.PointLight(0x43dfff,8,10,2));
  group.position.copy(origin);scene.add(group);
 
  activeProjectiles.push({
   group,origin:origin.clone(),travel,
-  duration:Math.max(.08,Math.min(.35,distance/260)), // 🔧 FIX : ultra rapide
+  duration:Math.max(.12,Math.min(1.8,distance/78)), // projectile ralenti pour rester visible
   elapsed:0,hitActor,hitPoint:end.clone()
  });
  return true;
