@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { mkdir, copyFile, access } from 'node:fs/promises';
+import { mkdir, copyFile, access, cp } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +13,11 @@ const required=[
 ];
 for(const file of required){try{await access(file);}catch{throw new Error('Modèle GLB obligatoire manquant : '+path.relative(root,file));}}
 await mkdir(path.join(game,'dist'),{recursive:true});
+// Le décodeur Basis doit être inclus dans le MDC pour les textures KTX2 hors ligne.
+const basisSource=path.join(root,'node_modules/three/examples/jsm/libs/basis');
+const basisTarget=path.join(game,'assets/basis');
+await mkdir(basisTarget,{recursive:true});
+await cp(basisSource,basisTarget,{recursive:true});
 await build({
  entryPoints:[path.join(game,'src/main.js')],
  bundle:true,format:'esm',platform:'browser',target:['es2020'],
