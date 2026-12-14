@@ -13,6 +13,11 @@ test('le manifeste déclare un point d’entrée HTML valide',async()=>{
 test('le jeu charge le personnage autonome et les modèles GLB',async()=>{
  const s=await read('../game/src/main.js');
  assert.match(s,/GLTFLoader/);
+ assert.match(s,/KTX2Loader/,'les textures KTX2 doivent être prises en charge');
+ assert.match(s,/setTranscoderPath\('\.\/assets\/basis\/'\)/,'le décodeur Basis doit être chargé depuis le paquet local');
+ assert.match(s,/loader\.setKTX2Loader\(ktx2Loader\)/);
+ assert.match(s,/raycaster\.camera=camera/,'le raycaster doit recevoir la caméra pour les Sprites');
+ assert.match(s,/GLB sans scène 3D valide/,'une scène GLB invalide doit être rejetée explicitement');
  assert.match(s,/function requestLandscape/,'Android doit demander le verrouillage paysage');
  assert.match(s,/orientation\.lock\('landscape'\)/,'le jeu doit demander le mode paysage');
  assert.match(s,/function inlineGLBResources/,'les textures externes des GLB doivent être intégrées avant le parseur Three.js');
@@ -48,6 +53,7 @@ test('les deux modèles distribués sont des GLB valides',async()=>{
 
 test('le paquet ne contient aucun modèle d’arme',async()=>{
  const p=await read('../scripts/package.mjs');
+ assert.match(p,/node_modules\/three\/examples\/jsm\/libs\/basis/,'le transcoder Basis doit être inclus dans le MDC hors ligne');
  const a=await read('../scripts/fetch-assets.mjs');
  assert.doesNotMatch(p,/assets\/weapons\/blaster\.glb/);
  assert.doesNotMatch(a,/k-blaster-blaster-a\.glb|weapon-rifle|weapon-shotgun|weapon-pistol/);
