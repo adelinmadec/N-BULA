@@ -837,6 +837,7 @@ function fire(){
  const now=performance.now();
  if(gameOver||!player||now-lastShotAt<energyRate)return false;
  lastShotAt=now;shootTimer=.5;updateAmmoHud();
+ ensureAudio();playSfx('shot');
  camera.updateMatrixWorld(true);player.updateMatrixWorld(true);
 
  // 1) Assistance caméra
