@@ -78,7 +78,7 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/if\(gameOver\|\|!player\|\|now-lastShotAt<energyRate\)return false/);
  assert.ok(s.includes("shootButton.addEventListener('pointerdown'"),'le bouton tactile doit déclencher le tir');
  assert.match(css,/font-size:7px/,'le viseur doit être encore plus petit');
- assert.match(s,/energyRate=260/);
+ assert.match(s,/energyRate=160/);
  assert.match(s,/function registerProjectileHit/,'les dégâts doivent être appliqués à l’impact réel du projectile');
  assert.match(s,/actor.hitCount=\(actor.hitCount\|\|0\)\+1/,'chaque impact réel doit être comptabilisé');
  assert.match(s,/actor\.health=Math\.max\(0,actor\.health-HIT_DAMAGE\)/,'les dégâts ne sont appliqués qu’après un impact confirmé');
