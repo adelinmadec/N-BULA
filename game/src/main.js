@@ -681,7 +681,7 @@ function findAimTarget(maxRange=140){
  return {actor:best.actor,center,hitPoint:best.hitPoint,distance:best.distance,playerDistance:player.position.distanceTo(center)};
 }
 function updateAimAssist(dt){
- aimTarget=findAimTarget(140);
+ aimTarget=findAimTarget(30);
  const crosshair=document.querySelector('#crosshair');
  if(aimTarget){
   if(shootHeld||shootTimer>0){
@@ -846,7 +846,7 @@ function fire(){
 
  // 1) Assistance caméra
  const cameraForward=new THREE.Vector3();camera.getWorldDirection(cameraForward);
- const assistedTarget=findAimTarget(140);aimTarget=assistedTarget;
+ const assistedTarget=findAimTarget(30);aimTarget=assistedTarget;
 
  // 2) Direction de visée
  const aimPoint=assistedTarget?assistedTarget.hitPoint.clone():camera.position.clone().addScaledVector(cameraForward,120);
