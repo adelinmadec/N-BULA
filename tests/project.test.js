@@ -83,7 +83,7 @@ test('le catalogue embarque un monde 3D varié et des créatures, sans armes',as
  assert.match(s,/actor.hitCount=\(actor.hitCount\|\|0\)\+1/,'chaque impact réel doit être comptabilisé');
  assert.match(s,/actor\.health=Math\.max\(0,actor\.health-HIT_DAMAGE\)/,'les dégâts ne sont appliqués qu’après un impact confirmé');
  assert.match(s,/if\(p.hitActor\)registerProjectileHit\(p.hitActor,p.hitPoint\)/,'la cible ne perd des PV qu’à l’arrivée de la balle');
- assert.match(s,/new THREE.CylinderGeometry\(\.065,\.065,1\.55,8\)/,'les projectiles doivent avoir une traînée lumineuse visible');
+ assert.match(s,/new THREE.CylinderGeometry\(\.07,\.07,1\.8,8\)/,'les projectiles doivent avoir une traînée lumineuse visible');
  assert.match(s,/spawnEnemyDrop/);
  assert.match(s,/function dodge/);
  assert.match(s,/spawnEnemyBolt/);
