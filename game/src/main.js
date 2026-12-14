@@ -669,9 +669,7 @@ function updateAimAssist(dt){
    const desiredYaw=Math.atan2(dx,dz);
    const delta=((desiredYaw-player.rotation.y+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;
    player.rotation.y+=delta*(1-Math.exp(-dt*14));
-   const lookMatrix=new THREE.Matrix4().lookAt(camera.position,aimTarget.center,camera.up);
-   const targetRotation=new THREE.Quaternion().setFromRotationMatrix(lookMatrix);
-   camera.quaternion.slerp(targetRotation,1-Math.exp(-dt*12));
+   camera.lookAt(aimTarget.center);
    camera.updateMatrixWorld(true);
   }
   if(crosshair){crosshair.style.left='50%';crosshair.style.top='50%';crosshair.classList.add('locked');}
