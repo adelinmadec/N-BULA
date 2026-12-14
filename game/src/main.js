@@ -427,7 +427,7 @@ function updateEnemyBolts(dt){
 const forward=new THREE.Vector3(),right=new THREE.Vector3(),direction=new THREE.Vector3();
 const temp=new THREE.Vector3();
 
-let audioContext=null,lastPlayerStep=0,musicStarted=false,musicTimer=null,musicStep=0;
+let audioContext=null,lastPlayerStep=0,musicStarted=false,musicAudio=null;
 function ensureAudio(){
  const AudioCtx=window.AudioContext||window.webkitAudioContext;
  if(!AudioCtx)return null;
@@ -436,12 +436,26 @@ function ensureAudio(){
  return audioContext;
 }
 function startCinematicMusic(){
- const ctx=ensureAudio();if(!ctx||musicStarted)return;musicStarted=true;
- const master=ctx.createGain();master.gain.value=.0001;master.connect(ctx.destination);master.gain.setTargetAtTime(.16,ctx.currentTime,2.8);
- for(const [frequency,type,volume] of [[55,'sine',.36],[82.41,'triangle',.16],[110,'sine',.11]]){const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=type;osc.frequency.value=frequency;gain.gain.value=volume;osc.connect(gain);gain.connect(master);osc.start();}
- const notes=[110,130.81,164.81,146.83,98,123.47,164.81,196];let step=0;
- const playNote=()=>{const now=ctx.currentTime,note=notes[step++%notes.length],osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();osc.type='sine';osc.frequency.setValueAtTime(note,now);filter.type='lowpass';filter.frequency.value=900;gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.055,now+.12);gain.gain.exponentialRampToValueAtTime(.0001,now+1.75);osc.connect(filter);filter.connect(gain);gain.connect(master);osc.start(now);osc.stop(now+1.8);};
- playNote();musicTimer=setInterval(playNote,1450);
+ if(musicStarted)return;
+ musicStarted=true;
+ if(!musicAudio){
+  musicAudio=new Audio('./src/Sci-Fi-Dramatic-Theme(chosic.com).mp3');
+  musicAudio.loop=true;
+  musicAudio.preload='auto';
+  musicAudio.volume=.12;
+ }
+ musicAudio.currentTime=0;
+ const playback=musicAudio.play();
+ if(playback&&typeof playback.catch==='function')playback.catch(error=>{
+  console.warn('[NÉBULA] Lecture de la musique impossible :',error);
+  musicStarted=false;
+ });
+}
+function stopCinematicMusic(){
+ musicStarted=false;
+ if(!musicAudio)return;
+ musicAudio.pause();
+ musicAudio.currentTime=0;
 }
 function playSfx(kind='ui'){
  const ctx=ensureAudio();if(!ctx)return;
@@ -581,7 +595,7 @@ function loadActor(url,position,targetHeight){
 const SAVE_KEY='nebula-reborn-save-v1';
 function readGameSave(){try{const v=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');return v&&Number.isFinite(v.x)&&Number.isFinite(v.z)?v:null;}catch{return null;}}
 function saveGameProgress(){if(player)localStorage.setItem(SAVE_KEY,JSON.stringify({version:1,x:player.position.x,y:player.position.y,z:player.position.z,defeatedEnemies,health:100,savedAt:Date.now()}));}
-function showGameOver(){if(gameOver)return;gameOver=true;health=0;resetInputs();document.exitPointerLock?.();const modal=document.querySelector('#game-over');if(modal)modal.hidden=false;}
+function showGameOver(){if(gameOver)return;gameOver=true;stopCinematicMusic();health=0;resetInputs();document.exitPointerLock?.();const modal=document.querySelector('#game-over');if(modal)modal.hidden=false;}
 function bindGameOverActions(){
  document.querySelector('#save-yes')?.addEventListener('click',()=>{saveGameProgress();location.reload();});
  document.querySelector('#save-no')?.addEventListener('click',()=>{localStorage.removeItem(SAVE_KEY);location.reload();});
@@ -868,7 +882,7 @@ function fire(){
   end=blockers.length?blockers[0].point.clone():origin.clone().addScaledVector(aimDir,140);
  }
 
- triggerShootAnimation(direction.lengthSq()>.02);
+ // Pas d'appel à triggerShootAnimation : cette fonction n'existe pas dans le projet. L'animation de tir ne doit jamais interrompre fire().
 
  // Flash canon (renforcé)
  const flash=new THREE.Group();flash.position.copy(origin);scene.add(flash);
@@ -901,7 +915,7 @@ function updatePlayer(dt){
  forward.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));
  direction.set(0,0,0).addScaledVector(forward,y).addScaledVector(right,x);
  const moving=direction.lengthSq()>.02;
- if(moving){direction.normalize();moveWithCollision(player.position,direction.clone().multiplyScalar(dt*4.4),.58,1.75);player.rotation.y=Math.atan2(direction.x,direction.z);lastPlayerStep-=dt;if(lastPlayerStep<=0){playSfx('playerStep');lastPlayerStep=.42;}}
+ if(moving){direction.normalize();moveWithCollision(player.position,direction.clone().multiplyScalar(dt*4.4),.58,1.75);player.rotation.y=Math.atan2(direction.x,direction.z);if(onGround){lastPlayerStep-=dt;if(lastPlayerStep<=0){playSfx('playerStep');lastPlayerStep=.42;}}}else{lastPlayerStep=0;}
  infiniteWorld.update(player.position,dt);
  shootTimer=Math.max(0,shootTimer-dt);
  if(dodgeCooldown>0)dodgeCooldown=Math.max(0,dodgeCooldown-dt);
@@ -1189,7 +1203,7 @@ window.addEventListener('mouseup',e=>{if(e.button===0)shootHeld=false;});
 window.addEventListener('keydown',e=>{if(e.code==='Space'&&document.pointerLockElement===canvas)fire();});
 function jump(){if(onGround&&player){ensureAudio();playSfx('jump');verticalVelocity=11.4;onGround=false;playAction(chooseAction(playerActions,['jump']));}}
 function resetInputs(){keys.clear();move.x=0;move.y=0;shootHeld=false;joyId=null;lookId=null;if(stick)stick.style.transform='translate(0,0)';}
-window.addEventListener('blur',resetInputs);window.addEventListener('pagehide',resetInputs);
+window.addEventListener('blur',resetInputs);window.addEventListener('pagehide',()=>{resetInputs();stopCinematicMusic();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInputs();});window.addEventListener('pointercancel',resetInputs);
 const shootButton=document.querySelector('#shoot');
 shootButton.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();shootHeld=true;if(shootButton.setPointerCapture)shootButton.setPointerCapture(e.pointerId);fire();});
