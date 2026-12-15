@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { mkdir, copyFile, access } from 'node:fs/promises';
+import { mkdir, cp, access } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +13,8 @@ const required=[
 ];
 for(const file of required){try{await access(file);}catch{throw new Error('Modèle GLB obligatoire manquant : '+path.relative(root,file));}}
 await mkdir(path.join(game,'dist'),{recursive:true});
+// KTX2Loader charge ces fichiers WASM/JS localement : aucun téléchargement au lancement.
+await cp(path.join(root,'node_modules/three/examples/jsm/libs/basis'),path.join(game,'dist/basis'),{recursive:true});
 await build({
  entryPoints:[path.join(game,'src/main.js')],
  bundle:true,format:'esm',platform:'browser',target:['es2020'],

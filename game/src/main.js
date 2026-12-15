@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { InfiniteWorld } from './infinite-world.js';
 
@@ -148,7 +149,8 @@ function updateFireflies(dt,nightFactor){
  }
 }
 
-const loader=new GLTFLoader();
+const ktx2Loader=new KTX2Loader().setTranscoderPath('./dist/basis/').setWorkerLimit(isTouch?1:2).detectSupport(renderer);
+const loader=new GLTFLoader().setKTX2Loader(ktx2Loader);
 const mixers=[];
 const worldColliders=[];
 const worldCollisionMeshes=[];
@@ -348,10 +350,12 @@ async function spawnNextEnemy(){
 let yaw=0,pitch=.12,health=100,verticalVelocity=0,onGround=true,lastShotAt=0,shootTimer=0,gameOver=false;
 const keys=new Set(),move={x:0,y:0},cameraDrag={active:false,x:0,y:0};
 const raycaster=new THREE.Raycaster();
+// Sprite.raycast() exige la caméra active, y compris pour les barres de vie des ennemis.
+raycaster.camera=camera;
 
 // 🔧 FIX : cadence plus rapide, dégâts directs
-const energyRate=160;          // 6.25 tirs/s
-const HIT_DAMAGE=5;            // 1 tir = 5 PV perdus
+const energyRate=260,HITS_PER_HEALTH_POINT=5; // 1 PV ennemi toutes les cinq touches
+
 
 // ✨ NOUVEAUX GLOBALS
 let pickupCount=0;             // 🔧 FIX : évite ReferenceError
@@ -427,7 +431,7 @@ function updateEnemyBolts(dt){
 const forward=new THREE.Vector3(),right=new THREE.Vector3(),direction=new THREE.Vector3();
 const temp=new THREE.Vector3();
 
-let audioContext=null,lastPlayerStep=0,musicStarted=false,musicTimer=null,musicStep=0;
+let audioContext=null,lastPlayerStep=0,musicStarted=false,musicAudio=null;
 function ensureAudio(){
  const AudioCtx=window.AudioContext||window.webkitAudioContext;
  if(!AudioCtx)return null;
@@ -436,12 +440,26 @@ function ensureAudio(){
  return audioContext;
 }
 function startCinematicMusic(){
- const ctx=ensureAudio();if(!ctx||musicStarted)return;musicStarted=true;
- const master=ctx.createGain();master.gain.value=.0001;master.connect(ctx.destination);master.gain.setTargetAtTime(.16,ctx.currentTime,2.8);
- for(const [frequency,type,volume] of [[55,'sine',.36],[82.41,'triangle',.16],[110,'sine',.11]]){const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=type;osc.frequency.value=frequency;gain.gain.value=volume;osc.connect(gain);gain.connect(master);osc.start();}
- const notes=[110,130.81,164.81,146.83,98,123.47,164.81,196];let step=0;
- const playNote=()=>{const now=ctx.currentTime,note=notes[step++%notes.length],osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();osc.type='sine';osc.frequency.setValueAtTime(note,now);filter.type='lowpass';filter.frequency.value=900;gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.055,now+.12);gain.gain.exponentialRampToValueAtTime(.0001,now+1.75);osc.connect(filter);filter.connect(gain);gain.connect(master);osc.start(now);osc.stop(now+1.8);};
- playNote();musicTimer=setInterval(playNote,1450);
+ if(musicStarted)return;
+ musicStarted=true;
+ if(!musicAudio){
+  musicAudio=new Audio('./src/Sci-Fi-Dramatic-Theme(chosic.com).mp3');
+  musicAudio.loop=true;
+  musicAudio.preload='auto';
+  musicAudio.volume=.12;
+ }
+ musicAudio.currentTime=0;
+ const playback=musicAudio.play();
+ if(playback&&typeof playback.catch==='function')playback.catch(error=>{
+  console.warn('[NÉBULA] Lecture de la musique impossible :',error);
+  musicStarted=false;
+ });
+}
+function stopCinematicMusic(){
+ musicStarted=false;
+ if(!musicAudio)return;
+ musicAudio.pause();
+ musicAudio.currentTime=0;
 }
 function playSfx(kind='ui'){
  const ctx=ensureAudio();if(!ctx)return;
@@ -581,7 +599,7 @@ function loadActor(url,position,targetHeight){
 const SAVE_KEY='nebula-reborn-save-v1';
 function readGameSave(){try{const v=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');return v&&Number.isFinite(v.x)&&Number.isFinite(v.z)?v:null;}catch{return null;}}
 function saveGameProgress(){if(player)localStorage.setItem(SAVE_KEY,JSON.stringify({version:1,x:player.position.x,y:player.position.y,z:player.position.z,defeatedEnemies,health:100,savedAt:Date.now()}));}
-function showGameOver(){if(gameOver)return;gameOver=true;health=0;resetInputs();document.exitPointerLock?.();const modal=document.querySelector('#game-over');if(modal)modal.hidden=false;}
+function showGameOver(){if(gameOver)return;gameOver=true;stopCinematicMusic();health=0;resetInputs();document.exitPointerLock?.();const modal=document.querySelector('#game-over');if(modal)modal.hidden=false;}
 function bindGameOverActions(){
  document.querySelector('#save-yes')?.addEventListener('click',()=>{saveGameProgress();location.reload();});
  document.querySelector('#save-no')?.addEventListener('click',()=>{localStorage.removeItem(SAVE_KEY);location.reload();});
@@ -667,7 +685,7 @@ function findAimTarget(maxRange=140){
  return {actor:best.actor,center,hitPoint:best.hitPoint,distance:best.distance,playerDistance:player.position.distanceTo(center)};
 }
 function updateAimAssist(dt){
- aimTarget=findAimTarget(140);
+ aimTarget=findAimTarget(30);
  const crosshair=document.querySelector('#crosshair');
  if(aimTarget){
   if(shootHeld||shootTimer>0){
@@ -765,12 +783,13 @@ function flashEnemyHit(actor){
 function registerProjectileHit(actor,point){
  if(!actor||actor.health<=0||!actor.root.visible)return;
  actor.hitCount=(actor.hitCount||0)+1;
- actor.health=Math.max(0,actor.health-HIT_DAMAGE);   // 🔧 FIX : 1 tir = 5 PV
+ const healthPointLost=actor.hitCount%HITS_PER_HEALTH_POINT===0;
+ if(healthPointLost)actor.health=Math.max(0,actor.health-1);
 
  // ✨ Hitmarker + damage number
  showHitmarker();
  playSfx('hitmarker');
- spawnDamageNumber(point,'-'+HIT_DAMAGE,0xffe680);
+ if(healthPointLost)spawnDamageNumber(point,'-1 PV',0xffe680);
 
  playSfx('hit');
  refreshEnemyHealthBar(actor);
@@ -826,15 +845,15 @@ function getWeaponMuzzleWorldPosition(){
 function fire(){
  const now=performance.now();
  if(gameOver||!player||now-lastShotAt<energyRate)return false;
- lastShotAt=now;shootTimer=.5;updateAmmoHud();
+ lastShotAt=now;shootTimer=.5;ensureAudio();playSfx('shot');updateAmmoHud();
  camera.updateMatrixWorld(true);player.updateMatrixWorld(true);
 
  // 1) Assistance caméra
  const cameraForward=new THREE.Vector3();camera.getWorldDirection(cameraForward);
- const assisted=findAimTarget(140);aimTarget=assisted;
+ const assistedTarget=findAimTarget(30);aimTarget=assistedTarget;
 
  // 2) Direction de visée
- const aimPoint=assisted?assisted.center.clone():camera.position.clone().addScaledVector(cameraForward,140);
+ const aimPoint=assistedTarget?assistedTarget.hitPoint.clone():camera.position.clone().addScaledVector(cameraForward,120);
  const horizontalAim=aimPoint.clone().sub(player.position);horizontalAim.y=0;
  if(horizontalAim.lengthSq()>.0001)player.rotation.y=Math.atan2(horizontalAim.x,horizontalAim.z);
  player.updateMatrixWorld(true);
@@ -844,7 +863,7 @@ function fire(){
  const aimDir=aimPoint.clone().sub(origin).normalize();
 
  // 4) Raycast depuis le canon (sprites ignorés)
- raycaster.set(origin,aimDir);raycaster.near=0;raycaster.far=140;
+ raycaster.set(origin,aimDir);raycaster.near=0;raycaster.far=420;
  const live=enemyActors.filter(a=>a.health>0&&a.root.visible);
  let hitActor=null,hitPoint=null;
  const enemyHits=raycaster.intersectObjects(live.map(a=>a.root),true);
@@ -857,7 +876,7 @@ function fire(){
   hitActor=actor;hitPoint=h.point.clone();break;
  }
  // 5) Fallback : la caméra a verrouillé mais le canon a raté
- if(!hitActor&&assisted){hitActor=assisted.actor;hitPoint=assisted.center.clone();}
+ if(!hitActor&&assistedTarget){hitActor=assistedTarget.actor;hitPoint=assistedTarget.hitPoint.clone();}
 
  // 6) Point d'arrivée
  let end;
@@ -868,7 +887,7 @@ function fire(){
   end=blockers.length?blockers[0].point.clone():origin.clone().addScaledVector(aimDir,140);
  }
 
- triggerShootAnimation(direction.lengthSq()>.02);
+ // Pas d'appel à triggerShootAnimation : cette fonction n'existe pas dans le projet. L'animation de tir ne doit jamais interrompre fire().
 
  // Flash canon (renforcé)
  const flash=new THREE.Group();flash.position.copy(origin);scene.add(flash);
@@ -882,14 +901,14 @@ function fire(){
  const group=new THREE.Group();
  const core=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}));
  const halo=new THREE.Mesh(new THREE.SphereGeometry(.42,12,10),new THREE.MeshBasicMaterial({color:0x22cfff,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
- const trail=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,1.8,8),new THREE.MeshBasicMaterial({color:0x9af4ff,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
+ const trail=new THREE.Mesh(new THREE.CylinderGeometry(.065,.065,1.55,8),new THREE.MeshBasicMaterial({color:0x9af4ff,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
  trail.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),travel.clone().normalize());
  group.add(core,halo,trail,new THREE.PointLight(0x43dfff,8,10,2));
  group.position.copy(origin);scene.add(group);
 
  activeProjectiles.push({
   group,origin:origin.clone(),travel,
-  duration:Math.max(.08,Math.min(.35,distance/260)), // 🔧 FIX : ultra rapide
+  duration:Math.max(.12,Math.min(1.8,distance/78)), // projectile ralenti pour rester visible
   elapsed:0,hitActor,hitPoint:end.clone()
  });
  return true;
@@ -901,7 +920,7 @@ function updatePlayer(dt){
  forward.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));
  direction.set(0,0,0).addScaledVector(forward,y).addScaledVector(right,x);
  const moving=direction.lengthSq()>.02;
- if(moving){direction.normalize();moveWithCollision(player.position,direction.clone().multiplyScalar(dt*4.4),.58,1.75);player.rotation.y=Math.atan2(direction.x,direction.z);lastPlayerStep-=dt;if(lastPlayerStep<=0){playSfx('playerStep');lastPlayerStep=.42;}}
+ if(moving){direction.normalize();moveWithCollision(player.position,direction.clone().multiplyScalar(dt*4.4),.58,1.75);player.rotation.y=Math.atan2(direction.x,direction.z);if(onGround){lastPlayerStep-=dt;if(lastPlayerStep<=0){playSfx('playerStep');lastPlayerStep=.42;}}}else{lastPlayerStep=0;}
  infiniteWorld.update(player.position,dt);
  shootTimer=Math.max(0,shootTimer-dt);
  if(dodgeCooldown>0)dodgeCooldown=Math.max(0,dodgeCooldown-dt);
@@ -1189,7 +1208,7 @@ window.addEventListener('mouseup',e=>{if(e.button===0)shootHeld=false;});
 window.addEventListener('keydown',e=>{if(e.code==='Space'&&document.pointerLockElement===canvas)fire();});
 function jump(){if(onGround&&player){ensureAudio();playSfx('jump');verticalVelocity=11.4;onGround=false;playAction(chooseAction(playerActions,['jump']));}}
 function resetInputs(){keys.clear();move.x=0;move.y=0;shootHeld=false;joyId=null;lookId=null;if(stick)stick.style.transform='translate(0,0)';}
-window.addEventListener('blur',resetInputs);window.addEventListener('pagehide',resetInputs);
+window.addEventListener('blur',resetInputs);window.addEventListener('pagehide',()=>{resetInputs();stopCinematicMusic();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInputs();});window.addEventListener('pointercancel',resetInputs);
 const shootButton=document.querySelector('#shoot');
 shootButton.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();shootHeld=true;if(shootButton.setPointerCapture)shootButton.setPointerCapture(e.pointerId);fire();});
