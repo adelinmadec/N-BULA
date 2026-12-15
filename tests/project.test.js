@@ -210,3 +210,13 @@ test('les tirs partent du canon de l’arme déjà tenue et suivent le viseur',a
  assert.match(s,/flash\.position\.copy\(origin\)/);
  assert.match(s,/duration:Math\.max\(\.12,Math\.min\(1\.8,distance\/78\)\)/);
 });
+
+test('les textures KTX2 et les sprites utilisent leurs chargeurs/caméra locaux',async()=>{
+ const s=await read('../game/src/main.js');
+ const p=await read('../scripts/package.mjs');
+ assert.match(s,/import \{ KTX2Loader \} from 'three\/addons\/loaders\/KTX2Loader\.js'/);
+ assert.match(s,/new KTX2Loader\(\)\.setTranscoderPath\('\.\/dist\/basis\/'\)[\s\S]*?\.detectSupport\(renderer\)/,'le transcodeur KTX2 doit être prêt avant le premier GLB');
+ assert.match(s,/new GLTFLoader\(\)\.setKTX2Loader\(ktx2Loader\)/);
+ assert.match(s,/raycaster\.camera=camera/,'les raycasts sur les barres de vie Sprite doivent connaître la caméra active');
+ assert.match(p,/node_modules\/three\/examples\/jsm\/libs\/basis/,'les fichiers Basis doivent être embarqués dans le MDC pour le mode hors ligne');
+});
