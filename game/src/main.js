@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { InfiniteWorld } from './infinite-world.js';
 
@@ -148,7 +149,8 @@ function updateFireflies(dt,nightFactor){
  }
 }
 
-const loader=new GLTFLoader();
+const ktx2Loader=new KTX2Loader().setTranscoderPath('./dist/basis/').setWorkerLimit(isTouch?1:2).detectSupport(renderer);
+const loader=new GLTFLoader().setKTX2Loader(ktx2Loader);
 const mixers=[];
 const worldColliders=[];
 const worldCollisionMeshes=[];
@@ -348,6 +350,8 @@ async function spawnNextEnemy(){
 let yaw=0,pitch=.12,health=100,verticalVelocity=0,onGround=true,lastShotAt=0,shootTimer=0,gameOver=false;
 const keys=new Set(),move={x:0,y:0},cameraDrag={active:false,x:0,y:0};
 const raycaster=new THREE.Raycaster();
+// Sprite.raycast() exige la caméra active, y compris pour les barres de vie des ennemis.
+raycaster.camera=camera;
 
 // 🔧 FIX : cadence plus rapide, dégâts directs
 const energyRate=260,HITS_PER_HEALTH_POINT=5; // 1 PV ennemi toutes les cinq touches
